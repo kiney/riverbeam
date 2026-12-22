@@ -1,7 +1,8 @@
 import { Group, Matrix4, Vector3 as V } from 'three'
 import { rail, vehicleSpecs, type VehicleType } from '../core/model'
+import { Wake } from './wake'
 import type { Vehicle } from '../physics/vehicles'
-import { Shape, random, vec, TAU } from './geometry'
+import { Shape, random, tint, vec, TAU } from './geometry'
 
 const rubber = 0x20232b,
   glass = 0x244453,
@@ -156,24 +157,53 @@ function hull(s: Shape) {
   s.box(-17, 9.47, 0, 12, 3.4, 12, white)
   s.box(-15.8, 12, 0, 7.6, 2.1, 11, glass)
   s.box(-15.8, 13.21, 0, 8.7, 0.54, 12, white)
-  s.cylinder(-22, 12, 0, 1.5, 4, red)
+  // The aft wheelhouse sits above a service deck. Keep the stack and
+  // navigation lights within the same 14 m profile as the collision hull.
+  s.cylinder(-22, 11.6, 0, 1.25, 4.1, red)
+  s.cylinder(-22, 13.55, 0, 1.29, 0.55, rubber)
+  s.cylinder(-22, 12.74, 0, 1.28, 0.47, cream)
+  s.box(-17, 11.06, 0, 12.55, 0.18, 12.8, teal)
+  for (const z of [-5.4, -3.6, -1.8, 0, 1.8, 3.6, 5.4]) {
+    for (const x of [-19.6, -12]) s.box(x, 12.09, z, 0.21, 1.82, 0.14, white)
+    s.box(-23, 9.78, z, 0.14, 1.05, 1.19, glass)
+  }
+  for (const side of [-1, 1]) {
+    s.box(-15.9, 13.52, 5.6 * side, 0.5, 0.32, 0.4, side === 1 ? 0x41b582 : red)
+    for (let i = 0; i < 5; i++) {
+      s.box(-19.42 + i * 1.78, 12.08, side * 5.5, 0.15, 1.8, 0.17, white)
+      s.box(-21.75 + i * 2.39, 9.76, side * 6, 0.99, 1.14, 0.11, glass)
+    }
+    for (let i = 0; i < 15; i++) s.box(-27 + i * 3.1, 8.35, 7.63 * side, 0.09, 1, 0.09, cream)
+    for (const y of [8.36, 8.84]) s.box(-5.4, y, 7.63 * side, 43.25, 0.085, 0.085, cream)
+    for (const x of [-26, 17.4]) {
+      s.cylinder(x, 8.44, side * 5.53, 0.39, 1.08, rubber)
+      s.cylinder(x, 8.98, side * 5.53, 0.51, 0.28, teal)
+    }
+    s.box(-27.82, 8.66, side * 4, 0.11, 0.11, 7.7, cream)
+  }
+  s.cylinder(21, 8.18, 0, 1.21, 0.86, teal)
   for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 2; j++)
-      s.box(
-        -6 + i * 9.18,
-        9.44,
-        -3.15 + j * 6.28,
-        8.8,
-        3.24,
-        5.74,
-        [0xba5936, 0xc69848, 0x2c727b][(j + i) % 3],
-      )
+    for (let j = 0; j < 2; j++) {
+      const x = -6 + i * 9.18,
+        z = -3.15 + j * 6.28
+      const base = [0xba5936, 0xc69848, 0x2c727b][(j + i) % 3]
+      s.box(x, 9.44, z, 8.8, 3.24, 5.74, base)
+      const edge = tint(base, 0.72)
+      for (const k of [-1, 1]) {
+        s.box(x, 11.09, z + 2.8 * k, 8.75, 0.11, 0.14, edge)
+        s.box(x + 4.33 * k, 11.09, z, 0.15, 0.11, 5.71, edge)
+        for (let n = 0; n < 11; n++) s.box(x - 3.85 + 0.77 * n, 9.45, z + 2.88 * k, 0.15, 3, 0.08, edge)
+        for (let n = 0; n < 7; n++) s.box(x + 4.4 * k, 9.45, z - 2.37 + 0.79 * n, 0.08, 3, 0.12, edge)
+      }
+      for (let n = 0; n < 8; n++) s.box(x - 3.5 + n, 11.07, z, 0.17, 0.06, 5.1, tint(base, 1.13))
+    }
 }
 
 export class VehicleModel {
   group = new Group()
   wheels = new Group()
   radius: number
+  wake?: Wake
   private matrix = new Matrix4()
   constructor(
     public type: Type,
@@ -188,7 +218,11 @@ export class VehicleModel {
     s.mesh(this.group)
     const isRail = type === 'steam' || type === 'coach' || type === 'tender' || rail(type)
     this.radius = isRail ? 0.74 : type === 'truck' ? 0.49 : 0.41
-    if (type === 'ship') return
+    if (type === 'ship') {
+      this.wake = new Wake()
+      this.group.add(this.wake)
+      return
+    }
     const wheels =
       type === 'steam'
         ? [-4.5, -2.5, -0.4, 1.7, 4.2]

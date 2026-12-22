@@ -3,6 +3,7 @@ import { clamp, rail, type Level } from '../core/model'
 import { elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
 import { birch, pine, prop, tracks } from './props'
+import { distantValley } from './valley'
 import { palettes } from './sky'
 
 function laneEntries(l: Level) {
@@ -14,7 +15,7 @@ function laneEntries(l: Level) {
 
 export function lights(scene: Scene, l: Level, menu: boolean) {
   const pal = palettes[l.biome]
-  scene.fog = new Fog(pal.mist, menu ? 108 : 175, menu ? 380 : 495)
+  scene.fog = new Fog(pal.mist, menu ? 108 : 175, menu ? 650 : 495)
   const hemi = new HemisphereLight(pal.ambient, 0xd3a479, 1.52)
   const sun = new DirectionalLight(pal.sun, 2.38)
   sun.target.position.set(l.span / 2, 0, 0)
@@ -62,6 +63,7 @@ export class Landscape {
       }
     }
   }
+  backdrop: Group
   section: Group
   near: Group
   far: Group
@@ -127,16 +129,15 @@ export class Landscape {
       const mesh = surface.mesh([parent, this.near, this.far][i])
       if (!menu) this.surfaces.push(mesh.geometry)
     }
+    this.backdrop = group(parent)
+    distantValley(l, minZ, menu, bank(minZ)).mesh(this.backdrop, { cast: false, receive: false })
     if (!menu) {
       // A low-detail skirt beyond the edited area lets the river and banks
       // continue to the fog horizon when looking along a route.
       const outer = random(411)
       const extentZ = 2200
       const bands = [-extent, 0, 5, l.span - 5, l.span, l.span + extent]
-      for (const [shape, z, dir] of [
-        [back, minZ, -1],
-        [front, maxZ, 1],
-      ] as const) {
+      for (const [shape, z, dir] of [[front, maxZ, 1]] as const) {
         for (let i = 1; i < bands.length; i++) {
           const a = bands[i - 1],
             b = bands[i]
@@ -154,7 +155,7 @@ export class Landscape {
       for (const sign of [-1, 1]) {
         const x = (sign === 1 ? l.span : 0) + sign * extent
         for (const [shape, a, b] of [
-          [back, -extentZ, -width],
+          [back, minZ, -width],
           [left, -width, width],
           [front, width, extentZ],
         ] as const) {

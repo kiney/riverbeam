@@ -44,10 +44,12 @@ export class Lens {
     const width = Math.max(l.span + 34, l.span * 1.35)
     const h = Math.max(40, (top - bottom + 24) * 1.25, width / this.aspect)
     const center = vec(l.span / 2, Math.max(3, top / 2) + bottom * 0.45, 0)
+    const lift = l.phases.some((p) => p.type === 'open')
+    if (mode === 'test' && lift) center.y = Math.max(center.y, l.span * 0.089)
     if (mode === 'test')
       return {
         focus: center,
-        height: Math.max(h, (l.span + 57) / this.aspect),
+        height: Math.max(h, (l.span + 57) / this.aspect, lift ? l.span * 1.24 : 0),
         pitch: 0.33,
         yaw: 0.38,
         perspective: 1,

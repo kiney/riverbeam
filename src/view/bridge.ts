@@ -264,7 +264,11 @@ export class BridgeView {
         return m
       })
     }
-    for (let i = 0; i < bodies.length; i++) this.bodies[i].pose(bodies[i], alpha)
+    for (const [i, body] of bodies.entries()) {
+      const model = this.bodies[i]
+      model.pose(body, alpha)
+      model.wake?.follow(model.group, body, s.level.water, (s.tick + alpha - 1) * 0.02, s.level.current)
+    }
     for (const b of this.batches) b.update()
   }
   private debris(link: Link, tick: number, mat: Material, color: Color) {

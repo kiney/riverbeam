@@ -199,6 +199,7 @@ export class World {
       this.landscape.near.visible = (author && !l.side) || (!low && l.follow === -1)
       this.landscape.section.visible = !this.landscape.near.visible
       this.landscape.far.visible = !author || l.view.pitch > 0.18
+      this.landscape.backdrop.visible = this.landscape.far.visible && !l.side
       this.river.surface.visible = !!s || !l.side
 
       if (s) this.bridge?.update(s, load, alpha)
