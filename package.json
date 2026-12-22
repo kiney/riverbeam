@@ -1,0 +1,30 @@
+{
+  "name": "riverbeam",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --import tsx tests/run.ts",
+    "test:e2e": "playwright test",
+    "test:all": "npm run build && npm test && npm run test:e2e",
+    "format": "prettier --write src tests e2e index.html *.ts *.json '!package-lock.json'"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "lucide": "^0.545.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.59.1",
+    "@types/node": "24.1.0",
+    "@types/three": "0.180.0",
+    "prettier": "3.6.2",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
+  }
+}
