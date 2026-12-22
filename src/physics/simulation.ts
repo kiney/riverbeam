@@ -1,0 +1,218 @@
+import { Vector3 as V } from 'three'
+import { clamp, type Design, type Level, type Point } from '../core/model'
+import { type Link, type Particle, STEP, Structure } from './network'
+import { Convoy, type Driver, vehicleStep } from './vehicles'
+
+export const SOLVER_VERSION = 1
+export type EventKind =
+  | 'break'
+  | 'collision'
+  | 'coupler'
+  | 'phase'
+  | 'lock'
+  | 'split'
+  | 'pass'
+  | 'waypoint'
+  | 'quake'
+  | 'skip'
+export interface SimEvent {
+  tick: number
+  phase: number
+  kind: EventKind
+  link?: Link
+  point?: V
+  group?: number
+  waypoint?: number
+}
+export class Simulation {
+  readonly bridge: Structure
+  tick = 0
+  phase = 0
+  phaseStart = 0
+  requestTick = -1
+  traffic: Convoy[] = []
+  events: SimEvent[] = []
+  firstBreak?: SimEvent
+  collision?: SimEvent
+  breaks = 0
+  won = 0
+  skipped = false
+  manual = false
+  driver?: Driver
+  pull?: { particle: Particle; target: Point }
+  manualDrive?: 'open' | 'close'
+  quake?: { start: number; strength: number; value: number }
+  private bestDistance = Infinity
+  lastProgress = 0
+  constructor(
+    readonly level: Level,
+    readonly design: Design,
+  ) {
+    this.bridge = new Structure(design)
+  }
+  get time() {
+    return this.tick * STEP
+  }
+  get current() {
+    return this.level.phases[this.phase - 1]
+  }
+  get waiting() {
+    return !this.phase && this.requestTick >= 0
+  }
+  get stalled() {
+    return this.phase > 0 && !this.won && this.tick - this.lastProgress > 250
+  }
+  private record(kind: EventKind, link?: Link, extra?: Partial<SimEvent>) {
+    const point = link ? new V().lerpVectors(link.a, link.b, 0.5) : undefined
+    const event = { tick: this.tick, phase: this.phase, kind, link, point, ...extra }
+    this.events.push(event)
+    return event
+  }
+  request() {
+    if (!this.phase && !this.waiting) this.requestTick = this.tick
+  }
+  tremor(strength: number) {
+    this.quake = { start: this.tick, strength: clamp(strength, 0, 7), value: 0 }
+    this.record('quake')
+  }
+  advance(skip = false) {
+    if (this.won) return
+    if (skip) {
+      this.skipped = true
+      this.record('skip')
+    }
+    this.traffic = []
+    this.phase++
+    this.phaseStart = this.tick
+    this.lastProgress = this.tick
+    this.bestDistance = Infinity
+    this.record('phase')
+    const phase = this.current
+    if (!phase) {
+      this.won = this.tick || 1
+      if (!this.skipped) this.record('pass')
+      return
+    }
+    if (phase.type === 'traffic') this.traffic = phase.groups.map((i) => new Convoy(this.level.groups[i]))
+    if (phase.type === 'quake') this.tremor(phase.strength)
+  }
+  private mechanism(open: boolean, first: boolean) {
+    let moved = false
+    if (open && first) {
+      this.bridge.split()
+      if (this.bridge.splits.length) {
+        this.record('split')
+        moved = true
+      }
+    }
+    for (const l of this.bridge.links) {
+      if (l.kind === 'hydraulic' && !l.broken && l.drive(open)) moved = true
+    }
+    for (const s of this.bridge.splits) s.distance = s.left.distanceTo(s.right)
+    if (!moved && !open) {
+      if (this.bridge.lock()) {
+        this.record('lock')
+        moved = true
+      }
+      if (this.bridge.splits.length) return false
+    }
+    if (moved) this.lastProgress = this.tick
+    return !moved
+  }
+  step() {
+    this.tick++
+    if (this.quake) {
+      const age = this.tick - this.quake.start
+      if (age > 251) this.quake = undefined
+      else
+        this.quake.value =
+          0.8 * this.quake.value + Math.sin(age * 0.12) / (1550 - 200 * this.quake.strength)
+    }
+    if (this.pull) {
+      const { target, particle } = this.pull
+      if (!particle.fixed)
+        particle.v.add(new V().copy(target).sub(particle).multiplyScalar(0.018).clampLength(0, 0.1))
+    }
+    const quake = this.quake?.value ?? 0
+    const damage = this.bridge.step(this.level, this.tick, this.phase, quake)
+    for (const link of damage) {
+      this.breaks++
+      const event = this.record('break', link)
+      this.firstBreak ??= event
+    }
+    const indices = this.traffic.map((c) => c.index)
+    const result = vehicleStep(
+      this.level,
+      this.bridge,
+      this.traffic,
+      this.tick,
+      this.phase,
+      quake,
+      this.driver,
+    )
+    if (result.collision && !this.collision) this.collision = this.record('collision', result.collision)
+    for (const link of result.damage ?? []) this.record('coupler', link)
+    for (let i = 0; i < this.traffic.length; i++) {
+      const c = this.traffic[i]
+      if (indices[i] !== c.index) {
+        this.record('waypoint', undefined, { group: i, waypoint: indices[i] })
+        this.bestDistance = Infinity
+        this.lastProgress = this.tick
+      }
+    }
+    if (this.manualDrive) {
+      if (this.mechanism(this.manualDrive === 'open', this.bridge.splits.length === 0))
+        this.manualDrive = undefined
+    }
+    if (this.won) return
+    if (this.waiting && this.tick > this.requestTick && this.tick % 50 === 0) {
+      this.advance()
+      return
+    }
+    const p = this.current
+    if (!p) return
+    let done = false
+    if (p.type === 'traffic') {
+      let distance = 0
+      for (const c of this.traffic) if (!c.finished) distance += c.remaining
+      if (distance < this.bestDistance - 0.25) {
+        this.bestDistance = distance
+        this.lastProgress = this.tick
+      }
+      done = this.traffic.every((c) => c.finished)
+    }
+    if (p.type === 'open' || p.type === 'close')
+      done = this.mechanism(p.type === 'open', this.tick === this.phaseStart + 1)
+    if (p.type === 'quake') done = this.tick - this.phaseStart > 251
+    if (done && !this.manual) this.advance()
+  }
+  // An ordinary test has exactly one input. Replay from the immutable draft so the damaged
+  // state and previous event list cannot leak into a new attempt.
+  replay(until: number) {
+    const copy = new Simulation(this.level, this.design)
+    copy.requestTick = this.requestTick
+    for (let i = 0; i < until; i++) copy.step()
+    return copy
+  }
+}
+
+export class Timeline {
+  accumulator = 0
+  rate = 1
+  paused = false
+  get alpha() {
+    return this.paused ? 1 : this.accumulator / STEP
+  }
+  update(seconds: number, tick: () => void) {
+    if (this.paused) return
+    this.accumulator += Math.min(0.25, seconds) * this.rate
+    while (this.accumulator >= STEP - 1e-10) {
+      this.accumulator = Math.max(0, this.accumulator - STEP)
+      tick()
+      if (this.paused) {
+        this.accumulator = 0
+        break
+      }
+    }
+  }
+}
