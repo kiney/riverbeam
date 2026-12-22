@@ -72,6 +72,7 @@ export function inspect(l: Level) {
     warnings: string[] = []
   if (l.anchors.length > 240 || l.groups.length > 16 || l.phases.length > 32 || l.decor.length > 500)
     errors.push('There are too many objects in the level.')
+  if (l.tips.some((t) => !t.trim())) errors.push('Fill in or remove empty hints.')
   if (!l.name.trim()) errors.push('Give this crossing a name.')
   if (!materials.some((m) => l.stock[m])) errors.push('Enable at least one material.')
   if (l.anchors.length < 2) warnings.push('Add fixed anchors to start building.')
@@ -161,6 +162,8 @@ export function readLevel(raw: string): Level {
       str(l.name, 60) &&
       str(l.author, 60) &&
       str(l.brief, 350) &&
+      (l.target === undefined || int(l.target, 1, l.budget)) &&
+      (l.bands === undefined || (list(l.bands, 4, (v) => int(v, 0, 0xffffff)) && l.bands.length === 4)) &&
       list(l.tips, 8, (t) => str(t, 350)) &&
       biomes.includes(l.biome) &&
       int(l.span, 10, 400) &&
@@ -217,7 +220,7 @@ export function readLevel(raw: string): Level {
         )
       })
     if (!ok || inspect(l).errors.length) throw invalid
-    return { ...l, id: newLevel().id, version: 1, target: undefined }
+    return { ...l, id: newLevel().id, version: 1 }
   } catch {
     throw invalid
   }

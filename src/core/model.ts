@@ -187,6 +187,7 @@ export interface Level {
   phases: Phase[]
   // Sparse world-space samples at multiples of 5 m. Unmodified terrain is a gorge.
   heights: Record<string, number>
+  bands?: [number, number, number, number]
   decor: Decor[]
   brief: string
   tips: string[]

@@ -1499,3 +1499,21 @@ summary {
   background: #734822;
   color: white;
 }
+.sequence {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sequence button {
+  min-height: 30px;
+  padding: 6px 9px;
+  gap: 4px;
+}
+.sequence button svg {
+  color: var(--mint);
+  width: 16px;
+  height: 16px;
+}
+input[type='color'] {
+  padding: 3px;
+  cursor: pointer;
+}

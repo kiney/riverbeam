@@ -19,6 +19,7 @@ function sceneryKey(l: Level) {
     l.water,
     l.current,
     l.biome,
+    l.bands,
     l.heights,
     l.decor,
     l.anchors,

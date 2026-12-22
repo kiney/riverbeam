@@ -111,7 +111,12 @@ export class Landscape {
           c = ground(x + 5, z + 5),
           d = ground(x, z + 5)
         const isRock = Math.max(Math.abs(a.y - c.y), Math.abs(b.y - d.y)) > 4
-        const hue = isRock ? pal.stone : pal.grass
+        const mid = (a.y + b.y + c.y + d.y) * 0.25
+        const hue = l.bands
+          ? l.bands[mid < -10 ? 0 : mid < 5 ? 1 : mid < 25 ? 2 : 3]
+          : isRock
+            ? pal.stone
+            : pal.grass
         const col = tint(hue, r(0.88, 1.04)),
           shade = tint(col, r(0.91, 1.06))
         shape.tri(a, c, b, col)

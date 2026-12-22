@@ -311,3 +311,71 @@ test('the editor keeps focus through autosave, samples terrain and preserves rou
   await expect(page.locator('.local')).toContainText('Evening Run')
   await expect(page.locator('.local')).toContainText('Alex')
 })
+
+test('verified levels travel as tasks without records or bridge solutions', async ({ page }) => {
+  await cmd(page, 'library')
+  await cmd(page, 'new')
+  await page.locator('[data-field=template]').selectOption('0')
+  await page.locator('[data-field=new-name]').fill('Willow Bend')
+  await cmd(page, 'create')
+  await expect(page.locator('[data-action=export]')).toBeDisabled()
+  await page.locator('[data-field=target]').fill('3000')
+  await cmd(page, 'tip+')
+  await page.locator('[data-field="tip.0"]').fill('Think in triangles.')
+  await cmd(page, 'section:terrain')
+  await cmd(page, 'bands')
+  await cmd(page, 'trial')
+  await cmd(page, 'dismiss')
+  await chain(page, [
+    [0, 0],
+    [10, 0],
+    [20, 0],
+    [30, 0],
+  ])
+  await chain(page, [
+    [0, 0],
+    [5, 10],
+    [10, 0],
+    [15, 10],
+    [20, 0],
+    [25, 10],
+    [30, 0],
+  ])
+  await chain(page, [
+    [5, 10],
+    [15, 10],
+    [25, 10],
+  ])
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.won')).toContainText('Savings goal met')
+  await cmd(page, 'return')
+  await expect(page.locator('[data-action=export]')).toBeEnabled()
+  const download = page.waitForEvent('download')
+  await cmd(page, 'export')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Willow-Bend.riverbeam.json')
+  const contents = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8')
+  const data = JSON.parse(contents)
+  expect(data.level.bands).toHaveLength(4)
+  expect(data.level.tips).toEqual(['Think in triangles.'])
+  expect(data.level.target).toBe(3000)
+  expect(contents).not.toContain('"edges"')
+  expect(contents).not.toContain('"best"')
+  await cmd(page, 'library')
+  const open = page.waitForEvent('filechooser')
+  await cmd(page, 'import')
+  await (
+    await open
+  ).setFiles({
+    name: file.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: Buffer.from(contents),
+  })
+  await expect(page.locator('.mission')).toContainText('Willow Bend')
+  await expect(page.locator('[data-action=export]')).toBeDisabled()
+  await cmd(page, 'trial')
+  await expect(page.locator('.money')).toContainText('$0')
+  await cmd(page, 'hint')
+  await expect(page.locator('.lesson')).toContainText('Think in triangles.')
+})

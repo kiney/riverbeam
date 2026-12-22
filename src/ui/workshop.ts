@@ -28,6 +28,7 @@ import { routeName, traffic } from '../core/levels'
 
 import type { Game } from '../game/game'
 import { button, escape, field, heading, icon, money, select, toggle, tool, type Icon } from './bits'
+import { palettes } from '../view/sky'
 import { cameraTools } from './screens'
 
 export function library(g: Game) {
@@ -79,7 +80,10 @@ function controls(g: Game) {
       <div class="row triples">${numberField('water', 'Water', l.water, -100, 60, 0.5)}${numberField('wind', 'Wind', l.wind, -30, 30, 0.5)}${numberField('current', 'Current', l.current, -20, 20, 0.5)}</div>
       <h4>Materials</h4>
       <div class="fields">${materials.map((m) => numberField('stock.' + m, properties[m].name, l.stock[m] ?? 0, 0, 10000)).join('')}</div>
-      <p>0 disables a material. Use 10,000 for a practically unlimited supply.</p>`
+      <p>0 disables a material. Use 10,000 for a practically unlimited supply.</p>
+      ${numberField('target', 'Savings goal ($) · 0 to disable', l.target ?? 0, 0, l.budget)}
+      <div class="row"><h4 class="grow">Hints</h4>${button('tip+', 'Add', 'Plus', 'soft', l.tips.length >= 8)}</div>
+      ${l.tips.map((t, i) => '<div class="row">' + field('tip.' + i, 'Hint ' + (i + 1), t, 'text', 'maxlength="350"') + tool('tip-:' + i, 'Trash2', 'Remove hint') + '</div>').join('')}`
     case 'terrain':
       return `
       <h3>Sculpt terrain</h3><p>Drag on the ground to paint. Each stroke is one undo step. Pan with the middle button.</p>
@@ -93,6 +97,8 @@ function controls(g: Game) {
       ${w.brush === 'flatten' ? numberField('w.floor', 'Height (m)', w.floor, -120, 120, 0.5) : numberField('w.power', 'Strength (m)', w.power, 1, 25)}
       ${button('sample', w.sampling ? 'Click terrain to sample…' : 'Pick height from terrain', 'Crosshair', w.sampling ? 'active' : 'soft')}
       ${numberField('water', 'Waterline (m)', l.water, -100, 60, 0.5)}
+      ${toggle('bands', 'Elevation colors', !!l.bands, 'Tint the ground by its height in metres.')}
+      ${l.bands ? '<div class="fields">' + l.bands.map((v, i) => field('band.' + i, ['Below −10 m', '−10 to 5 m', '5 to 25 m', '25 m and up'][i], '#' + v.toString(16).padStart(6, '0'), 'color')).join('') + '</div>' : ''}
       ${button('reset-land', 'Reset terrain', 'RotateCcw', 'soft')}`
     case 'anchors':
       return `
@@ -146,6 +152,7 @@ function controls(g: Game) {
           .join('')}`
             : ''
         }
+        <div class="row">${button('reverse-route', 'Reverse', 'FlipHorizontal2', 'soft')}${button('clone-route', 'Duplicate', 'Copy', 'soft', l.groups.length >= 16)}</div>
         <h4>Route</h4><p>Click in the valley to move the selected point. The first point sets the start.</p>
         ${select(
           'w.waypoint',
@@ -163,6 +170,7 @@ function controls(g: Game) {
       return `
       <div class="row"><h3 class="grow">Sequence</h3>${button('phase+', 'Add', 'Plus', 'soft', l.phases.length >= 32)}</div>
       <p>Groups in a traffic phase start together. Bridge motion carries on between phases.</p>
+      <div class="row sequence">${l.phases.map((p, i) => button('phase-focus:' + i, String(i + 1), p.type === 'traffic' ? 'Route' : p.type === 'open' ? 'ArrowUp' : p.type === 'close' ? 'ArrowDown' : 'Activity', 'soft', false, 'Phase ' + (i + 1) + ' · ' + p.type)).join(icon('ChevronRight', 12))}</div>
       ${l.phases
         .map(
           (p, i) => `<div class="phase">
@@ -279,6 +287,37 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       w.sampling = !w.sampling
       g.ui.render()
       return
+    case 'phase-focus':
+      document.querySelectorAll('.author-body .phase')[i]?.scrollIntoView({ block: 'nearest' })
+      return
+    case 'reverse-route':
+      w.update((l) => {
+        const route = l.groups[v]
+        route.points.reverse()
+        route.heading = (route.heading + 2) % 4
+        w.waypoint = 0
+      })
+      break
+    case 'clone-route':
+      w.update((l) => {
+        const index = l.groups.push(structuredClone(l.groups[v])) - 1
+        if (l.phases.length < 32) l.phases.push(traffic(index))
+        w.vehicle = index
+        w.waypoint = 0
+      })
+      break
+    case 'bands':
+      w.update((l) => {
+        const p = palettes[l.biome]
+        l.bands = l.bands ? undefined : [p.stone, p.grass, p.rock, p.snow]
+      })
+      break
+    case 'tip+':
+      w.update((l) => l.tips.push(''))
+      break
+    case 'tip-':
+      w.update((l) => l.tips.splice(i, 1))
+      break
     case 'add-route':
       w.update((l) => addRoute(l))
       w.vehicle = w.value.groups.length - 1
@@ -356,7 +395,12 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       return
   }
   g.refreshEditor()
-  if (['add-route', 'remove-route', 'wagon+', 'wagon-'].includes(id)) section(g, w.section)
+  if (id === 'tip+')
+    document
+      .querySelector<HTMLInputElement>('[data-field="tip.' + (w.value.tips.length - 1) + '"]')
+      ?.focus()
+  if (['add-route', 'remove-route', 'wagon+', 'wagon-', 'reverse-route', 'clone-route'].includes(id))
+    section(g, w.section)
 }
 
 export function section(g: Game, key: Section) {
@@ -391,10 +435,20 @@ export function authorChange(g: Game, name: string, value: string) {
       case 'author':
         l[field] = value
         break
+      case 'band':
+        if (l.bands) l.bands[+k] = Number.parseInt(value.slice(1), 16)
+        break
+      case 'tip':
+        l.tips[+k] = value
+        break
+      case 'target':
+        l.target = n || undefined
+        break
       case 'water':
       case 'current':
       case 'wind':
       case 'budget':
+        if (field === 'budget' && l.target && l.target > n) l.target = n || undefined
         if (field === 'water')
           for (const v of l.groups) if (v.type === 'ship') for (const p of v.points) p.y = n
         l[field] = n
