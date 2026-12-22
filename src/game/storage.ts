@@ -32,7 +32,7 @@ export const shortcuts = {
 }
 export interface RecordData {
   draft?: Design
-  best?: { design: Design; cost: number; peak: number; solver: number; tick: number }
+  best?: { design: Design; cost: number; peak: number; solver: number; tick: number; requestTick?: number }
   rules?: Rules
   variants?: { name: string; design: Design }[]
   intro?: boolean
@@ -127,12 +127,16 @@ export class Library {
   get count() {
     return campaign.filter((_, i) => this.completed(i)).length
   }
-  win(l: Level, d: Design, mode: Mode, peak: number, tick: number) {
+  win(l: Level, d: Design, mode: Mode, peak: number, tick: number, requestTick?: number) {
     if (mode === 'sandbox') return false
     const record = this.record(l, mode)
     const cost = bill(d).cost
-    const improved = !record.best || record.best.solver !== SOLVER_VERSION || record.best.cost > cost
-    if (improved) record.best = { cost, design: d, peak, tick, solver: SOLVER_VERSION }
+    const improved =
+      !record.best ||
+      record.best.solver !== SOLVER_VERSION ||
+      record.best.cost > cost ||
+      (record.best.cost === cost && record.best.requestTick === undefined && requestTick !== undefined)
+    if (improved) record.best = { cost, design: d, peak, tick, requestTick, solver: SOLVER_VERSION }
     if (l === campaign[0]) this.data.tutorial = false
     this.save()
     return improved

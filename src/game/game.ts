@@ -1,11 +1,12 @@
 import { campaign } from '../core/levels'
 import { allowance, defaultPen } from '../core/build'
-import { bill, materials, properties, type Level } from '../core/model'
+import { bill, materials, type Level } from '../core/model'
 import { inspect, exportLevel, newLevel, Workshop } from '../core/author'
-import { Simulation, Timeline } from '../physics/simulation'
+import { Simulation, Timeline, SOLVER_VERSION } from '../physics/simulation'
 import type { LoadView } from '../view/bridge'
 import type { View } from '../view/camera'
 import { World } from '../view/world'
+import { diagnose, type Diagnosis } from './diagnosis'
 import { Sound } from './audio'
 import { Blueprint, guide, type Lesson } from './blueprint'
 import { download, Library, type Mode } from './storage'
@@ -51,6 +52,9 @@ export class Game {
   winRecord = false
   formerBest?: number
   experiment = false
+  replayBest = false
+  damage?: Diagnosis
+  private countedDamage = false
   lab = false
   rebind = ''
   confirm?: { title: string; text: string; accept: string; action: () => void }
@@ -91,7 +95,7 @@ export class Game {
     return this.mode === 'campaign' && this.level === campaign[0] && this.library.data.tutorial
   }
   get lesson(): Lesson | undefined {
-    if (!this.tutorial || !this.isPlaying) return
+    if (!this.tutorial || !this.isPlaying || this.replayBest) return
     if (!this.sim) return guide(this.builder, this.guideFailed)
     if (this.sim.won) return
     if (this.sim.firstBreak)
@@ -156,14 +160,18 @@ export class Game {
   }
   private tick() {
     const s = this.sim!
-    const prev = s.events.length
+    const prev = s.events.length,
+      wasStalled = s.stalled
     s.step()
     let redraw = false
     const events = s.events.slice(prev)
-    if (events.some((e) => e.kind === 'break')) {
-      this.sound.cue('break')
+    const damage = events.find((e) => e.kind === 'break')
+    if (damage) {
+      this.sound.crack(damage.link!)
       if (s.firstBreak?.tick === s.tick) {
-        if (!s.won) {
+        this.damage = diagnose(s.design, s.firstBreak)
+        if (!s.won && !this.countedDamage && !this.experiment && !this.replayBest) {
+          this.countedDamage = true
           this.record.failed = (this.record.failed ?? 0) + 1
           this.guideFailed = true
           this.library.save()
@@ -171,9 +179,18 @@ export class Game {
         redraw = true
       }
     }
+    if (events.some((e) => e.kind === 'coupler' || e.kind === 'collision' || e.kind === 'split'))
+      this.sound.cue('lock')
     if (events.some((e) => e.kind === 'lock')) this.sound.cue('lock')
     if (events.some((e) => e.kind === 'phase' || e.kind === 'collision')) redraw = true
-    if (s.firstBreak && !s.phase && s.tick - s.firstBreak.tick === 75 && this.tutorial && !this.autoPause) {
+    if (
+      s.firstBreak &&
+      !s.phase &&
+      s.tick - s.firstBreak.tick === 75 &&
+      this.tutorial &&
+      !this.replayBest &&
+      !this.autoPause
+    ) {
       this.clock.paused = true
       this.autoPause = true
       redraw = true
@@ -183,14 +200,15 @@ export class Game {
       this.clock.paused = true
       this.formerBest = this.record.best?.cost
       this.winRecord =
+        !this.replayBest &&
         !s.skipped &&
         !this.experiment &&
-        this.library.win(this.level, this.builder.value, this.mode, s.bridge.peak, s.tick)
+        this.library.win(this.level, s.design, this.mode, s.bridge.peak, s.tick, s.requestTick)
       this.sound.cue(s.skipped ? 'tap' : 'win')
       this.open('won')
       redraw = true
     }
-    if (s.stalled && s.tick === s.lastProgress + 251) redraw = true
+    if (s.stalled !== wasStalled) redraw = true
     if (redraw) this.ui.render()
   }
   open(modal?: Modal) {
@@ -205,10 +223,12 @@ export class Game {
   private leave(screen: Screen) {
     this.modal = undefined
     this.sim = undefined
+    this.damage = undefined
     this.lens.offset = 0
     this.lens.slide = undefined
     this.lens.follow = -1
     this.clock = new Timeline()
+    this.replayBest = false
     this.screen = screen
     this.controls.blur()
     this.world.build()
@@ -234,11 +254,13 @@ export class Game {
     this.level = level
     this.mode = mode
     this.playtest = playtest
+    this.replayBest = false
     this.screen = 'build'
     this.sim = undefined
     this.modal = undefined
     this.experiment = false
     this.lab = false
+    this.damage = undefined
     this.clock = new Timeline()
     this.hint = -1
     const prevClip = this.builder?.clip
@@ -275,6 +297,7 @@ export class Game {
     if (ok && !this.library.saved) this.ui.notice('Storage is full. Changes could not be saved.')
   }
   changed(clear = true) {
+    this.damage = undefined
     if (clear) this.builder.clear()
     this.store()
     this.world.setDesign(this.builder.value)
@@ -297,6 +320,12 @@ export class Game {
       const b = this.builder
       if (redo) b.redo()
       else b.undo()
+      if (this.limits()) {
+        if (redo) b.undo()
+        else b.redo()
+        this.ui.notice('Enable matching sandbox rules to restore those parts.')
+        return
+      }
       this.changed()
     }
     this.sound.cue('undo')
@@ -309,21 +338,31 @@ export class Game {
     b.grid = true
     this.penChanged(true)
   }
-  run(quick = false, reset = false) {
+  run(quick = false, reset = false, replayBest = false) {
+    const best = replayBest ? this.record.best : undefined
+    if (replayBest && (!best || best.solver !== SOLVER_VERSION || best.requestTick === undefined)) return
+    if (!best && this.limits()) {
+      this.ui.notice('The design exceeds the available budget or materials.')
+      return
+    }
     if (this.screen === 'build') {
       this.buildView = this.lens.snapshot()
       this.builder.clear()
       this.lens.go(this.lens.setup(this.level, 'test'), this.settingsData.motion)
     } else if (!reset) return
+    this.replayBest = !!best
     this.lastTick = 0
     this.autoPause = false
+    this.countedDamage = false
+    this.damage = undefined
     this.experiment = false
     this.screen = 'test'
     this.modal = undefined
     this.clock = new Timeline()
     this.load = 'off'
-    this.sim = new Simulation(this.level, this.builder.value)
-    this.world.setDesign(this.builder.value, this.sim)
+    this.sim = new Simulation(this.level, best?.design ?? this.builder.value)
+    if (best) this.sim.requestTick = best.requestTick!
+    this.world.setDesign(this.sim.design, this.sim)
     this.record.tested = true
     this.sound.cue('start')
     if (quick) this.sim.request()
@@ -342,13 +381,16 @@ export class Game {
     this.lastTick = 0
     this.clock = new Timeline()
     this.clock.rate = 0.25
+    this.damage = undefined
     this.load = 'live'
     this.modal = undefined
-    this.lens.follow = -1
-    this.world.setDesign(this.builder.value, this.sim)
+    if (this.lens.follow !== -1) this.lens.go(this.lens.setup(this.level, 'test'))
+    this.world.setDesign(this.sim.design, this.sim)
     this.ui.render()
   }
   build() {
+    if (this.replayBest) this.damage = undefined
+    this.replayBest = false
     this.screen = 'build'
     this.modal = undefined
     this.sim = undefined
@@ -437,9 +479,5 @@ export class Game {
     if (!l.stock.iron && !l.stock.steel)
       this.ui.notice('No road material enabled. Only hulls or unusual routes may work.')
     this.play(l, 'custom', true)
-  }
-  showToolInfo(index: number) {
-    const m = materials[index]
-    this.ui.notice(properties[m].name + ' · $' + properties[m].cost + '/m per member')
   }
 }

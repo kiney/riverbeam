@@ -1,3 +1,4 @@
+import type { Link } from '../physics/network'
 import type { Settings } from './storage'
 import type { Simulation } from '../physics/simulation'
 
@@ -12,6 +13,7 @@ export class Sound {
   motor?: OscillatorNode
   air?: GainNode
   private lastTie = -1
+  private lastCrack = -1
   constructor(public settings: Settings) {}
   start() {
     if (!window.AudioContext) return
@@ -89,6 +91,21 @@ export class Sound {
     gain.connect(this.master!)
     osc.start(t)
     osc.stop(t + length + 0.01)
+  }
+  crack(link: Link) {
+    if (!this.context || this.settings.muted || this.context.currentTime - this.lastCrack < 0.09) return
+    this.lastCrack = this.context.currentTime
+    if (link.rope) {
+      this.noise(4350, 'bandpass', 0.52, 0.17)
+      this.ping(link.kind === 'cable' ? 970 : 510, 0.46, 0.21, 'triangle', 0, 69)
+    } else if (link.kind === 'steel' || link.kind === 'heavy') {
+      this.noise(1850, 'bandpass', 0.58, 0.44)
+      this.ping(102, 0.71, 0.22, 'triangle', 0, 41)
+      this.ping(638, 0.62, 0.1, 'sawtooth', 0.015, 335)
+    } else if (link.kind === 'hydraulic') {
+      this.noise(2100, 'highpass', 0.32, 0.81)
+      this.ping(235, 0.27, 0.25, 'triangle', 0, 58)
+    } else this.cue('break')
   }
   cue(kind: 'tap' | 'place' | 'undo' | 'select' | 'win' | 'break' | 'error' | 'lock' | 'start' | 'rope') {
     if (!this.context || this.settings.muted) return

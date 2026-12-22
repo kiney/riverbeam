@@ -1455,3 +1455,13 @@ summary {
     flex-direction: column;
   }
 }
+#ui > .lesson {
+  pointer-events: none;
+}
+#ui > .lesson button {
+  pointer-events: auto;
+}
+.failure ~ .lab {
+  left: auto;
+  right: calc(var(--gap) + 70px);
+}

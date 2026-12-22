@@ -112,6 +112,8 @@ export class UI {
       const time = $('#time'),
         peak = $('#maximum'),
         distance = $('#distance')
+      const broken = $('#damage-count')
+      if (broken) broken.textContent = s.breaks + ' broken'
       if (time) time.innerText = s.time.toFixed(2) + ' s'
       if (peak) peak.innerText = 'Peak ' + (s.bridge.peak * 100).toFixed(1) + '%'
       if (distance) {
@@ -281,6 +283,10 @@ export class UI {
           g.open('files')
         })
         return
+      case 'replay-best':
+        if (g.screen === 'test') g.build()
+        g.run(false, false, true)
+        return
       case 'load':
       case 'restore': {
         const old = b.value,
@@ -313,7 +319,7 @@ export class UI {
         return
       case 'reset':
         if (s) {
-          g.run(false, true)
+          g.run(false, true, g.replayBest)
           return
         }
         if (g.screen === 'build') g.resetTools()

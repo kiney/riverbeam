@@ -84,9 +84,10 @@ export function cameraTools(g: Game) {
 function top(g: Game) {
   const { level: l, builder: b, mode } = g
   const idx = campaign.indexOf(l)
-  const { cost } = bill(b.value)
-  const label =
-    mode === 'sandbox'
+  const { cost } = bill(g.sim?.design ?? b.value)
+  const label = g.replayBest
+    ? 'Replay'
+    : mode === 'sandbox'
       ? 'Sandbox'
       : g.playtest
         ? 'Playtest'
@@ -177,7 +178,7 @@ export function phaseLabel(g: Game) {
   const s = g.sim!,
     p = s.current
   if (s.won) return s.skipped ? 'Run ended' : 'Passed'
-  if (s.waiting) return 'Dispatching'
+  if (s.waiting) return s.tick < s.requestTick ? 'Self-weight' : 'Dispatching'
   if (!p) return 'Self-weight'
   if (p.type === 'open') return 'Opening'
   if (p.type === 'close') return 'Closing'
@@ -192,7 +193,8 @@ export function phaseLabel(g: Game) {
 function test(g: Game) {
   const s = g.sim!,
     t = g.clock
-  const crack = s.firstBreak
+  const crack = s.firstBreak,
+    damage = g.damage
   const controls =
     tool('slow', 'Hourglass', 'Quarter speed · L', t.rate === 0.25) +
     tool('pause', t.paused ? 'Play' : 'Pause', t.paused ? 'Resume · P' : 'Pause · P', t.paused) +
@@ -202,19 +204,20 @@ function test(g: Game) {
     button('live', 'Live', undefined, g.load === 'live' ? 'active' : '') +
     button('peak', 'Peak', undefined, g.load === 'peak' ? 'active' : '')
   return `<div class="row test-tools">
-    <div class="dock time-control row">${controls}<b>${t.rate === 0.25 ? '¼' : t.rate}×</b><i></i><span id="time">0.00 s</span></div>
+    <div class="dock time-control row">${controls}<b>${t.paused ? 'Paused' : (t.rate === 0.25 ? '¼' : t.rate) + '×'}</b><i></i><span id="time">0.00 s</span></div>
     <div class="dock stats"><span class="eyebrow">${s.phase ? 'Phase ' + Math.min(g.level.phases.length, s.phase) + ' / ' + g.level.phases.length : 'Bridge test'}</span><b>${phaseLabel(g)}</b><small id="distance"></small></div>
     <div class="dock loads"><div class="row"><span class="grow">Stress</span><b id="maximum">0%</b></div><div class="row segment">${view}</div></div>
     </div>
     ${g.load !== 'off' ? '<div class="legend dock row"><b></b> Compression <i></i> Tension</div>' : ''}
     ${
       crack
-        ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} ${s.breaks} broken</strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
-      <p>First crack at ${(crack.tick / 50).toFixed(2)} s under ${crack.link!.stress < 0 ? 'compression' : 'tension'}.</p>
-      ${!g.experiment ? button('rewind', 'Replay in slow motion', 'RotateCcw', 'soft') : ''}</div>`
+        ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} <span id="damage-count">${s.breaks} broken</span></strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
+      <p>First crack at ${(crack.tick / 50).toFixed(2)} s. ${damage?.part ?? 'Member'} under ${crack.link!.stress < 0 ? 'compression' : 'tension'}.</p>
+      ${!g.experiment ? button('rewind', 'Replay in slow motion', 'RotateCcw', 'soft') : ''}
+      ${(g.record.failed ?? 0) > 1 && !g.tutorial && g.hint < 0 ? button('hint', 'Show a hint', 'Lightbulb', 'text') : ''}</div>`
         : ''
     }
-    ${s.stalled ? '<div class="dock stalled">Waiting for ' + (s.current?.type === 'close' ? 'the marked joint to lock' : 'traffic to reach the next flag') + '</div>' : ''}
+    ${s.stalled ? '<div class="dock stalled">' + (s.manual ? 'Phases are held in Experiments' : s.current?.type === 'close' ? 'Waiting for the marked joint to lock' : 'Waiting for traffic to reach the next flag') + '</div>' : ''}
     ${g.mode === 'sandbox' && g.lab ? lab(g) : ''}`
 }
 function lab(g: Game) {

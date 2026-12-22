@@ -1,3 +1,5 @@
+import { diagnose } from '../src/game/diagnosis'
+import { Simulation } from '../src/physics/simulation'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
@@ -95,4 +97,35 @@ test('screen picking inverts side and orbit projection and zoom keeps the cursor
       assert.ok(l.plane(pixel.x, pixel.y, pt.z).distanceTo(pt) < 0.00001)
     }
   }
+})
+
+test('a broken internal deck diagonal maps to both paid edges in the intact drawing', () => {
+  const { d, l } = reference(0, 'bare')
+  const s = new Simulation(l, d)
+  const link = s.bridge.links.find((k) => !k.edge && k.faces.length === 1)!
+  link.stress = -1
+  const damage = diagnose(d, { tick: 9, phase: 0, kind: 'break', link })
+  assert.equal(damage?.load, 'compression')
+  assert.equal(damage?.part, 'Road deck')
+  assert.equal(damage?.edges.length, 2)
+  assert.ok(damage?.edges.every((e) => d.edges.includes(e) && e.deck))
+})
+
+test('personal-best playback repeats the original dispatch boundary without replacing a newer draft', () => {
+  const { d, l } = reference(0)
+  const s = new Simulation(l, d)
+  for (let i = 0; i < 100; i++) s.step()
+  s.request()
+  while (!s.won && s.tick < 700) s.step()
+  const lib = new Library()
+  assert.ok(lib.win(l, d, 'campaign', s.bridge.peak, s.won, s.requestTick))
+  const record = lib.record(l, 'campaign')
+  record.draft = reference(0, 'bare').d
+  const best = record.best!
+  const repeat = new Simulation(l, best.design)
+  repeat.requestTick = best.requestTick!
+  while (!repeat.won && repeat.tick < 700) repeat.step()
+  assert.equal(repeat.won, 635)
+  assert.equal(repeat.bridge.peak, best.peak)
+  assert.notDeepEqual(record.draft, repeat.design)
 })

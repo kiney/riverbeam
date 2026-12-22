@@ -11,6 +11,7 @@ import {
   type Level,
   type Point,
 } from '../core/model'
+import { routeName } from '../core/levels'
 import { elevation } from '../core/terrain'
 import type { Game } from '../game/game'
 import { lineDistance } from '../game/blueprint'
@@ -284,6 +285,29 @@ export class Overlay {
     }
     const removed = b.removing?.removed ?? []
     this.edges(d, d.edges, '', true)
+    const damage = this.game.damage
+    if (damage && !b.active && !b.split && !removed.length) {
+      const map = byId(d.nodes)
+      const [edge] = damage.edges
+      const a = map.get(edge.a)!,
+        c = map.get(edge.b)!
+      const middle = project(point((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2))
+      for (const e of damage.edges) {
+        this.line(project(map.get(e.a)!), project(map.get(e.b)!), red, 4, [6, 6])
+      }
+      this.ring(middle, red, 11)
+      if (
+        !this.game.lesson &&
+        middle.visible &&
+        middle.x > 0 &&
+        middle.x < innerWidth &&
+        middle.y > 65 &&
+        middle.y < innerHeight - 115
+      ) {
+        const label = damage.part + ' · ' + damage.load
+        this.label(middle, label, light, 0, middle.y < 145 ? 36 : -36, '#903828', 12)
+      }
+    }
     if (removed.length) this.edges(d, removed, red)
     const preview = b.preview
     if (preview?.added.length) {
@@ -412,10 +436,34 @@ export class Overlay {
         this.line(a, b, gold, 2, [4, 4])
         this.label(a, Math.round(s.distance * 100) + ' cm', gold, 0, -22)
       }
+    let left = 0,
+      right = 0
     for (const c of sim.traffic)
       if (!c.finished) {
         const p = project(c.targets[c.index])
         if (p.visible) this.flag(p)
+        const lead = project(c.lead.center)
+        const hidden =
+          !lead.visible || lead.x < 5 || lead.x > innerWidth - 5 || lead.y < 0 || lead.y > innerHeight
+        if (hidden && l.follow < 0 && !sim.stalled) {
+          const x = lead.visible ? lead.x : innerWidth - lead.x
+          const atLeft = x < innerWidth / 2
+          const index = atLeft ? left++ : right++
+          if (index >= 4) continue
+          const label = routeName(c.group)
+          const above = lead.visible && lead.y < 0,
+            below = lead.visible && lead.y > innerHeight
+          const name = above ? '↑ ' + label : below ? '↓ ' + label : atLeft ? '← ' + label : label + ' →'
+          this.label(
+            { x: atLeft ? 79 : innerWidth - 147, y: innerHeight * 0.49 + index * 30 },
+            name,
+            light,
+            0,
+            0,
+            '#112934e8',
+            13,
+          )
+        }
         if (sim.stalled)
           this.label(
             project(c.lead.center),

@@ -98,7 +98,7 @@ function content(g: Game): [string, string, string] {
         l.name,
         `<p>Changes are saved automatically on this device. Restore a design to continue working on it.</p>
         <div class="versions">
-        ${best ? `<div class="row"><span class="grow">${icon('Trophy', 16)} ${best.solver === SOLVER_VERSION ? 'Personal best' : 'Earlier solver'} · ${money(best.cost)}</span>${button('restore', 'Load', 'RotateCcw', 'soft')}</div>` : ''}
+        ${best ? `<div class="row"><span class="grow">${icon('Trophy', 16)} ${best.solver === SOLVER_VERSION ? 'Personal best' : 'Earlier solver'} · ${money(best.cost)}</span>${best.solver === SOLVER_VERSION && best.requestTick !== undefined ? button('replay-best', 'Replay', 'Play', 'soft') : ''}${button('restore', 'Load', 'RotateCcw', 'soft')}</div>` : ''}
         ${variants.map((v, i) => `<div class="row"><span class="grow">${escape(v.name)} · ${money(bill(v.design).cost)}</span>${button('load:' + i, 'Load', 'RotateCcw', 'soft')}${tool('drop:' + i, 'Trash2', 'Delete design')}</div>`).join('')}
         </div><div class="row save-as">${field('variant', 'Design name', 'Design ' + (variants.length + 1), 'text', 'maxlength="36"')}${button('variant', 'Save', 'Save', 'primary')}</div>`,
       ]
@@ -156,8 +156,8 @@ function content(g: Game): [string, string, string] {
       ]
     case 'won': {
       const s = g.sim!,
-        cost = bill(b.value).cost,
-        official = g.mode !== 'sandbox' && !s.skipped
+        cost = bill(s.design).cost,
+        official = g.mode !== 'sandbox' && !s.skipped && !g.replayBest
       const next =
         g.mode === 'campaign'
           ? button(
@@ -169,14 +169,14 @@ function content(g: Game): [string, string, string] {
           : button('return', g.playtest ? 'Editor' : 'More levels', 'ArrowLeft', 'primary')
       return [
         official && g.winRecord ? 'Personal best' : g.mode === 'sandbox' ? 'Sandbox' : l.name,
-        s.skipped ? 'Run ended' : 'Crossing complete',
+        g.replayBest ? 'Replay complete' : s.skipped ? 'Run ended' : 'Crossing complete',
         `
         <div class="win-icon">${icon(s.skipped ? 'Flag' : 'Trophy', 40)}</div>
         <p>${s.skipped ? 'You advanced a phase manually.' : s.breaks ? 'Traffic made it despite ' + s.breaks + ' broken connections.' : 'Every vehicle reached its destination without a crack.'}</p>
         <div class="row metrics"><div>Cost<b>${money(cost)}</b></div><div>Left<b>${b.rules.freeBudget ? '∞' : money(l.budget - cost)}</b></div><div>Peak<b>${(s.bridge.peak * 100).toFixed(1)}%</b></div><div>Time<b>${(s.won / 50).toFixed(2)} s</b></div></div>
         ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
         ${official && l.target ? '<p class="mint">' + (cost <= l.target ? 'Savings goal met' : 'Optional goal') + ' · ' + money(l.target) + '</p>' : ''}
-        <div class="row">${button('build', official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,
+        <div class="row">${button('build', g.replayBest ? 'Back to my draft' : official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,
       ]
     }
     case 'finish':
