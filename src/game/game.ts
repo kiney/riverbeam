@@ -1,0 +1,438 @@
+import { campaign } from '../core/levels'
+import { allowance, defaultPen } from '../core/build'
+import { bill, materials, properties, type Level } from '../core/model'
+import { inspect, exportLevel, newLevel, Workshop } from '../core/author'
+import { Simulation, Timeline } from '../physics/simulation'
+import type { LoadView } from '../view/bridge'
+import type { View } from '../view/camera'
+import { World } from '../view/world'
+import { Sound } from './audio'
+import { Blueprint, guide, type Lesson } from './blueprint'
+import { download, Library, type Mode } from './storage'
+import { Overlay } from '../view/overlay'
+import { Controls } from './controls'
+import { UI } from '../ui/interface'
+
+export type Screen = 'home' | 'levels' | 'library' | 'build' | 'test' | 'edit'
+export type Modal =
+  | 'settings'
+  | 'help'
+  | 'level'
+  | 'files'
+  | 'confirm'
+  | 'won'
+  | 'pause'
+  | 'rules'
+  | 'overview'
+  | 'rebind'
+  | 'new'
+  | 'finish'
+export class Game {
+  library = new Library()
+  sound = new Sound(this.library.settings)
+  world: World
+  overlay: Overlay
+  controls: Controls
+  ui: UI
+  screen: Screen = 'home'
+  mode: Mode = 'campaign'
+  modal?: Modal
+  level: Level = campaign[0]
+  builder!: Blueprint
+  workshop?: Workshop
+  playtest = false
+  sim?: Simulation
+  clock = new Timeline()
+  buildView?: View
+  load: LoadView = 'off'
+  hint = -1
+  intro = false
+  guideFailed = false
+  winRecord = false
+  formerBest?: number
+  experiment = false
+  lab = false
+  rebind = ''
+  confirm?: { title: string; text: string; accept: string; action: () => void }
+  private lastTick = 0
+  private autoPause = false
+  private oldFrame = 0
+  constructor() {
+    this.world = new World(document.querySelector('#world')!)
+    this.overlay = new Overlay(this)
+    this.ui = new UI(this)
+    this.controls = new Controls(this)
+    this.settings()
+    this.home()
+    this.oldFrame = performance.now()
+    requestAnimationFrame(this.frame)
+    window.addEventListener('resize', () => this.resize())
+    document.addEventListener('visibilitychange', () => {
+      this.sound.apply()
+      this.oldFrame = performance.now()
+      this.controls.blur()
+    })
+    if (!this.library.saved)
+      this.ui.notice('Browser storage is unavailable. Progress will last for this tab.')
+  }
+  get settingsData() {
+    return this.library.settings
+  }
+  get lens() {
+    return this.world.lens
+  }
+  get isPlaying() {
+    return this.screen === 'build' || this.screen === 'test'
+  }
+  get record() {
+    return this.library.record(this.level, this.mode)
+  }
+  get tutorial() {
+    return this.mode === 'campaign' && this.level === campaign[0] && this.library.data.tutorial
+  }
+  get lesson(): Lesson | undefined {
+    if (!this.tutorial || !this.isPlaying) return
+    if (!this.sim) return guide(this.builder, this.guideFailed)
+    if (this.sim.won) return
+    if (this.sim.firstBreak)
+      return {
+        step: 3,
+        title: 'The deck folded',
+        body: 'The joints turned under their own weight. Return to Build to brace the road with triangles. Your design is safe.',
+        focus: 'build',
+      }
+    if (this.sim.phase || this.sim.waiting)
+      return {
+        step: 6,
+        title: 'Watch the load travel',
+        body: 'The car must reach the flag. Use Peak to see which beams worked hardest.',
+        focus: 'peak',
+      }
+    return {
+      step: 5,
+      title: 'Check the empty bridge',
+      body: 'If the road holds, start traffic. Watch the car cross and look for the peak load.',
+      focus: 'traffic',
+    }
+  }
+  settings() {
+    const config = this.settingsData
+    this.world.motion = config.motion
+    this.world.quality = config.quality
+    document.body.classList.toggle('still', !config.motion)
+    document.body.classList.toggle('contrast', config.contrast)
+    this.sound.apply()
+    this.resize()
+  }
+  resize() {
+    this.world.resize()
+    this.overlay.resize()
+    this.lens.offset = this.screen === 'edit' ? Math.min(0.48, 346 / innerWidth) : 0
+    if (this.screen === 'build') this.builder.move(this.builder.cursor, this.lens)
+  }
+  private frame = (now: number) => {
+    const delta = Math.min(0.25, Math.max(0, (now - this.oldFrame) / 1000))
+    this.oldFrame = now
+    if (!document.hidden) {
+      if (!this.modal) {
+        this.controls.update(delta)
+        if (this.sim) this.clock.update(delta, () => this.tick())
+      }
+      if (this.world.lens.slide && this.screen === 'build')
+        this.builder.move(this.builder.cursor, this.lens)
+      this.world.render(delta, this.sim, this.clock.alpha, this.load, this.screen === 'edit')
+      this.overlay.render(now)
+      this.ui.refresh()
+      this.sound.update(this.sim, !!this.modal || this.clock.paused)
+    }
+    requestAnimationFrame(this.frame)
+  }
+  private tick() {
+    const s = this.sim!
+    const prev = s.events.length
+    s.step()
+    let redraw = false
+    const events = s.events.slice(prev)
+    if (events.some((e) => e.kind === 'break')) {
+      this.sound.cue('break')
+      if (s.firstBreak?.tick === s.tick) {
+        if (!s.won) {
+          this.record.failed = (this.record.failed ?? 0) + 1
+          this.guideFailed = true
+          this.library.save()
+        }
+        redraw = true
+      }
+    }
+    if (events.some((e) => e.kind === 'lock')) this.sound.cue('lock')
+    if (events.some((e) => e.kind === 'phase' || e.kind === 'collision')) redraw = true
+    if (s.firstBreak && !s.phase && s.tick - s.firstBreak.tick === 75 && this.tutorial && !this.autoPause) {
+      this.clock.paused = true
+      this.autoPause = true
+      redraw = true
+    }
+    if (s.won === s.tick && s.tick > this.lastTick) {
+      this.lastTick = s.tick
+      this.clock.paused = true
+      this.formerBest = this.record.best?.cost
+      this.winRecord =
+        !s.skipped &&
+        !this.experiment &&
+        this.library.win(this.level, this.builder.value, this.mode, s.bridge.peak, s.tick)
+      this.sound.cue(s.skipped ? 'tap' : 'win')
+      this.open('won')
+      redraw = true
+    }
+    if (s.stalled && s.tick === s.lastProgress + 251) redraw = true
+    if (redraw) this.ui.render()
+  }
+  open(modal?: Modal) {
+    this.modal = modal
+    this.controls.blur()
+    this.ui.renderModal()
+  }
+  ask(title: string, text: string, accept: string, action: () => void) {
+    this.confirm = { title, text, accept, action }
+    this.open('confirm')
+  }
+  private leave(screen: Screen) {
+    this.modal = undefined
+    this.sim = undefined
+    this.lens.offset = 0
+    this.lens.slide = undefined
+    this.lens.follow = -1
+    this.clock = new Timeline()
+    this.screen = screen
+    this.controls.blur()
+    this.world.build()
+    this.world.dirty = true
+    this.ui.render()
+  }
+  home() {
+    this.leave('home')
+  }
+  levels(mode: Mode) {
+    this.mode = mode
+    this.leave(mode === 'custom' ? 'library' : 'levels')
+  }
+  play(level: Level, mode: Mode, playtest = false) {
+    if (mode === 'campaign' && !this.library.unlocked(campaign.indexOf(level))) return
+    if (mode === 'custom') {
+      const { errors } = inspect(level)
+      if (errors.length) {
+        this.ui.notice(errors[0])
+        return
+      }
+    }
+    this.level = level
+    this.mode = mode
+    this.playtest = playtest
+    this.screen = 'build'
+    this.sim = undefined
+    this.modal = undefined
+    this.experiment = false
+    this.lab = false
+    this.clock = new Timeline()
+    this.hint = -1
+    const prevClip = this.builder?.clip
+    const b = (this.builder = new Blueprint(level, this.library.draft(level, mode)))
+    b.clip = prevClip
+    if (mode === 'sandbox') b.rules = this.record.rules ?? {}
+    this.ensureTool()
+    this.guideFailed = !!this.record.failed
+    this.intro = !this.tutorial && !this.record.intro
+    if (mode === 'campaign') this.library.data.last = campaign.indexOf(level)
+    this.world.build(level)
+    this.world.setDesign(b.value)
+    this.lens.offset = 0
+    this.lens.go(this.lens.setup(level, 'build'))
+    this.store()
+    this.controls.blur()
+    this.ui.render()
+  }
+  ensureTool() {
+    const b = this.builder
+    if (!allowance(this.level, b.pen.mat, b.rules))
+      b.pen.mat = materials.find((m) => allowance(this.level, m, b.rules)) ?? 'iron'
+    if (!allowance(this.level, 'hydraulic', b.rules)) b.split = false
+  }
+  returnToList() {
+    if (this.playtest && this.workshop) this.edit(this.workshop.value, true)
+    else this.levels(this.mode)
+  }
+  store() {
+    this.record.draft = this.builder.value
+    if (this.mode === 'sandbox') this.record.rules = this.builder.rules
+    const ok = this.library.saved
+    this.library.save()
+    if (ok && !this.library.saved) this.ui.notice('Storage is full. Changes could not be saved.')
+  }
+  changed(clear = true) {
+    if (clear) this.builder.clear()
+    this.store()
+    this.world.setDesign(this.builder.value)
+    this.penChanged()
+  }
+  penChanged(clear = false) {
+    const b = this.builder
+    if (clear) b.clear()
+    b.move(b.cursor, this.lens)
+    this.ui.render()
+  }
+  undo(redo = false) {
+    if (this.screen === 'edit') {
+      const w = this.workshop!
+      if (redo) w.redo()
+      else w.undo()
+      w.normalize()
+      this.refreshEditor()
+    } else if (this.screen === 'build') {
+      const b = this.builder
+      if (redo) b.redo()
+      else b.undo()
+      this.changed()
+    }
+    this.sound.cue('undo')
+  }
+  resetTools() {
+    const b = this.builder
+    b.pen = defaultPen(this.level)
+    this.ensureTool()
+    b.fine = b.advanced = b.split = b.backGrid = false
+    b.grid = true
+    this.penChanged(true)
+  }
+  run(quick = false, reset = false) {
+    if (this.screen === 'build') {
+      this.buildView = this.lens.snapshot()
+      this.builder.clear()
+      this.lens.go(this.lens.setup(this.level, 'test'), this.settingsData.motion)
+    } else if (!reset) return
+    this.lastTick = 0
+    this.autoPause = false
+    this.experiment = false
+    this.screen = 'test'
+    this.modal = undefined
+    this.clock = new Timeline()
+    this.load = 'off'
+    this.sim = new Simulation(this.level, this.builder.value)
+    this.world.setDesign(this.builder.value, this.sim)
+    this.record.tested = true
+    this.sound.cue('start')
+    if (quick) this.sim.request()
+    this.ui.render()
+  }
+  traffic() {
+    if (!this.sim || this.sim.waiting || this.sim.phase) return
+    this.sim.request()
+    this.clock.paused = false
+    this.sound.cue('start')
+    this.ui.render()
+  }
+  rewind() {
+    if (!this.sim?.firstBreak || this.experiment) return
+    this.sim = this.sim.replay(Math.max(0, this.sim.firstBreak.tick - 50))
+    this.lastTick = 0
+    this.clock = new Timeline()
+    this.clock.rate = 0.25
+    this.load = 'live'
+    this.modal = undefined
+    this.lens.follow = -1
+    this.world.setDesign(this.builder.value, this.sim)
+    this.ui.render()
+  }
+  build() {
+    this.screen = 'build'
+    this.modal = undefined
+    this.sim = undefined
+    this.clock = new Timeline()
+    this.experiment = false
+    this.world.setDesign(this.builder.value)
+    this.lens.go(this.buildView ?? this.lens.setup(this.level, 'build'))
+    this.ui.render()
+  }
+  tool(index: number) {
+    const b = this.builder,
+      m = materials[index]
+    if (!m || !allowance(this.level, m, b.rules)) {
+      this.ui.notice('Material unavailable in this crossing')
+      return
+    }
+    if (m === 'hydraulic' && b.pen.mat === m && !b.split) b.pen.push = !b.pen.push
+    b.pen.mat = m
+    b.split = false
+    b.pasting = false
+    b.curveEnd = undefined
+    this.penChanged()
+  }
+  limits() {
+    const { used, cost } = bill(this.builder.value)
+    return (
+      materials.some((m) => (used[m] ?? 0) > allowance(this.level, m, this.builder.rules)) ||
+      (!this.builder.rules.freeBudget && cost > this.level.budget)
+    )
+  }
+  next() {
+    const idx = campaign.indexOf(this.level) + 1
+    if (idx === campaign.length) {
+      this.open('finish')
+      return
+    }
+    this.play(campaign[idx], 'campaign')
+  }
+  edit(l: Level = newLevel(), back = false) {
+    if (!back || !this.workshop) this.workshop = new Workshop(l)
+    this.modal = undefined
+    this.screen = 'edit'
+    this.mode = 'custom'
+    this.sim = undefined
+    this.level = l
+    this.lens.offset = Math.min(0.48, 346 / innerWidth)
+    this.lens.go(this.lens.setup(l, 'edit'))
+    this.refreshEditor()
+  }
+  refreshEditor() {
+    const w = this.workshop!
+    this.level = w.value
+    this.library.store(w.value)
+    this.world.build(w.value)
+    this.world.setDesign(null)
+    this.ui.render()
+  }
+  export() {
+    const l = this.level
+    const { errors } = inspect(l)
+    if (errors.length) {
+      this.ui.notice(errors[0])
+      return
+    }
+    if (!this.library.record(l, 'custom').best) {
+      this.ui.notice('Pass a test within budget before exporting this version.')
+      return
+    }
+    download(l.name, exportLevel(l))
+  }
+  updateRules(name: 'freeBudget' | 'freeStock' | 'allTools') {
+    if (this.mode !== 'sandbox') return
+    const r = this.builder.rules
+    r[name] = !r[name]
+    if (this.limits()) {
+      r[name] = !r[name]
+      this.ui.notice('Your design exceeds those limits. Remove parts or clear the bridge first.')
+      return
+    }
+    this.ensureTool()
+    this.store()
+    this.penChanged(true)
+  }
+  trial() {
+    const l = this.workshop!.value
+    if (!l.stock.iron && !l.stock.steel)
+      this.ui.notice('No road material enabled. Only hulls or unusual routes may work.')
+    this.play(l, 'custom', true)
+  }
+  showToolInfo(index: number) {
+    const m = materials[index]
+    this.ui.notice(properties[m].name + ' · $' + properties[m].cost + '/m per member')
+  }
+}

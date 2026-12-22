@@ -1,0 +1,381 @@
+import { clamp, dist, point, round, type Level, type Point } from '../core/model'
+import { sculpt, elevation } from '../core/terrain'
+import { setAnchors } from '../core/author'
+import type { Pixel } from '../view/camera'
+import type { Game } from './game'
+
+export class Controls {
+  pointer?: Pixel
+  editorPoint?: Point
+  keys = new Set<string>()
+  private drag?: { kind: 'pan' | 'orbit' | 'box' | 'paint' | 'grab'; pos: Pixel; id: number }
+  private painting?: Level
+  private painted = ''
+  constructor(public game: Game) {
+    const c = game.overlay.canvas
+    c.addEventListener('contextmenu', (e) => e.preventDefault())
+    c.addEventListener('pointermove', this.move)
+    c.addEventListener('pointerdown', this.down)
+    c.addEventListener('pointerup', this.up)
+    c.addEventListener('pointercancel', () => this.blur())
+    c.addEventListener('pointerleave', () => {
+      if (!this.drag) this.hover()
+    })
+    c.addEventListener(
+      'wheel',
+      (e) => {
+        if (game.modal) return
+        e.preventDefault()
+        game.lens.zoom(Math.sign(e.deltaY) * 0.115, e.clientX, e.clientY)
+        this.refresh()
+      },
+      { passive: false },
+    )
+    window.addEventListener('keydown', this.key)
+    window.addEventListener('keyup', (e) => this.keys.delete(this.code(e)))
+    window.addEventListener('blur', () => this.blur())
+    window.addEventListener('pointerdown', () => game.sound.start(), true)
+  }
+  blur() {
+    this.keys.clear()
+    this.drag = undefined
+    this.painting = undefined
+    this.painted = ''
+    if (this.game.sim) this.game.sim.pull = undefined
+    this.hover()
+  }
+  private hover(pos?: Pixel) {
+    const g = this.game
+    this.pointer = pos
+    if (g.screen === 'build') g.builder.move(pos, g.lens)
+    if (g.screen === 'edit' && pos) {
+      const w = g.workshop!
+      const side = w.section === 'anchors'
+      const p = side
+        ? g.lens.plane(pos.x, pos.y, w.mirrorZ)
+        : w.section === 'vehicles'
+          ? g.lens.plane(pos.x, pos.y, w.value.groups[w.vehicle]?.points[w.waypoint]?.y ?? 0, 'y')
+          : g.lens.ground(w.value, pos.x, pos.y)
+      const x = round(clamp(p.x, -800, 1200), side ? 2.5 : 5),
+        z = round(clamp(p.z, -500, 500), 5)
+      const y = side
+        ? round(clamp(p.y, -120, 180), 2.5)
+        : w.section === 'vehicles'
+          ? p.y
+          : elevation(w.value, x, z)
+      this.editorPoint = point(x, y, z)
+    } else this.editorPoint = undefined
+  }
+  private refresh() {
+    this.game.world.dirty = true
+    this.hover(this.pointer)
+  }
+  private move = (e: PointerEvent) => {
+    const g = this.game,
+      l = g.lens,
+      b = g.builder
+    if (g.modal) return
+    const pos = { x: e.clientX, y: e.clientY },
+      d = this.drag
+    if (d) {
+      const dx = pos.x - d.pos.x,
+        dy = pos.y - d.pos.y
+      if (d.kind === 'orbit') l.orbit(-dx * 0.006, dy * 0.006)
+      if (d.kind === 'pan') l.pan(dx, dy)
+      if (d.kind === 'box' && Math.hypot(pos.x - d.pos.x, pos.y - d.pos.y) > 4) b.rect = d.pos
+      if (d.kind === 'grab' && g.sim?.pull) {
+        g.sim.pull.target = l.plane(pos.x, pos.y, g.sim.pull.particle.z)
+      }
+      if (d.kind !== 'box') d.pos = pos
+      g.world.dirty = true
+    }
+    this.hover(pos)
+    if (d?.kind === 'paint') this.paint()
+    const c = g.overlay.canvas
+    c.style.cursor =
+      d?.kind === 'orbit' || d?.kind === 'pan'
+        ? 'grabbing'
+        : g.screen === 'build' && b.hover
+          ? 'pointer'
+          : g.screen === 'test'
+            ? 'grab'
+            : 'crosshair'
+  }
+  private down = (e: PointerEvent) => {
+    const g = this.game
+    if (g.modal) return
+    e.preventDefault()
+    const pos = { x: e.clientX, y: e.clientY }
+    this.hover(pos)
+    const begin = (kind: NonNullable<typeof this.drag>['kind']) => {
+      this.drag = { kind, pos, id: e.pointerId }
+      g.overlay.canvas.setPointerCapture(e.pointerId)
+    }
+    if (e.button === 1 || e.altKey || (e.button === 2 && g.screen === 'test')) {
+      begin(e.shiftKey || e.button === 2 ? 'orbit' : 'pan')
+      return
+    }
+    if (g.screen === 'test') {
+      if (g.mode === 'sandbox' && g.lab && e.shiftKey && g.sim) {
+        const particle = g.sim.bridge.particles.find((p) => {
+          const pixel = g.lens.project(p)
+          return !p.fixed && Math.hypot(pixel.x - pos.x, pixel.y - pos.y) < 16
+        })
+        if (particle) {
+          g.experiment = true
+          g.sim.pull = { particle, target: g.lens.plane(pos.x, pos.y, particle.z) }
+          begin('grab')
+          return
+        }
+      }
+      begin('orbit')
+      return
+    }
+    if (g.screen === 'edit') {
+      const w = g.workshop!
+      if (w.section === 'terrain' && e.button === 0) {
+        this.painting = structuredClone(w.value)
+        this.painted = ''
+        begin('paint')
+        this.paint()
+      } else if (['anchors', 'vehicles', 'scenery'].includes(w.section)) this.editAt(e.button === 2)
+      else begin(e.button === 2 ? 'orbit' : 'pan')
+      return
+    }
+    if (g.screen !== 'build') return
+    const b = g.builder
+    if (e.button === 2) {
+      if (b.active || b.split) {
+        b.clear()
+        b.split = false
+        g.penChanged()
+      } else if (b.removing && b.apply(b.removing)) {
+        g.changed()
+        g.sound.cue('undo')
+      }
+      return
+    }
+    if (!b.start && !b.pasting && !b.hover && !b.split) {
+      b.selection = []
+      begin('box')
+      return
+    }
+    const before = b.value
+    const fail = b.select(e.shiftKey || this.keys.has('y'))
+    if (fail) {
+      g.sound.cue('error')
+      g.ui.notice(fail)
+      return
+    }
+    if (before !== b.value) {
+      g.sound.cue(['main', 'cable'].includes(b.pen.mat) ? 'rope' : 'place')
+      g.changed(false)
+    } else {
+      g.sound.cue('select')
+      g.penChanged()
+    }
+  }
+  private up = (e: PointerEvent) => {
+    const g = this.game,
+      d = this.drag
+    if (!d) return
+    if (g.overlay.canvas.hasPointerCapture(d.id)) g.overlay.canvas.releasePointerCapture(d.id)
+    if (d.kind === 'box' && g.screen === 'build') {
+      if (!g.builder.rect) g.ui.notice('Start at a joint or drag a selection box.')
+      g.builder.rect = undefined
+      g.penChanged()
+    }
+    if (d.kind === 'paint' && this.painting) {
+      g.workshop!.save(this.painting)
+      this.painting = undefined
+      g.refreshEditor()
+    }
+    if (g.sim) g.sim.pull = undefined
+    this.drag = undefined
+    this.hover({ x: e.clientX, y: e.clientY })
+  }
+  private paint() {
+    const p = this.editorPoint,
+      g = this.game,
+      w = g.workshop!
+    if (!p || !this.painting || this.painted === p.x + ',' + p.z) return
+    this.painted = p.x + ',' + p.z
+    sculpt(this.painting, p, w.brush, w.radius, w.floor, w.power)
+    g.world.build({ ...this.painting })
+  }
+  private editAt(remove: boolean) {
+    const p = this.editorPoint,
+      g = this.game,
+      w = g.workshop!
+    if (!p) return
+    w.update((l) => {
+      if (w.section === 'anchors') {
+        setAnchors(l, p, w.mirror, remove)
+        w.anchor = Math.max(
+          0,
+          l.anchors.findIndex((a) => dist(a, p) < 5),
+        )
+      } else if (w.section === 'vehicles') {
+        const v = l.groups[w.vehicle]
+        if (!v) return
+        if (remove && v.points.length > 2) v.points.splice(w.waypoint, 1)
+        else if (!remove) v.points[w.waypoint] = p
+      } else {
+        const index = l.decor.findIndex((obj) => dist(obj, p) < 4)
+        if (remove) {
+          if (index >= 0) l.decor.splice(index, 1)
+          w.decor = -1
+        } else if (index >= 0) w.decor = index
+        else if (l.decor.length < 500) {
+          l.decor.push({ ...p, kind: w.decorKind, size: w.decorSize, angle: w.decorAngle })
+          w.decor = l.decor.length - 1
+        }
+      }
+    })
+    g.refreshEditor()
+  }
+  private code(e: KeyboardEvent) {
+    return e.key.length === 1 ? e.key.toLowerCase() : e.key
+  }
+  private key = (e: KeyboardEvent) => {
+    const g = this.game,
+      code = this.code(e)
+    if (g.modal === 'rebind') {
+      e.preventDefault()
+      if (['Shift', 'Alt', 'Control', 'Meta'].includes(code)) return
+      if (code !== 'Escape') {
+        const shortcuts = g.settingsData.shortcuts
+        const old = Object.keys(shortcuts).find((k) => shortcuts[k] === code)
+        if (old) shortcuts[old] = shortcuts[g.rebind]
+        shortcuts[g.rebind] = code
+        g.library.save()
+      }
+      g.open('settings')
+      return
+    }
+    if (code === 'Escape') {
+      e.preventDefault()
+      if (g.modal) g.open()
+      else if (g.screen === 'test') g.build()
+      else if (g.screen === 'build') {
+        if (g.builder.active || g.builder.split) {
+          g.builder.split = false
+          g.penChanged(true)
+        } else g.open('pause')
+      } else if (g.screen === 'edit') g.levels('custom')
+      else g.home()
+      return
+    }
+    if (
+      g.modal ||
+      e.target instanceof HTMLInputElement ||
+      e.target instanceof HTMLSelectElement ||
+      e.target instanceof HTMLTextAreaElement
+    )
+      return
+    if (!g.isPlaying && g.screen !== 'edit') return
+    if (e.altKey || e.metaKey) return
+    if (e.ctrlKey && !['r', 'f', 'z', 'y', 'c', 'v'].includes(code)) return
+    this.keys.add(code)
+    const bound = g.settingsData.shortcuts,
+      b = g.builder
+    const hot = (name: string) => bound[name] === code
+    let action = ''
+    if (code === '?' || code === 'h') action = 'help'
+    else if (hot('side')) action = e.shiftKey ? 'fit' : 'side'
+    else if (hot('reset')) action = 'reset'
+    else if (g.screen === 'test') {
+      if (hot('test')) action = 'traffic'
+      else if (hot('load')) action = g.load === 'off' ? 'live' : 'plain'
+      else if (hot('pause') || code === ' ') action = 'pause'
+      else if (hot('speed')) action = 'fast'
+      else if (hot('slow')) action = 'slow'
+      else if (code === 'x') action = 'inside'
+      else if (code === '1') action = 'fit'
+      else if (/^[2-9]$/.test(code) && (!g.lab || +code < 8)) action = 'follow:' + (+code - 2)
+      else if (g.lab)
+        action =
+          (
+            {
+              '8': 'open-drive',
+              '9': 'close-drive',
+              '0': 'skip',
+              k: 'quake',
+              u: 'driver',
+              m: 'manual',
+            } as Record<string, string>
+          )[code] ?? ''
+    } else if (hot('undo') || (e.ctrlKey && code === 'z')) action = e.shiftKey ? 'redo' : 'undo'
+    else if (hot('redo') || (e.ctrlKey && code === 'y')) action = 'redo'
+    else if (g.screen === 'build') {
+      if (/^[1-6]$/.test(code)) action = 'mat:' + (+code - 1)
+      else if (hot('test')) action = e.shiftKey ? 'quick' : 'test'
+      else if (hot('detail')) action = 'detail'
+      else if (hot('fine')) action = 'fine'
+      else if (hot('split')) action = 'split'
+      else if (hot('mirror')) action = 'mirror'
+      else if (hot('cross')) action = 'cross'
+      else if (code === 'r' || code === 'f') {
+        const sign = code === 'r' ? -1 : 1
+        if (e.ctrlKey) b.pen.back += sign * 5
+        else if (e.shiftKey) b.lane(sign * 5)
+        else {
+          b.pen.front += sign * 5
+          b.pen.back -= sign * 5
+        }
+        b.advanced = true
+        g.penChanged(true)
+        e.preventDefault()
+        return
+      } else
+        action =
+          (
+            {
+              Delete: 'delete',
+              Backspace: 'delete',
+              c: 'copy',
+              v: 'paste',
+              x: 'flip',
+              ' ': 'width',
+              Tab: 'thin',
+              '`': 'road',
+              F9: 'files',
+            } as Record<string, string>
+          )[code] ?? ''
+    } else if (g.screen === 'edit') {
+      action =
+        ({ F2: 'section:vehicles', F3: 'section:scenery', F9: 'save-editor' } as Record<string, string>)[
+          code
+        ] ?? ''
+    }
+    if (action) {
+      e.preventDefault()
+      if (e.repeat && !['undo', 'redo'].includes(action)) return
+      g.sound.start()
+      g.ui.action(action)
+    }
+  }
+  update(dt: number) {
+    const g = this.game
+    if (!g.isPlaying && g.screen !== 'edit') return
+    const h = (k: string) => Number(this.keys.has(k))
+    const dx = h('d') - h('a'),
+      dy = h('w') - h('s')
+    const drive = g.sim?.driver
+    if (drive) {
+      drive.gas = dy
+      drive.brake = h('s') === 1
+      drive.steering = dx
+    }
+    const orbit = !!h('Shift')
+    const ox = h('ArrowRight') - h('ArrowLeft') + (orbit && !drive ? dx : 0)
+    const oy = h('ArrowUp') - h('ArrowDown') + (orbit && !drive ? dy : 0)
+    const scale = dt * (h('Control') ? 2 : 1)
+    if (dx || dy || ox || oy || h('q') || h('z')) {
+      if (ox || oy) g.lens.orbit(ox * scale, oy * scale)
+      if (!orbit && !drive && (dx || dy)) g.lens.pan(-dx * scale * 520, dy * scale * 520)
+      if (!h('Control') && (h('q') || h('z'))) g.lens.zoom((h('z') - h('q')) * scale)
+      this.refresh()
+    }
+  }
+}

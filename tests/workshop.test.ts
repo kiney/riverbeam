@@ -1,0 +1,98 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
+import {
+  newLevel,
+  readLevel,
+  exportLevel,
+  resizeLevel,
+  inspect,
+  addRoute,
+  removeRoute,
+  setAnchors,
+  Workshop,
+} from '../src/core/author'
+import { campaign } from '../src/core/levels'
+import { point } from '../src/core/model'
+import { elevation, sculpt, terrainHit } from '../src/core/terrain'
+import { Library } from '../src/game/storage'
+import { Lens } from '../src/view/camera'
+import { reference } from './fixtures'
+
+test('all campaign-like level files round trip with distinct identities', () => {
+  for (const l of campaign) {
+    const imported = readLevel(exportLevel(l))
+    assert.ok(imported.id.startsWith('local-'))
+    assert.deepEqual(inspect(imported).errors, [])
+    assert.deepEqual(imported.groups, l.groups)
+    assert.deepEqual(imported.anchors, l.anchors)
+  }
+  assert.throws(() => readLevel('not json'))
+  assert.throws(() =>
+    readLevel(exportLevel({ ...campaign[0], phases: [{ type: 'traffic', groups: [2] }] })),
+  )
+  assert.throws(() => readLevel(exportLevel({ ...campaign[0], anchors: [point(NaN)] })))
+  assert.throws(() => readLevel(exportLevel({ ...campaign[0], budget: -15 })))
+})
+test('level changes are reversible transactions and phase references are remapped', () => {
+  const w = new Workshop(newLevel())
+  const original = w.value
+  w.update((l) => resizeLevel(l, 115))
+  assert.equal(w.value.anchors[2].x, 115)
+  w.update((l) => setAnchors(l, point(10, -10, 5), true, false))
+  assert.equal(w.value.anchors.length, 6)
+  w.update((l) => addRoute(l))
+  w.update((l) => removeRoute(l, 0))
+  assert.deepEqual(w.value.phases, [{ type: 'traffic', groups: [0] }])
+  assert.equal(w.value.groups[0].type, 'train')
+  for (let i = 0; i < 4; i++) w.undo()
+  assert.equal(w.value, original)
+  w.redo()
+  assert.equal(w.value.span, 115)
+  w.update((l) => l.groups[0].points.pop())
+  assert.ok(inspect(w.value).errors.length > 0)
+  assert.ok(!w.canRedo)
+})
+test('the terrain brush and ray test share a triangulation', () => {
+  const l = newLevel()
+  sculpt(l, point(-10), 'raise', 10, 0, 10)
+  assert.equal(elevation(l, -10, 0), 10)
+  assert.equal(elevation(l, -5, 0), 5)
+  assert.equal(elevation(l, -7.5, 0), 7.5)
+  const n = new Vector3()
+  const t = terrainHit(l, point(-7.5, 20, 0), point(0, -25, 0), n)
+  assert.equal(t, 0.5)
+  assert.ok(n.y > 0)
+  sculpt(l, point(-10), 'reset', 10, 0, 1)
+  assert.equal(elevation(l, -10, 0), 0)
+})
+test('personal records survive edits and are separate from practice', () => {
+  const l = campaign[0],
+    a = reference(0).d,
+    b = reference(0, 'fan').d
+  const lib = new Library()
+  assert.ok(!lib.win(l, a, 'sandbox', 0.4, 650))
+  assert.ok(!lib.unlocked(1))
+  assert.ok(lib.win(l, b, 'campaign', 0.3, 630))
+  assert.ok(lib.unlocked(1))
+  assert.ok(!lib.win(l, a, 'campaign', 0.5, 635))
+  lib.record(l, 'campaign').draft = a
+  assert.equal(lib.record(l, 'campaign').best?.cost, 1859)
+  assert.equal(lib.draft(l, 'campaign'), a)
+  assert.equal(lib.draft(l, 'sandbox').edges.length, 0)
+})
+test('screen picking inverts side and orbit projection and zoom keeps the cursor fixed', () => {
+  const l = new Lens()
+  l.width = 1280
+  l.height = 800
+  for (const mode of ['test', 'build'] as const) {
+    l.go(l.setup(campaign[0], mode))
+    const pt = point(12.5, 10, 5),
+      pixel = l.project(pt)
+    assert.ok(l.plane(pixel.x, pixel.y, pt.z).distanceTo(pt) < 0.00001)
+    if (mode === 'build') {
+      l.zoom(-0.25, pixel.x, pixel.y)
+      assert.ok(l.plane(pixel.x, pixel.y, pt.z).distanceTo(pt) < 0.00001)
+    }
+  }
+})

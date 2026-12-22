@@ -1,0 +1,486 @@
+import { allowance } from '../core/build'
+import { newLevel, useTemplate, type Section } from '../core/author'
+import { campaign } from '../core/levels'
+import { clamp, emptyDesign, round } from '../core/model'
+import type { Game, Modal } from '../game/game'
+import { shortcuts } from '../game/storage'
+import { icon, metric } from './bits'
+import { dialogs } from './dialogs'
+import { home, levels, play } from './screens'
+import { authorAction, authorChange, editor, library, section } from './workshop'
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)
+const input = (name: string) => $<HTMLInputElement>('[data-field="' + name + '"]')?.value ?? ''
+export class UI {
+  root = $('#ui')!
+  modal = $('#modal')!
+  toast = $('#toast')!
+  timeout = 0
+  tooltip = document.createElement('div')
+  private lastDisplay = 0
+  constructor(public game: Game) {
+    this.tooltip.id = 'tooltip'
+    document.body.append(this.tooltip)
+    document.addEventListener('click', (e) => {
+      const target = e.target as Element
+      if (target.classList.contains('scrim')) {
+        game.open()
+        return
+      }
+      const button = target.closest<HTMLButtonElement>('[data-action]')
+      if (button && !button.disabled) {
+        this.tooltip.hidden = true
+        game.sound.cue('tap')
+        this.action(button.dataset.action!)
+      }
+    })
+    document.addEventListener('pointerover', (e) => {
+      const target = (e.target as Element).closest<HTMLElement>('[data-tip]')
+      if (!target || target.matches(':disabled')) {
+        this.tooltip.hidden = true
+        return
+      }
+      const rect = target.getBoundingClientRect()
+      const tooltip = this.tooltip
+      tooltip.innerText = target.dataset.tip!
+      tooltip.hidden = false
+      const w = tooltip.offsetWidth,
+        h = tooltip.offsetHeight
+      tooltip.style.left = clamp((rect.left + rect.right - w) / 2, 8, innerWidth - w - 8) + 'px'
+      tooltip.style.top = (rect.top > h + 12 ? rect.top - h - 8 : rect.bottom + 8) + 'px'
+    })
+    this.tooltip.hidden = true
+    document.addEventListener('change', (e) => this.change(e.target as HTMLInputElement))
+    document.addEventListener('input', (e) => {
+      const el = e.target as HTMLInputElement
+      if (el.dataset.field === 'volume') {
+        game.settingsData.volume = +el.value
+        game.sound.apply()
+      }
+    })
+    document.addEventListener('fullscreenchange', () => this.render())
+  }
+  notice(text: string) {
+    this.toast.textContent = text
+    this.toast.classList.add('visible')
+    clearTimeout(this.timeout)
+    this.timeout = window.setTimeout(() => this.toast.classList.remove('visible'), 2700)
+  }
+  render() {
+    const g = this.game
+    this.tooltip.hidden = true
+    const authorScroll = $('.author-body')?.scrollTop ?? 0
+    const sectionName = $('.tabs .active')?.textContent
+    document.body.dataset.screen = g.screen
+    this.root.innerHTML =
+      g.screen === 'home'
+        ? home(g)
+        : g.screen === 'levels'
+          ? levels(g)
+          : g.screen === 'library'
+            ? library(g)
+            : g.screen === 'edit'
+              ? editor(g)
+              : play(g)
+    if ($('.author-body') && sectionName === $('.tabs .active')?.textContent)
+      $('.author-body')!.scrollTop = authorScroll
+    this.renderModal()
+    this.refresh(true)
+  }
+  renderModal() {
+    const g = this.game
+    const scroll = this.modal.querySelector('.dialog')?.scrollTop ?? 0
+    const open = $<HTMLDetailsElement>('#key-list')?.open ?? false
+    this.modal.innerHTML = dialogs(g)
+    this.root.inert = !!g.modal
+    this.tooltip.hidden = true
+    if (open && $('#key-list')) $<HTMLDetailsElement>('#key-list')!.open = true
+    const d = $('.dialog')
+    if (d) {
+      d.scrollTop = scroll
+      d.querySelector('button')?.focus({ preventScroll: true })
+    }
+  }
+  refresh(force = false) {
+    const g = this.game
+    const now = performance.now()
+    if (!force && now - this.lastDisplay < 60) return
+    this.lastDisplay = now
+    const s = g.sim
+    if (s) {
+      const time = $('#time'),
+        peak = $('#maximum'),
+        distance = $('#distance')
+      if (time) time.innerText = s.time.toFixed(2) + ' s'
+      if (peak) peak.innerText = 'Peak ' + (s.bridge.peak * 100).toFixed(1) + '%'
+      if (distance) {
+        if (s.current?.type === 'traffic') {
+          const remaining = s.traffic
+            .filter((c) => !c.finished)
+            .map((c) => c.remaining)
+            .filter(Number.isFinite)
+          distance.innerText = remaining.length ? metric(Math.max(...remaining)) + ' to flag' : ''
+        } else if (s.current?.type === 'open' || s.current?.type === 'close') {
+          const drives = s.bridge.links.filter((l) => l.kind === 'hydraulic' && !l.broken)
+          const stroke = Math.max(0, ...drives.map((l) => Math.abs(l.rest / l.length0 - 1) * 200))
+          distance.innerText = Math.round(stroke) + '% open · ' + s.bridge.splits.length + ' split'
+        } else distance.innerText = ''
+      }
+    } else if (g.screen === 'build') {
+      const cursor = $('#cursor-readout'),
+        p = g.builder.snap
+      if (cursor && p)
+        cursor.innerHTML =
+          icon('Crosshair', 15) +
+          ' X ' +
+          round(p.x, 0.01).toFixed(1) +
+          ' &nbsp; Y ' +
+          round(p.y, 0.01).toFixed(1)
+    }
+  }
+  change(el: HTMLInputElement) {
+    const g = this.game,
+      name = el.dataset.field
+    if (!name) return
+    if (name === 'quality') {
+      g.settingsData.quality = el.value as 'high' | 'low' | 'medium'
+      g.settings()
+      g.library.save()
+    } else if (name === 'volume') {
+      g.library.save()
+      g.sound.cue('select')
+    } else if (g.screen === 'edit' && !g.modal) {
+      let value = el.value
+      if (el.type === 'number') {
+        if (!value || !Number.isFinite(+value)) {
+          this.render()
+          return
+        }
+        value = String(clamp(round(+value, +el.step || 1), +el.min, +el.max))
+      }
+      authorChange(g, name, value)
+    }
+  }
+  action(action: string) {
+    const g = this.game,
+      b = g.builder,
+      s = g.sim,
+      lens = g.lens,
+      config = g.settingsData
+    const [id, arg, arg2] = action.split(':'),
+      i = +arg
+    switch (id) {
+      case 'home':
+        g.home()
+        return
+      case 'continue':
+        g.play(campaign[g.library.data.last] ?? campaign[0], 'campaign')
+        return
+      case 'campaign':
+      case 'sandbox':
+        g.levels(id)
+        return
+      case 'library':
+        g.levels('custom')
+        return
+      case 'level':
+        g.play(campaign[i], g.mode)
+        return
+      case 'close':
+        g.open()
+        return
+      case 'confirm': {
+        const fn = g.confirm?.action
+        g.open()
+        fn?.()
+        return
+      }
+      case 'pause-menu':
+        g.open('pause')
+        return
+      case 'settings':
+      case 'help':
+      case 'new':
+      case 'rules':
+      case 'overview':
+      case 'files':
+        g.open(id as Modal)
+        return
+      case 'fullscreen':
+        void (
+          document.fullscreenElement
+            ? document.exitFullscreen()
+            : document.documentElement.requestFullscreen()
+        ).catch(() => this.notice('Fullscreen is unavailable here.'))
+        return
+      case 'return':
+        g.returnToList()
+        return
+      case 'guide':
+      case 'skip-guide':
+        g.library.data.tutorial = !g.tutorial
+        g.intro = false
+        g.hint = -1
+        g.library.save()
+        g.modal = undefined
+        break
+      case 'ambient':
+      case 'contrast':
+      case 'sound':
+      case 'motion': {
+        const key = id === 'sound' ? 'muted' : id
+        config[key] = !config[key]
+        g.library.save()
+        g.settings()
+        break
+      }
+      case 'rebind':
+        g.rebind = arg
+        g.open('rebind')
+        return
+      case 'defaults':
+        config.shortcuts = Object.fromEntries(Object.entries(shortcuts).map(([k, v]) => [k, v[1]]))
+        g.library.save()
+        break
+      case 'rule':
+        g.updateRules(arg as 'freeBudget')
+        return
+      case 'create': {
+        const src = input('template'),
+          l = src === 'blank' ? newLevel() : useTemplate(campaign[+src])
+        l.name = input('new-name').trim() || l.name
+        g.edit(l)
+        return
+      }
+      case 'section':
+        section(g, arg as Section)
+        return
+      case 'hint':
+        g.hint = g.hint === -1 ? 0 : -1
+        break
+      case 'hint-next':
+        g.hint++
+        break
+      case 'dismiss':
+        g.hint = -1
+        g.intro = false
+        g.record.intro = true
+        g.library.save()
+        break
+      case 'variant': {
+        ;(g.record.variants ??= []).push({ name: input('variant') || 'Design', design: b.value })
+        g.store()
+        this.notice('Design saved')
+        break
+      }
+      case 'drop':
+        g.ask('Delete design?', g.record.variants![i].name, 'Delete', () => {
+          g.record.variants!.splice(i, 1)
+          g.store()
+          g.open('files')
+        })
+        return
+      case 'load':
+      case 'restore': {
+        const old = b.value,
+          design = id === 'load' ? g.record.variants![i].design : g.record.best!.design
+        if (g.screen === 'test') g.build()
+        b.commit(design)
+        if (old !== design && g.limits()) {
+          b.undo()
+          this.notice('Enable matching sandbox rules first.')
+          return
+        }
+        g.modal = undefined
+        g.changed()
+        return
+      }
+      case 'clear':
+        g.ask(
+          'Clear the bridge?',
+          'Remove all parts from this design. You can undo this action.',
+          'Clear',
+          () => {
+            b.commit(emptyDesign(g.level))
+            g.changed()
+          },
+        )
+        return
+      case 'undo':
+      case 'redo':
+        g.undo(id === 'redo')
+        return
+      case 'reset':
+        if (s) {
+          g.run(false, true)
+          return
+        }
+        if (g.screen === 'build') g.resetTools()
+        this.action('fit')
+        return
+      case 'fit':
+      case 'orbit':
+      case 'side': {
+        const target =
+          id === 'side'
+            ? lens.snapshot()
+            : lens.setup(g.level, g.screen === 'edit' ? 'edit' : id === 'orbit' || s ? 'test' : 'build')
+        if (id === 'side') {
+          target.pitch = 0
+          target.yaw = 0
+          target.perspective = 0
+        }
+        lens.go(target, config.motion)
+        g.world.dirty = true
+        break
+      }
+      case 'zoom-in':
+      case 'zoom-out':
+        lens.zoom(id === 'zoom-in' ? -0.19 : 0.19)
+        g.world.dirty = true
+        break
+      case 'test':
+      case 'quick':
+        g.run(id === 'quick')
+        return
+      case 'traffic':
+        g.traffic()
+        return
+      case 'build':
+        g.build()
+        return
+      case 'next':
+        g.next()
+        return
+      case 'rewind':
+        g.rewind()
+        return
+      case 'live':
+      case 'peak':
+      case 'plain':
+        g.load = id === 'plain' ? 'off' : id
+        break
+      case 'pause':
+        g.clock.paused = !g.clock.paused
+        break
+      case 'fast':
+      case 'slow': {
+        const rate = id === 'fast' ? 4 : 0.25
+        g.clock.rate = g.clock.rate === rate ? 1 : rate
+        g.clock.paused = false
+        break
+      }
+      case 'follow':
+      case 'inside': {
+        const count = s?.traffic.flatMap((c) => c.bodies).length ?? 0
+        if (!count) return
+        if (id === 'inside') {
+          lens.inside = !lens.inside
+          lens.follow = Math.max(0, lens.follow)
+        } else lens.follow = arg !== undefined ? clamp(i, 0, count - 1) : (lens.follow + 1) % count
+        lens.slide = undefined
+        break
+      }
+      case 'lab':
+        g.lab = !g.lab
+        break
+      case 'quake':
+      case 'open-drive':
+      case 'close-drive':
+      case 'manual':
+      case 'skip':
+      case 'driver':
+        if (!s || g.mode !== 'sandbox') return
+        g.experiment = true
+        if (id === 'quake') s.tremor(5)
+        if (id === 'manual') s.manual = !s.manual
+        if (id === 'skip') s.advance(true)
+        if (id === 'open-drive' || id === 'close-drive')
+          s.manualDrive = id === 'open-drive' ? 'open' : 'close'
+        if (id === 'driver') s.driver = s.driver ? undefined : { gas: 0, steering: 0, brake: false }
+        break
+      case 'mat':
+        g.tool(i)
+        return
+      case 'cancel':
+        g.penChanged(true)
+        return
+      case 'split':
+        if (!allowance(g.level, 'hydraulic', b.rules)) return
+        b.split = !b.split
+        g.penChanged(true)
+        return
+      case 'lane-front':
+      case 'lane-back':
+        b.lane((id === 'lane-front' ? 10 : 0) - b.z)
+        b.pen.back = b.z - 10
+        b.pen.mirror = true
+        g.penChanged()
+        return
+      case 'copy': {
+        const error = b.duplicate()
+        if (error) this.notice(error)
+        g.penChanged()
+        return
+      }
+      case 'paste':
+        if (!b.clip) {
+          this.notice('Copy a selection first')
+          return
+        }
+        b.clear()
+        b.split = false
+        b.pasting = true
+        g.penChanged()
+        return
+      case 'flip':
+        b.flipping = !b.flipping
+        g.penChanged()
+        return
+      case 'delete': {
+        if (!b.removing && b.selection.length) b.move({ x: 0, y: 0 }, lens)
+        if (b.removing && b.apply(b.removing)) g.changed()
+        return
+      }
+      case 'width':
+        b.pen.back = b.z - 10
+        b.pen.mirror = true
+        g.penChanged(true)
+        return
+      case 'a+':
+      case 'a-':
+      case 'b+':
+      case 'b-': {
+        const key = id[0] === 'a' ? 'front' : 'back'
+        b.pen[key] = clamp(b.pen[key] + (id[1] === '+' ? 5 : -5), -500, 500)
+        g.penChanged(true)
+        return
+      }
+      case 'road':
+        b.pen.road = b.pen.road === 'auto' ? 'on' : b.pen.road === 'on' ? 'off' : 'auto'
+        g.penChanged()
+        return
+      case 'thin':
+      case 'mirror':
+      case 'cross':
+        b.pen[id] = !b.pen[id]
+        g.penChanged()
+        return
+      case 'detail':
+        b.advanced = !b.advanced
+        break
+      case 'backgrid':
+        b.backGrid = !b.backGrid
+        break
+      case 'fine':
+      case 'grid':
+        b[id] = !b[id]
+        g.penChanged()
+        return
+      default:
+        authorAction(g, id, i, +arg2)
+        return
+    }
+    this.render()
+  }
+}

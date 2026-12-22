@@ -1,0 +1,249 @@
+import { test, expect, type Page } from '@playwright/test'
+import type { Game } from '../src/game/game'
+declare global {
+  interface Window {
+    riverbeam: Game
+  }
+}
+const cmd = (p: Page, action: string) =>
+  p
+    .locator(':is(#modal,#ui:not([inert])) [data-action="' + action + '"]')
+    .first()
+    .click()
+const press = (p: Page, key: string) => p.keyboard.press(key)
+async function click(p: Page, x: number, y: number, button: 'left' | 'right' = 'left') {
+  const pos = await p.evaluate(
+    ({ x, y }) => window.riverbeam.lens.project({ x, y, z: window.riverbeam.builder.z }),
+    { x, y },
+  )
+  await p.mouse.click(pos.x, pos.y, { button })
+}
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', (e) => {
+    throw e
+  })
+  await page.goto('/')
+  await expect(page.locator('.logo')).toBeVisible()
+  await page.evaluate(() => {
+    const g = window.riverbeam
+    g.settingsData.quality = 'low'
+    g.settingsData.motion = false
+    g.settings()
+    g.library.save()
+  })
+})
+test('new player follows the tutorial, sees a crack, repairs, passes and reloads a best design', async ({
+  page,
+}) => {
+  await cmd(page, 'continue')
+  await expect(page.locator('.lesson')).toContainText('left anchor')
+  for (const x of [0, 10, 20, 30]) await click(page, x, 0)
+  await expect(page.locator('.money')).toContainText('$900')
+  await expect(page.locator('.lesson')).toContainText('empty bridge')
+  await cmd(page, 'test')
+  await expect(page.locator('.failure')).toContainText('0.46 s')
+  await cmd(page, 'rewind')
+  await expect(page.locator('.failure')).toContainText('0.46 s')
+  await press(page, 'Escape')
+  await press(page, 'u')
+  await expect(page.locator('.money')).toContainText('$600')
+  await press(page, 'o')
+  await expect(page.locator('.money')).toContainText('$900')
+  for (let i = 0; i < 16; i++) {
+    const target = await page.evaluate(() => window.riverbeam.lesson?.target)
+    if (!target) break
+    if (
+      await page
+        .locator('.lesson')
+        .innerText()
+        .then((s) => s.includes('Right-click'))
+    )
+      await click(page, 15, -5, 'right')
+    await click(page, target.x, target.y)
+  }
+  await expect(page.locator('.money')).toContainText('$2,770')
+  await cmd(page, 'test')
+  await cmd(page, 'traffic')
+  await cmd(page, 'fast')
+  await expect(page.locator('.won')).toContainText('Crossing complete')
+  await expect(page.locator('.won')).toContainText('50.1%')
+  await cmd(page, 'build')
+  await cmd(page, 'clear')
+  await cmd(page, 'confirm')
+  await page.reload()
+  await cmd(page, 'continue')
+  await expect(page.locator('.money')).toContainText('$0')
+  await cmd(page, 'files')
+  await cmd(page, 'restore')
+  await expect(page.locator('.money')).toContainText('$2,770')
+  await press(page, 'Escape')
+  await cmd(page, 'return')
+  await expect(page.locator('[data-action="level:1"]')).toBeEnabled()
+  await expect(page.locator('[data-action="level:2"]')).toBeDisabled()
+})
+test('sandbox opens locked levels and draws a complete suspension bridge', async ({ page }) => {
+  await cmd(page, 'sandbox')
+  await cmd(page, 'level:5')
+  await cmd(page, 'dismiss')
+  for (let x = 0; x <= 120; x += 20) await click(page, x, 0)
+  await click(page, 15, -5, 'right')
+  await cmd(page, 'mat:3')
+  await click(page, 0, 30)
+  await click(page, 120, 30)
+  await click(page, 60, 0)
+  await cmd(page, 'mat:2')
+  for (let x = 20; x < 120; x += 20) {
+    await click(page, x, 0)
+    await click(page, x, 30 - 60 * (x / 120) * (1 - x / 120))
+    await click(page, 15, -5, 'right')
+  }
+  await expect(page.locator('.money')).toContainText('$8,077')
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.won')).toContainText('Crossing complete')
+  expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+})
+test('editor persists terrain, traffic, phase order and a custom draft', async ({ page }) => {
+  await cmd(page, 'library')
+  await cmd(page, 'new')
+  await page.locator('[data-field=new-name]').fill('Oak Pass')
+  await cmd(page, 'create')
+  await cmd(page, 'section:terrain')
+  await page.mouse.click(812, 480)
+  expect(await page.evaluate(() => Object.keys(window.riverbeam.level.heights).length)).toBeGreaterThan(0)
+  await cmd(page, 'undo')
+  expect(await page.evaluate(() => Object.keys(window.riverbeam.level.heights).length)).toBe(0)
+  await cmd(page, 'section:vehicles')
+  await cmd(page, 'add-route')
+  await cmd(page, 'wagon+')
+  await cmd(page, 'section:phases')
+  await cmd(page, 'phase+')
+  await page.locator('[data-field="phase.1"]').selectOption('quake')
+  await cmd(page, 'phase-up:1')
+  await cmd(page, 'trial')
+  await expect(page.locator('.mission')).toContainText('Oak Pass')
+  await cmd(page, 'return')
+  await page.reload()
+  await cmd(page, 'library')
+  await cmd(page, 'edit:0')
+  expect(await page.evaluate(() => window.riverbeam.level.phases[0].type)).toBe('quake')
+  expect(await page.evaluate(() => window.riverbeam.level.groups[1].wagons.length)).toBe(1)
+})
+async function sandbox(page: Page, i: number) {
+  await cmd(page, 'sandbox')
+  await cmd(page, 'level:' + i)
+  await cmd(page, 'dismiss')
+}
+async function chain(p: Page, points: number[][]) {
+  for (const [x, y] of points) await click(p, x, y)
+  await click(p, 0, -5, 'right')
+}
+async function truss(p: Page, n: number, h: number) {
+  await chain(
+    p,
+    Array.from({ length: n + 1 }, (_, i) => [i * 15, 0]),
+  )
+  await chain(
+    p,
+    Array.from({ length: 2 * n + 1 }, (_, i) => [i * 7.5, i % 2 ? h : 0]),
+  )
+  await chain(
+    p,
+    Array.from({ length: n }, (_, i) => [i * 15 + 7.5, h]),
+  )
+}
+test('fine grid and train load distinguish a weak upper chord', async ({ page }) => {
+  await sandbox(page, 1)
+  await cmd(page, 'fine')
+  await truss(page, 4, 15)
+  await expect(page.locator('.money')).toContainText('$5,318')
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.failure')).toContainText('compression')
+  await press(page, 'Escape')
+  await click(page, 30, 15, 'right')
+  await press(page, '2')
+  await chain(page, [
+    [22.5, 15],
+    [37.5, 15],
+  ])
+  await expect(page.locator('.money')).toContainText('$5,604')
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.won')).toContainText('Crossing complete')
+})
+test('simple cables carry trains both ways', async ({ page }) => {
+  await sandbox(page, 2)
+  await chain(page, [
+    [0, 0],
+    [20, 0],
+    [40, 0],
+    [60, 0],
+    [80, 0],
+    [100, 0],
+  ])
+  await cmd(page, 'mat:2')
+  await chain(page, [
+    [20, 0],
+    [0, 30],
+    [40, 0],
+  ])
+  await chain(page, [
+    [60, 0],
+    [100, 30],
+    [80, 0],
+  ])
+  await expect(page.locator('.money')).toContainText('$4,376')
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.won')).toContainText('Crossing complete', { timeout: 45000 })
+})
+test('split wings, ship and returning traffic', async ({ page }) => {
+  await sandbox(page, 3)
+  await chain(page, [
+    [0, 0],
+    [15, 0],
+    [30, 0],
+    [45, 0],
+    [60, 0],
+  ])
+  await cmd(page, 'split')
+  await click(page, 30, 0)
+  await cmd(page, 'split')
+  for (const x of [15, 45]) {
+    await chain(page, [
+      [x - 15, 0],
+      [x, 10],
+      [x + 15, 0],
+    ])
+    await chain(page, [
+      [x, 0],
+      [x, 10],
+    ])
+  }
+  await cmd(page, 'mat:5')
+  await chain(page, [
+    [5, -15],
+    [15, 0],
+  ])
+  await chain(page, [
+    [55, -15],
+    [45, 0],
+  ])
+  await expect(page.locator('.money')).toContainText('$5,068')
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.stats')).toContainText('Ship', { timeout: 35000 })
+  await expect(page.locator('.won')).toContainText('Crossing complete', { timeout: 45000 })
+})
+test('both train lanes share the center line in the editor', async ({ page }) => {
+  await sandbox(page, 4)
+  await cmd(page, 'fine')
+  await truss(page, 3, 15)
+  await cmd(page, 'lane-back')
+  await truss(page, 3, 15)
+  await expect(page.locator('.money')).toContainText('$6,507')
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.won')).toContainText('Crossing complete')
+})

@@ -1,0 +1,200 @@
+import { campaign } from '../core/levels'
+import { bill, materials, properties } from '../core/model'
+import { SOLVER_VERSION } from '../physics/simulation'
+import type { Game } from '../game/game'
+import { shortcuts } from '../game/storage'
+import {
+  button,
+  escape,
+  field,
+  heading,
+  icon,
+  money,
+  number,
+  select,
+  toggle,
+  tool,
+  vehicle,
+  type Icon,
+} from './bits'
+
+function menuRow(action: string, name: string, i: Icon) {
+  return `<button class="menu-action row" data-action="${action}">${icon(i)}<span class="grow">${name}</span>${icon('ChevronRight', 16)}</button>`
+}
+function help() {
+  return `<div class="help-list">
+    <h3>Build a crossing</h3>
+    <p>Click a square anchor, then a grid point. Each click extends the chain. Level iron or steel at road height makes a deck. Sloped beams support it. Use triangles to keep joints from folding.</p>
+    <p>Each stroke builds both sides, plus thin braces on metal frames. The preview includes all new parts. A 20 m iron road costs $600. The same length as one beam costs $100, or $442 for a full frame.</p>
+    <p>Hold Shift to keep the starting joint. Right-click once to finish a chain, then right-click a joint or beam to remove it. Select with a box on empty space. C copies, X flips and V pastes again. Delete removes selected joints and their beams.</p>
+    <h3>Test and repair</h3>
+    <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. Press T for each step or Shift + T for both. Esc returns to your intact design.</p>
+    <p>Watch for the first crack. Red shows compression and blue shows tension. Peak holds each beam’s highest stress. A crack alone does not end a run. Every powered vehicle must reach its final flag.</p>
+    <h3>Space and materials</h3>
+    <p>Scroll to zoom. Middle-drag to pan. Shift + middle-drag to orbit. WASD pans and arrows rotate. E returns to the side. In a test, drag to orbit and press 2–9 to follow a vehicle. X switches to its front view.</p>
+    <p>1–6 choose materials. G halves grid spacing. F2 opens plane settings. R / F move the planes together or apart, Shift moves both and Ctrl moves the rear plane. Road building needs a 10 m lane. Use the road switch for inclines.</p>
+    <p>Cables carry tension only. Click both ends of a main cable and a third point to bend it. Use short hangers to connect its joints to the road. To make a drawbridge, split the middle joints with J. Select Hydraulic again to reverse the stroke.</p>
+    <p>Press H to reopen this guide. Most shortcuts can be changed in Settings.</p></div>`
+}
+function content(g: Game): [string, string, string] {
+  const { library: lib, settingsData: config, level: l, builder: b } = g
+  switch (g.modal) {
+    case 'pause':
+      return [
+        'Riverbeam',
+        l.name,
+        `<div class="nav-list">${menuRow('close', 'Resume', 'Play')}${menuRow('overview', 'Level briefing', 'Flag')}
+      ${g.mode === 'sandbox' ? menuRow('rules', 'Sandbox rules', 'SlidersHorizontal') : ''}
+      ${g.mode === 'campaign' && l === campaign[0] ? menuRow('guide', g.tutorial ? 'End tutorial' : 'Show tutorial', 'GraduationCap') : ''}
+      ${menuRow('files', 'Saved designs', 'FolderOpen')}${menuRow('settings', 'Settings', 'Settings')}${menuRow('help', 'How to play', 'CircleHelp')}
+      ${menuRow('return', g.playtest ? 'Back to editor' : 'Choose level', 'Map')}${menuRow('home', 'Main menu', 'Home')}</div>`,
+      ]
+    case 'settings':
+      return [
+        'Preferences',
+        'Settings',
+        `
+      <div class="dialog-body">
+      ${toggle('sound', 'Sound', !config.muted)}
+      ${field('volume', 'Volume', config.volume, 'range', 'min="0" max="1" step=".01"')}
+      ${toggle('ambient', 'River ambience', config.ambient)}
+      ${select('quality', 'Graphics', config.quality, [
+        ['low', 'Performance · no shadows'],
+        ['medium', 'Balanced · soft shadows'],
+        ['high', 'High · river reflections'],
+      ])}
+      ${toggle('motion', 'Motion effects', config.motion, 'Camera transitions and ambient animation.')}
+      ${toggle('contrast', 'High contrast grid', config.contrast)}
+      <details id="key-list"><summary>Keyboard shortcuts</summary>
+      ${Object.entries(shortcuts)
+        .map(
+          ([id, [label]]) =>
+            `<div class="row key"><span class="grow">${label}</span>${button('rebind:' + id, escape(config.shortcuts[id] === ' ' ? 'Space' : config.shortcuts[id].toUpperCase()), undefined, 'soft')}</div>`,
+        )
+        .join('')}
+      ${button('defaults', 'Restore shortcuts', 'RotateCcw', 'soft')}</details>
+      ${button('close', 'Done', 'Check', 'primary wide')}
+      </div>`,
+      ]
+    case 'rebind':
+      return [
+        'Keyboard',
+        'Press a new key',
+        '<p>Choose a key for ' + shortcuts[g.rebind as keyof typeof shortcuts][0] + '. Esc cancels.</p>',
+      ]
+    case 'help':
+      return [
+        'Field guide',
+        'How to play',
+        help() +
+          (g.isPlaying && l === campaign[0] && g.mode === 'campaign' && !g.tutorial
+            ? button('guide', 'Show tutorial', 'GraduationCap', 'primary')
+            : ''),
+      ]
+    case 'files': {
+      const { best, variants = [] } = g.record
+      return [
+        'Designs',
+        l.name,
+        `<p>Changes are saved automatically on this device. Restore a design to continue working on it.</p>
+        <div class="versions">
+        ${best ? `<div class="row"><span class="grow">${icon('Trophy', 16)} ${best.solver === SOLVER_VERSION ? 'Personal best' : 'Earlier solver'} · ${money(best.cost)}</span>${button('restore', 'Load', 'RotateCcw', 'soft')}</div>` : ''}
+        ${variants.map((v, i) => `<div class="row"><span class="grow">${escape(v.name)} · ${money(bill(v.design).cost)}</span>${button('load:' + i, 'Load', 'RotateCcw', 'soft')}${tool('drop:' + i, 'Trash2', 'Delete design')}</div>`).join('')}
+        </div><div class="row save-as">${field('variant', 'Design name', 'Design ' + (variants.length + 1), 'text', 'maxlength="36"')}${button('variant', 'Save', 'Save', 'primary')}</div>`,
+      ]
+    }
+    case 'rules':
+      return [
+        'Sandbox',
+        'Test your ideas',
+        `
+      <p>Change materials and budget independently. This draft is separate from the campaign.</p>
+      ${toggle('rule:freeBudget', 'Unlimited budget', !!b.rules.freeBudget)}
+      ${toggle('rule:freeStock', 'Unlimited stock', !!b.rules.freeStock, 'Remove quantity limits on available parts.')}
+      ${toggle('rule:allTools', 'All materials', !!b.rules.allTools, 'Use all six materials without limits.')}
+      <p>Open Experiments during a test to drive vehicles, pull joints, trigger earthquakes or advance phases.</p>
+      ${button('close', 'Back to the bridge', 'Check', 'primary wide')}`,
+      ]
+    case 'overview':
+      return [
+        g.mode === 'sandbox'
+          ? 'Sandbox'
+          : g.mode === 'custom'
+            ? l.author || 'My level'
+            : 'Campaign · ' + number(campaign.indexOf(l) + 1),
+        l.name,
+        `
+      <p>${escape(l.brief)}</p>
+      <div class="row metrics"><div>Span<b>${l.span} m</b></div><div>Wind<b>${l.wind}</b></div><div>Current<b>${l.current}</b></div><div>Budget<b>${b.rules.freeBudget ? '∞' : money(l.budget)}</b></div></div>
+      <h4>Test sequence</h4>
+      ${l.phases.map((p, i) => `<p class="row"><span class="step">${number(i + 1)}</span>${p.type === 'traffic' ? p.groups.map((j) => vehicle(l.groups[j])).join(' + ') : p.type === 'open' ? 'Open the bridge' : p.type === 'close' ? 'Close and lock the bridge' : 'Earthquake'}</p>`).join('')}
+      <h4>Materials</h4>
+      <p>${materials
+        .filter((m) => b.rules.allTools || l.stock[m])
+        .map(
+          (m) =>
+            properties[m].name +
+            (!b.rules.allTools && !b.rules.freeStock && l.stock[m]! < 10000 ? ' × ' + l.stock[m] : ''),
+        )
+        .join(' · ')}</p>
+      ${l.target ? '<p class="mint">Optional challenge · Spend ' + money(l.target) + ' or less.</p>' : ''}
+      <div class="row">${button('close', 'Resume', 'Play', 'primary')}${button('return', g.playtest ? 'Editor' : 'Levels', 'Map', 'soft')}</div>`,
+      ]
+    case 'new':
+      return [
+        'Level editor',
+        'Create a crossing',
+        `
+      <div class="dialog-body">${select('template', 'Starting point', 'blank', [['blank', 'Blank valley'], ...campaign.map((v, i) => [i, v.name] as [number, string])])}
+      ${field('new-name', 'Level name', 'My crossing', 'text', 'maxlength="60"')}${button('create', 'Open editor', 'PencilRuler', 'primary wide')}</div>`,
+      ]
+    case 'confirm':
+      return [
+        'Confirm',
+        g.confirm!.title,
+        `<p>${escape(g.confirm!.text)}</p><div class="row">${button('close', 'Cancel', undefined, 'soft')}${button('confirm', g.confirm!.accept, undefined, 'primary')}</div>`,
+      ]
+    case 'won': {
+      const s = g.sim!,
+        cost = bill(b.value).cost,
+        official = g.mode !== 'sandbox' && !s.skipped
+      const next =
+        g.mode === 'campaign'
+          ? button(
+              'next',
+              campaign.at(-1) === l ? 'Finish campaign' : 'Next level',
+              'ArrowRight',
+              'primary',
+            )
+          : button('return', g.playtest ? 'Editor' : 'More levels', 'ArrowLeft', 'primary')
+      return [
+        official && g.winRecord ? 'Personal best' : g.mode === 'sandbox' ? 'Sandbox' : l.name,
+        s.skipped ? 'Run ended' : 'Crossing complete',
+        `
+        <div class="win-icon">${icon(s.skipped ? 'Flag' : 'Trophy', 40)}</div>
+        <p>${s.skipped ? 'You advanced a phase manually.' : s.breaks ? 'Traffic made it despite ' + s.breaks + ' broken connections.' : 'Every vehicle reached its destination without a crack.'}</p>
+        <div class="row metrics"><div>Cost<b>${money(cost)}</b></div><div>Left<b>${b.rules.freeBudget ? '∞' : money(l.budget - cost)}</b></div><div>Peak<b>${(s.bridge.peak * 100).toFixed(1)}%</b></div><div>Time<b>${(s.won / 50).toFixed(2)} s</b></div></div>
+        ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
+        ${official && l.target ? '<p class="mint">' + (cost <= l.target ? 'Savings goal met' : 'Optional goal') + ' · ' + money(l.target) + '</p>' : ''}
+        <div class="row">${button('build', official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,
+      ]
+    }
+    case 'finish':
+      return [
+        'Campaign',
+        'All six crossings',
+        `<p>Every route is open. Your best designs are saved in the campaign.</p>
+      <div class="versions">${campaign.map((v) => '<div class="row"><span class="grow">' + escape(v.name) + '</span>' + money(lib.record(v, 'campaign').best?.cost ?? 0) + '</div>').join('')}</div>
+      <div class="row">${button('campaign', 'Campaign', 'Trophy', 'soft')}${button('sandbox', 'Try sandbox', 'Blocks', 'primary')}</div>`,
+      ]
+    default:
+      return ['', '', '']
+  }
+}
+export function dialogs(g: Game) {
+  if (!g.modal) return ''
+  const [small, title, body] = content(g)
+  return `<div class="scrim"><section role="dialog" aria-modal="true" aria-label="${escape(title)}" class="dialog ${g.modal}">
+    <header class="row"><div class="grow">${heading(small, title)}</div>${tool('close', 'X', 'Close')}</header>
+    ${body}</section></div>`
+}

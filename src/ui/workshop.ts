@@ -1,0 +1,445 @@
+import {
+  addRoute,
+  inspect,
+  readLevel,
+  removeRoute,
+  resetAnchors,
+  resizeLevel,
+  setAnchors,
+  useTemplate,
+  type Section,
+} from '../core/author'
+import {
+  biomes,
+  clamp,
+  decorTypes,
+  materials,
+  point,
+  properties,
+  rail,
+  round,
+  vehicleSpecs,
+  type Level,
+  type Material,
+  type Phase,
+  type Point,
+  type VehicleType,
+} from '../core/model'
+import { routeName, traffic } from '../core/levels'
+import { elevation } from '../core/terrain'
+import type { Game } from '../game/game'
+import { button, escape, field, heading, icon, money, select, toggle, tool, type Icon } from './bits'
+import { cameraTools } from './screens'
+
+export function library(g: Game) {
+  return `<div class="screen shade"><div class="catalog">
+    <header class="row">${button('home', 'Back', 'ArrowLeft', 'soft')}<span class="grow"></span>
+      ${button('sandbox', 'Sandbox', 'Blocks', 'soft')}${button('import', 'Import level', 'Upload', 'soft')}${button('new', 'Create level', 'Plus', 'primary')}</header>
+    <div class="level-intro">${heading('Level editor', 'My crossings')}<p>Create a river valley, set its traffic and test your own challenge.</p></div>
+    ${
+      !g.library.levels.length
+        ? `<div class="empty dock">${icon('PencilRuler', 44)}<h3>Build a new crossing</h3><p>Start with a blank valley or remix any of the six campaign levels.</p>${button('new', 'Create level', 'Plus', 'primary')}</div>`
+        : '<div class="local-list">' +
+          g.library.levels
+            .map((l, i) => {
+              const best = g.library.record(l, 'custom').best
+              return `<div class="row dock local"><div class="grow"><b>${escape(l.name || 'Untitled crossing')}</b><p>${escape(l.author || l.biome)} · ${l.span} m · ${money(l.budget)} · ${best ? 'Verified' : 'Draft'}</p></div>
+        ${button('custom:' + i, 'Play', 'Play', 'soft')}${button('edit:' + i, 'Edit', 'PencilRuler', 'soft')}${tool('export:' + i, 'Download', 'Export verified level', false, !best)}${tool('clone:' + i, 'Copy', 'Duplicate')}${tool('remove:' + i, 'Trash2', 'Delete')}</div>`
+            })
+            .join('') +
+          '</div>'
+    }
+  </div></div>`
+}
+const sections: [Section, Icon, string][] = [
+  ['basics', 'Settings2', 'Rules'],
+  ['terrain', 'Mountain', 'Terrain'],
+  ['anchors', 'Waypoints', 'Anchors'],
+  ['vehicles', 'TrainFront', 'Traffic'],
+  ['phases', 'Route', 'Phases'],
+  ['scenery', 'Trees', 'Scenery'],
+]
+const numberField = (name: string, label: string, v: number, min: number, max: number, step = 1) =>
+  field(name, label, v, 'number', 'min="' + min + '" max="' + max + '" step="' + step + '"')
+const opts = (xs: readonly string[]) => xs.map((v) => [v, v] as [string, string])
+const coords = (type: string, p: Point) =>
+  `<div class="row triples">${numberField(type + '.x', 'X', p.x, -800, 1200, 0.5)}${numberField(type + '.y', 'Height', p.y, -120, 180, 0.5)}${numberField(type + '.z', 'Depth', p.z, -500, 500, 0.5)}</div>`
+const types = Object.entries(vehicleSpecs)
+  .filter(([id]) => id !== 'wagon')
+  .map(([id, t]) => [id, t.name] as [string, string])
+function controls(g: Game) {
+  const w = g.workshop!,
+    l = w.value
+  switch (w.section) {
+    case 'basics':
+      return `
+      ${field('name', 'Level name', l.name, 'text', 'maxlength="60"')}${field('author', 'Author', l.author, 'text', 'maxlength="60"')}
+      ${field('brief', 'Briefing', l.brief, 'text', 'maxlength="350"')}
+      <div class="row">${numberField('span', 'Gap (m)', l.span, 10, 400, 5)}${numberField('budget', 'Budget ($)', l.budget, 0, 1000000)}</div>
+      ${select('biome', 'Landscape', l.biome, opts(biomes))}
+      <div class="row triples">${numberField('water', 'Water', l.water, -100, 60, 0.5)}${numberField('wind', 'Wind', l.wind, -30, 30, 0.5)}${numberField('current', 'Current', l.current, -20, 20, 0.5)}</div>
+      <h4>Materials</h4>
+      <div class="fields">${materials.map((m) => numberField('stock.' + m, properties[m].name, l.stock[m] ?? 0, 0, 10000)).join('')}</div>
+      <p>0 disables a material. Use 10,000 for a practically unlimited supply.</p>`
+    case 'terrain':
+      return `
+      <h3>Sculpt terrain</h3><p>Drag on the ground to paint. Each stroke is one undo step. Pan with the middle button.</p>
+      ${select('w.brush', 'Brush', w.brush, [
+        ['raise', 'Raise'],
+        ['lower', 'Lower'],
+        ['flatten', 'Set height'],
+        ['reset', 'Restore original'],
+      ])}
+      ${numberField('w.radius', 'Radius (m)', w.radius, 5, 50, 5)}
+      ${w.brush === 'flatten' ? numberField('w.floor', 'Height (m)', w.floor, -120, 120, 0.5) : numberField('w.power', 'Strength (m)', w.power, 1, 25)}
+      ${button('sample', 'Use height under cursor', 'Crosshair', 'soft')}
+      ${numberField('water', 'Waterline (m)', l.water, -100, 60, 0.5)}
+      ${button('reset-land', 'Reset terrain', 'RotateCcw', 'soft')}`
+    case 'anchors':
+      return `
+      <h3>Fixed anchors</h3><p>Click a grid point to place an anchor. Right-click to remove it. Only anchors support new beams.</p>
+      ${numberField('w.mirrorZ', 'Drawing plane Z', w.mirrorZ, -100, 100, 5)}
+      ${toggle('pair', 'Mirror across lane', w.mirror, 'Add a second anchor 10 m behind the first.')}
+      ${
+        l.anchors.length
+          ? select(
+              'w.anchor',
+              'Selected anchor',
+              w.anchor,
+              l.anchors.map((p, i) => [i, i + 1 + ' · ' + p.x + ', ' + p.y + ', ' + p.z]),
+            ) +
+            coords('anchor', l.anchors[w.anchor]) +
+            button('delete-anchor', 'Remove anchor', 'Trash2', 'soft')
+          : ''
+      }
+      ${button('bank-anchors', 'Restore bank anchors', 'RotateCcw', 'soft')}`
+    case 'vehicles': {
+      const v = l.groups[w.vehicle]
+      return `<div class="row"><h3 class="grow">Traffic</h3>${button('add-route', 'Add', 'Plus', 'soft', l.groups.length >= 16)}</div>
+        ${
+          v
+            ? `
+        ${select(
+          'w.vehicle',
+          'Vehicle group',
+          w.vehicle,
+          l.groups.map((g, i) => [i, i + 1 + ' · ' + routeName(g)]),
+        )}
+        ${select('vehicle', 'Vehicle', v.type, types)}
+        ${select('heading', 'Start direction', v.heading, [
+          [0, 'East  +X'],
+          [1, 'South  +Z'],
+          [2, 'West  −X'],
+          [3, 'North  −Z'],
+        ])}
+        ${
+          rail(v.type)
+            ? `<div class="row"><b class="grow">Wagons · ${v.wagons.length}</b>${tool('wagon-', 'Minus', 'Remove last wagon', false, !v.wagons.length)}${tool('wagon+', 'Plus', 'Add wagon', false, v.wagons.length >= 12)}</div>
+        ${v.wagons
+          .map((m, i) =>
+            select(
+              'wagon.' + i,
+              'Wagon ' + (i + 1),
+              m,
+              [150000, 200000, 250000, 400000].map((v) => [v, v.toLocaleString('en-US')]),
+            ),
+          )
+          .join('')}`
+            : ''
+        }
+        <h4>Route</h4><p>Click in the valley to move the selected point. The first point sets the start.</p>
+        ${select(
+          'w.waypoint',
+          'Point',
+          w.waypoint,
+          v.points.map((p, i) => [i, (i ? 'P' + i : 'Start') + ' · ' + p.x + ', ' + p.y + ', ' + p.z]),
+        )}
+        ${coords('point', v.points[w.waypoint])}
+        <div class="row">${button('point+', 'Add point', 'Plus', 'soft', v.points.length >= 80)}${tool('point-', 'Trash2', 'Remove point', false, v.points.length <= 2)}</div>
+        ${button('remove-route', 'Remove group', 'Trash2', 'soft')}`
+            : '<p>Add a vehicle, then choose its route.</p>'
+        }`
+    }
+    case 'phases':
+      return `
+      <div class="row"><h3 class="grow">Sequence</h3>${button('phase+', 'Add', 'Plus', 'soft', l.phases.length >= 32)}</div>
+      <p>Groups in a traffic phase start together. Bridge motion carries on between phases.</p>
+      ${l.phases
+        .map(
+          (p, i) => `<div class="phase">
+        <div class="row"><b class="grow">Phase ${i + 1}</b>${tool('phase-up:' + i, 'ArrowUp', 'Move earlier', false, i === 0)}${tool('phase-down:' + i, 'ArrowDown', 'Move later', false, i === l.phases.length - 1)}${tool('phase-delete:' + i, 'Trash2', 'Delete phase')}</div>
+        ${select('phase.' + i, '', p.type, [
+          ['traffic', 'Traffic'],
+          ['open', 'Open bridge'],
+          ['close', 'Close bridge'],
+          ['quake', 'Earthquake'],
+        ])}
+        ${p.type === 'traffic' ? l.groups.map((v, j) => toggle('include:' + i + ':' + j, j + 1 + ' · ' + routeName(v), p.groups.includes(j))).join('') : p.type === 'quake' ? numberField('strength.' + i, 'Strength', p.strength + 1, 1, 8) : ''}
+        </div>`,
+        )
+        .join('')}`
+    case 'scenery': {
+      const obj = l.decor[w.decor]
+      return `<h3>Scenery</h3><p>Click the ground to add an object or select an existing one. Right-click to remove. Scenery cannot support a bridge.</p>
+        ${select('w.decorKind', 'Object', w.decorKind, opts(decorTypes))}
+        <div class="row">${numberField('w.decorSize', 'Scale', w.decorSize, 0.25, 5, 0.25)}${button('rotate-new', 'Turn 45°', 'RotateCw', 'soft')}</div>
+        ${
+          obj
+            ? `<h4>Selected object</h4>${select(
+                'w.decor',
+                'Object',
+                w.decor,
+                l.decor.map((o, i) => [i, i + 1 + ' · ' + o.kind]),
+              )}
+        ${coords('decor', obj)}${numberField('size', 'Scale', obj.size, 0.25, 5, 0.25)}
+        <div class="row">${button('rotate', 'Turn 45°', 'RotateCw', 'soft')}${button('remove-object', 'Remove', 'Trash2', 'soft')}</div>`
+            : ''
+        }`
+    }
+  }
+}
+
+export function editor(g: Game) {
+  const w = g.workshop!,
+    l = w.value
+  const { errors, warnings } = inspect(l)
+  const solved = !!g.library.record(l, 'custom').best
+  return `<header class="hud-top row">
+    <div class="row dock mission">${tool('library', 'ArrowLeft', 'My crossings')}<div><small>Level editor</small><strong>${escape(l.name || 'Untitled')}</strong></div></div>
+    <span class="grow"></span>
+    <div class="row dock run-actions">${tool('undo', 'Undo2', 'Undo', false, !w.canUndo)}${tool('redo', 'Redo2', 'Redo', false, !w.canRedo)}
+      ${tool('save-editor', 'Save', 'Save level · F9')}${tool('export', 'Download', 'Export after a successful test', false, !solved)}${button('trial', 'Build & test', 'Hammer', 'primary', !!errors.length)}</div></header>
+    <div class="dock workshop">
+      <nav class="tabs">${sections.map(([key, i, name]) => button('section:' + key, name, i, w.section === key ? 'active' : '')).join('')}</nav>
+      <div class="author-body">${controls(g)}</div>
+      <div class="validation ${errors.length ? 'bad' : ''}">${errors.length || warnings.length ? icon('TriangleAlert', 16) + escape([...errors, ...warnings].join(' ')) : icon('Check', 16) + (solved ? 'Test passed · Ready to export' : g.library.saved ? 'Draft saved in this browser' : 'Unable to save draft')}</div>
+    </div>${cameraTools(g)}
+    <div class="statusbar row"><span class="grow"></span><span>Middle drag to pan</span><span>Shift + middle drag to orbit</span><span>Scroll to zoom</span></div>`
+}
+
+export function authorAction(g: Game, id: string, i: number, j: number) {
+  const level = g.library.levels[i]
+  switch (id) {
+    case 'custom':
+      g.play(level, 'custom')
+      return
+    case 'edit':
+      g.edit(level)
+      return
+    case 'clone':
+      g.edit(useTemplate(level))
+      return
+    case 'remove':
+      g.ask('Delete this level?', level.name + ' and all its designs will be removed.', 'Delete', () => {
+        g.library.remove(level)
+        g.levels('custom')
+      })
+      return
+    case 'import': {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = '.json'
+      input.onchange = async () => {
+        const file = input.files?.[0]
+        if (!file) return
+        try {
+          if (file.size > 1500000) throw new Error()
+          const l = readLevel(await file.text())
+          g.edit(l)
+        } catch {
+          g.ui.notice('Choose a valid Riverbeam level file under 1.5 MB.')
+        }
+      }
+      input.click()
+      return
+    }
+    case 'export':
+      if (g.screen === 'library') g.level = level
+      g.export()
+      return
+    case 'trial':
+      g.trial()
+      return
+  }
+  const w = g.workshop!
+  if (!w) return
+  const v = w.vehicle
+  switch (id) {
+    case 'save-editor':
+      g.library.store(w.value)
+      g.ui.notice(g.library.saved ? 'Level saved' : 'Storage is full.')
+      return
+    case 'pair':
+      w.mirror = !w.mirror
+      break
+    case 'rotate-new':
+      w.decorAngle = (w.decorAngle + Math.PI / 4) % (Math.PI * 2)
+      g.ui.notice('Angle ' + Math.round((w.decorAngle * 180) / Math.PI) + '°')
+      break
+    case 'sample': {
+      const p = g.controls.editorPoint ?? g.lens.view.focus
+      w.floor = round(elevation(w.value, p.x, p.z), 0.5)
+      w.brush = 'flatten'
+      break
+    }
+    case 'add-route':
+      w.update((l) => addRoute(l))
+      w.vehicle = w.value.groups.length - 1
+      w.waypoint = 0
+      break
+    case 'remove-route':
+      w.update((l) => removeRoute(l, v))
+      break
+    case 'point+':
+      w.update((l) => {
+        const a = l.groups[v].points,
+          p = a.at(-1)!
+        a.push(point(clamp(p.x + 10, -800, 1200), p.y, p.z))
+        w.waypoint = a.length - 1
+      })
+      break
+    case 'point-':
+      w.update((l) => l.groups[v].points.splice(w.waypoint, 1))
+      break
+    case 'wagon+':
+      w.update((l) => l.groups[v].wagons.push(250000))
+      break
+    case 'wagon-':
+      w.update((l) => l.groups[v].wagons.pop())
+      break
+    case 'phase+':
+      w.update((l) => l.phases.push(traffic()))
+      break
+    case 'phase-up':
+    case 'phase-down':
+      w.update((l) => {
+        const idx = i + (id === 'phase-up' ? -1 : 1)
+        l.phases.splice(idx, 0, ...l.phases.splice(i, 1))
+      })
+      break
+    case 'phase-delete':
+      w.update((l) => l.phases.splice(i, 1))
+      break
+    case 'include':
+      w.update((l) => {
+        const p = l.phases[i]
+        if (p.type === 'traffic')
+          p.groups = p.groups.includes(j) ? p.groups.filter((v) => v !== j) : [...p.groups, j]
+      })
+      break
+    case 'reset-land':
+      w.update((l) => (l.heights = {}))
+      break
+    case 'bank-anchors':
+      w.update(resetAnchors)
+      break
+    case 'delete-anchor':
+      w.update((l) => setAnchors(l, l.anchors[w.anchor], false, true))
+      break
+    case 'rotate':
+      w.update((l) => (l.decor[w.decor].angle = (l.decor[w.decor].angle + Math.PI / 4) % (Math.PI * 2)))
+      break
+    case 'remove-object':
+      w.update((l) => l.decor.splice(w.decor, 1))
+      break
+    default:
+      return
+  }
+  g.refreshEditor()
+}
+
+export function section(g: Game, key: Section) {
+  const w = g.workshop!
+  w.section = key
+  const target = g.lens.setup(w.value, key === 'anchors' ? 'build' : 'edit')
+  if (key === 'anchors') target.height = Math.max(65, target.height * 1.35)
+  g.lens.go(target)
+  g.world.dirty = true
+  g.ui.render()
+}
+export function authorChange(g: Game, name: string, value: string) {
+  const w = g.workshop!
+  const [field, k] = name.split('.'),
+    n = +value
+  if (field === 'w') {
+    if (['brush', 'decorKind'].includes(k)) Object.assign(w, { [k]: value })
+    else Object.assign(w, { [k]: n })
+    if (k === 'vehicle') w.waypoint = 0
+    w.normalize()
+    g.ui.render()
+    return
+  }
+  w.update((l: Level) => {
+    const route = l.groups[w.vehicle]
+    switch (field) {
+      case 'name':
+      case 'brief':
+      case 'author':
+        l[field] = value
+        break
+      case 'water':
+      case 'current':
+      case 'wind':
+      case 'budget':
+        if (field === 'water')
+          for (const v of l.groups) if (v.type === 'ship') for (const p of v.points) p.y = n
+        l[field] = n
+        break
+      case 'span':
+        resizeLevel(l, round(n, 5))
+        break
+      case 'biome':
+        l.biome = value as Level['biome']
+        break
+      case 'stock':
+        l.stock[k as Material] = n
+        break
+      case 'anchor':
+        l.anchors[w.anchor][k as keyof Point] = round(n, k === 'z' ? 5 : 2.5)
+        break
+      case 'point':
+        route.points[w.waypoint][k as keyof Point] = n
+        break
+      case 'vehicle': {
+        const wasShip = route.type === 'ship'
+        route.type = value as VehicleType
+        if (!rail(route.type)) route.wagons = []
+        if (value === 'ship') {
+          route.heading = 3
+          route.points = [point(l.span / 2, l.water, 70), point(l.span / 2, l.water, -70)]
+        } else if (wasShip) {
+          route.heading = 0
+          route.points = [point(-45), point(l.span + 45)]
+        }
+        break
+      }
+      case 'heading':
+        route.heading = n
+        break
+      case 'wagon':
+        route.wagons[+k] = n
+        break
+      case 'phase':
+        l.phases[+k] =
+          value === 'traffic'
+            ? traffic()
+            : value === 'quake'
+              ? { type: 'quake', strength: 0 }
+              : ({ type: value } as Phase)
+        break
+      case 'strength': {
+        const p = l.phases[+k]
+        if (p.type === 'quake') p.strength = n - 1
+        break
+      }
+      case 'decor':
+        l.decor[w.decor][k as keyof Point] = n
+        break
+      case 'size':
+        l.decor[w.decor].size = n
+        break
+    }
+  })
+  g.refreshEditor()
+  if (field === 'span') section(g, w.section)
+}

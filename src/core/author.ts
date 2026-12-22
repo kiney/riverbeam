@@ -1,0 +1,228 @@
+import {
+  biomes,
+  clamp,
+  decorTypes,
+  dist,
+  materials,
+  point,
+  rail,
+  round,
+  vehicleSpecs,
+  type Level,
+  type Point,
+} from './model'
+import { baseLevel, land, pair, traffic } from './levels'
+import { elevation } from './terrain'
+import { History } from './build'
+
+export function newLevel(span = 60) {
+  const l = baseLevel(span)
+  l.id = 'local-' + crypto.randomUUID()
+  l.budget = 9000
+  l.water = -15
+  l.stock = { iron: 10000, steel: 10000, cable: 10000, main: 10000, heavy: 10000, hydraulic: 10000 }
+  return l
+}
+export function resizeLevel(l: Level, span: number) {
+  const diff = span - l.span
+  for (const a of l.anchors) if (a.x >= l.span) a.x += diff
+  for (const g of l.groups)
+    for (const p of g.points) {
+      if (p.x >= l.span) p.x += diff
+      else if (g.type === 'ship') p.x = round((p.x * span) / l.span, 2.5)
+    }
+  l.span = span
+}
+export function addRoute(l: Level) {
+  l.groups.push(land('train', -45, l.span + 45))
+  const phase = l.phases.find((p) => p.type === 'traffic')
+  if (phase?.type === 'traffic') phase.groups.push(l.groups.length - 1)
+  else l.phases.push(traffic(l.groups.length - 1))
+}
+export function removeRoute(l: Level, index: number) {
+  l.groups.splice(index, 1)
+  for (const p of l.phases)
+    if (p.type === 'traffic')
+      p.groups = p.groups.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))
+}
+export function setAnchors(l: Level, p: Point, mirror: boolean, remove: boolean) {
+  for (const z of mirror ? [p.z, p.z - 10] : [p.z]) {
+    const pos = point(p.x, p.y, z)
+    const idx = l.anchors.findIndex((a) => dist(a, pos) < 5)
+    if (remove && idx >= 0) l.anchors.splice(idx, 1)
+    else if (!remove && idx < 0) l.anchors.push(pos)
+  }
+}
+export function useTemplate(source: Level) {
+  const l = structuredClone(source)
+  l.name = source.name + ' remix'
+  l.id = newLevel().id
+  l.author = ''
+  l.version = 1
+  l.tips = []
+  l.target = undefined
+  return l
+}
+
+export function inspect(l: Level) {
+  const errors: string[] = [],
+    warnings: string[] = []
+  if (!l.name.trim()) errors.push('Give this crossing a name.')
+  if (!materials.some((m) => l.stock[m])) errors.push('Enable at least one material.')
+  if (l.anchors.length < 2) warnings.push('Add fixed anchors to start building.')
+  if (!l.phases.some((p) => p.type === 'traffic' && p.groups.length > 0))
+    errors.push('Assign a vehicle to a traffic phase.')
+  let open = false
+  l.phases.forEach((p, i) => {
+    if (p.type === 'traffic' && !p.groups.length)
+      warnings.push('Phase ' + (i + 1) + ' has no vehicles and will be skipped.')
+    if (p.type === 'open') {
+      if (open) warnings.push('The bridge is already open at phase ' + (i + 1) + '.')
+      open = true
+    }
+    if (p.type === 'close') {
+      if (!open) warnings.push('Phase ' + (i + 1) + ' closes a bridge that has not opened.')
+      open = false
+    }
+  })
+  for (const [i, g] of l.groups.entries()) {
+    const name = vehicleSpecs[g.type].name + ' ' + (i + 1)
+    if (!l.phases.some((p) => p.type === 'traffic' && p.groups.includes(i)))
+      warnings.push(name + ' has no phase.')
+    const [a, b] = g.points
+    if (!a || !b || g.points.every((p) => Math.hypot(p.x - a.x, p.z - a.z) < 5))
+      errors.push(name + ' needs a distinct destination.')
+    else {
+      const dx = Math.round(Math.cos(g.heading * Math.PI * 0.5)),
+        dz = Math.round(Math.sin(g.heading * Math.PI * 0.5))
+      if ((b.x - a.x) * dx + (b.z - a.z) * dz <= 0)
+        warnings.push(name + ' is facing away from the next waypoint.')
+      if (g.type === 'ship') {
+        if (Math.abs(a.y - l.water) > 0.5 || elevation(l, a.x, a.z) > l.water - 6)
+          warnings.push(name + ' needs a deeper launch on the waterline.')
+      } else {
+        const tail = 12 * g.wagons.length
+        if (Math.abs(a.y - elevation(l, a.x, a.z)) > 0.5)
+          warnings.push(name + ' starts away from the ground.')
+        if (tail && Math.abs(a.y - elevation(l, a.x - dx * tail, a.z - dz * tail)) > 0.5)
+          warnings.push(name + ' has too little space for its wagons.')
+        const end = g.points.at(-1)!
+        if (
+          tail &&
+          Math.abs(end.y - elevation(l, end.x - dx * (tail + 10), end.z - dz * (tail + 10))) > 0.5
+        )
+          warnings.push(name + ' may finish with wagons still on the bridge.')
+      }
+    }
+  }
+  return { errors, warnings }
+}
+
+const num = (v: unknown, lo: number, hi: number) =>
+  typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
+const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && num(v, lo, hi)
+const position = (p: Point) => p && num(p.x, -800, 1200) && num(p.y, -120, 180) && num(p.z, -500, 500)
+const str = (v: unknown, max: number) => typeof v === 'string' && v.length <= max
+const list = <T>(a: T[], n: number, test: (v: T) => boolean) =>
+  Array.isArray(a) && a.length <= n && a.every(test)
+// JSON files contain authored levels only. They never supply scores, executable content or saved drafts.
+export function readLevel(raw: string): Level {
+  const invalid = new Error('Choose a valid Riverbeam level file.')
+  if (raw.length > 1500000) throw invalid
+  try {
+    const item = JSON.parse(raw)
+    if (item.format !== 'riverbeam-1') throw invalid
+    const l: Level = item.level
+    const ok =
+      str(l.name, 60) &&
+      str(l.author, 60) &&
+      str(l.brief, 350) &&
+      list(l.tips, 8, (t) => str(t, 350)) &&
+      biomes.includes(l.biome) &&
+      int(l.span, 10, 400) &&
+      l.span % 5 === 0 &&
+      int(l.budget, 0, 1000000) &&
+      num(l.water, -100, 60) &&
+      num(l.wind, -30, 30) &&
+      num(l.current, -20, 20) &&
+      l.stock &&
+      typeof l.stock === 'object' &&
+      Object.entries(l.stock).every(([k, v]) => materials.some((m) => k === m) && int(v, 0, 10000)) &&
+      list(l.anchors, 240, position) &&
+      list(
+        l.decor,
+        500,
+        (p) => position(p) && decorTypes.includes(p.kind) && num(p.size, 0.1, 8) && num(p.angle, -100, 100),
+      ) &&
+      list(
+        l.groups,
+        16,
+        (g) =>
+          g.type !== ('wagon' as string) &&
+          Object.hasOwn(vehicleSpecs, g.type) &&
+          int(g.heading, 0, 3) &&
+          list(g.wagons, 12, (v) => rail(g.type) && int(v, 10000, 500000)) &&
+          list(g.points, 80, position) &&
+          g.points.length >= 2,
+      ) &&
+      list(
+        l.phases,
+        32,
+        (p) =>
+          p.type === 'open' ||
+          p.type === 'close' ||
+          (p.type === 'quake' && int(p.strength, 0, 7)) ||
+          (p.type === 'traffic' &&
+            list(p.groups, 16, (i) => int(i, 0, l.groups.length - 1)) &&
+            new Set(p.groups).size === p.groups.length),
+      ) &&
+      typeof l.heights === 'object' &&
+      Object.keys(l.heights).length <= 30000 &&
+      Object.entries(l.heights).every(([k, y]) => /^-?\d{1,4},-?\d{1,4}$/.test(k) && num(y, -120, 120))
+    if (!ok || inspect(l).errors.length) throw invalid
+    return { ...l, id: newLevel().id, version: 1, target: undefined }
+  } catch {
+    throw invalid
+  }
+}
+export const exportLevel = (level: Level) => JSON.stringify({ format: 'riverbeam-1', level }, null, 2)
+
+export type Section = 'basics' | 'terrain' | 'anchors' | 'vehicles' | 'phases' | 'scenery'
+export class Workshop extends History<Level> {
+  section: Section = 'basics'
+  vehicle = 0
+  waypoint = 0
+  anchor = 0
+  decor = -1
+  mirror = true
+  mirrorZ = 5
+  floor = 0
+  radius = 10
+  power = 3
+  brush: 'raise' | 'lower' | 'flatten' | 'reset' = 'raise'
+  decorKind: Level['decor'][number]['kind'] = 'Pine'
+  decorSize = 1
+  decorAngle = 0
+  nextVersion: number
+  constructor(l: Level) {
+    super(l)
+    this.nextVersion = l.version + 1
+  }
+  update(edit: (l: Level) => void) {
+    const l = structuredClone(this.value)
+    edit(l)
+    this.save(l)
+  }
+  save(l: Level) {
+    l.version = this.nextVersion++
+    this.commit(l)
+    this.normalize()
+  }
+  normalize() {
+    this.vehicle = clamp(this.vehicle, 0, Math.max(0, this.value.groups.length - 1))
+    this.waypoint = clamp(this.waypoint, 0, (this.value.groups[this.vehicle]?.points.length ?? 1) - 1)
+    this.anchor = clamp(this.anchor, 0, Math.max(0, this.value.anchors.length - 1))
+    this.decor = Math.min(this.decor, this.value.decor.length - 1)
+  }
+}
+export const resetAnchors = (l: Level) => (l.anchors = [...pair(0), ...pair(l.span)])
