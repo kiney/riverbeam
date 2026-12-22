@@ -89,12 +89,13 @@ export class Blueprint extends Builder {
     for (const e of d.edges) {
       const a = map.get(e.a)!,
         b = map.get(e.b)!
-      if (!this.inDepth(a) || !this.inDepth(b) || e.deck) continue
+      const cross = !this.pen.mirror && !lens.side && (this.inDepth(a) || this.inDepth(b))
+      if ((!cross && (!this.inDepth(a) || !this.inDepth(b))) || e.deck) continue
       if (lineDistance(mouse, lens.project(a), lens.project(b)) <= radius) keys.push(e.id)
     }
     for (const f of d.decks) {
       const [a, b, c, h] = f.corners.map((id) => map.get(id)!)
-      if (![a.z, h.z].includes(front) || ![a.z, h.z].includes(back)) continue
+      if (![a.z, h.z].includes(front) || (this.pen.mirror && ![a.z, h.z].includes(back))) continue
       if (
         [
           [a, b],
@@ -125,6 +126,8 @@ export class Blueprint extends Builder {
     this.snap = undefined
     if (!mouse) return
     const { snap, hover } = this.pointAt(mouse, lens)
+    // Near edge-on views can put the ray/plane intersection behind the eye.
+    if (!lens.project(snap).visible || !Number.isFinite(snap.x + snap.y)) return
     this.snap = this.curveEnd ? snap : (hover ?? snap)
     this.hover = hover
     const d = this.value,
@@ -203,10 +206,21 @@ export class Blueprint extends Builder {
     this.split = false
     return ''
   }
+  planes(front: number, back: number) {
+    const from = this.start
+    this.pen.front = clamp(front, -500, 500)
+    this.pen.back = clamp(back, -500, 500)
+    // With mirroring turned off, retain the first joint in its actual
+    // plane. The next click may be on a different layer.
+    if (!this.pasting) {
+      this.clear()
+      if (from) {
+        this.start = this.pen.mirror ? findNode(this.value, point(from.x, from.y, this.z)) : from
+      }
+    }
+  }
   lane(delta: number) {
-    this.clear()
-    this.pen.front += delta
-    this.pen.back += delta
+    this.planes(this.pen.front + delta, this.pen.back + delta)
   }
 }
 

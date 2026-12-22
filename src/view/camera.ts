@@ -172,12 +172,27 @@ export class Lens {
     this.view.pitch = clamp(this.view.pitch + dy, -0.7, 1.56)
     this.sync()
   }
-  zoom(amount: number, x = this.width / 2, y = this.height / 2) {
+  zoom(amount: number, x = this.width / 2, y = this.height / 2, anchor?: V) {
     this.slide = undefined
     this.follow = -1
     const v = this.view,
       old = v.height
     v.height = clamp(v.height * Math.exp(amount), 9, 650)
+    if (
+      anchor &&
+      v.perspective > 0 &&
+      this.project(anchor).visible &&
+      anchor.distanceTo(v.focus) < old * 3
+    ) {
+      // A homothety about the picked joint preserves both its perspective
+      // projection and the cursor position, including in an oblique view.
+      v.focus
+        .sub(anchor)
+        .multiplyScalar(v.height / old)
+        .add(anchor)
+      this.sync()
+      return
+    }
     this.pan(
       (x - ((1 + this.offset) * this.width) / 2) * (1 - old / v.height),
       (y - this.height / 2) * (1 - old / v.height),

@@ -1465,3 +1465,37 @@ summary {
   left: auto;
   right: calc(var(--gap) + 70px);
 }
+.depth-picker {
+  display: flex;
+  align-items: stretch;
+  background: #06192088;
+  padding: 3px;
+  border-radius: 11px;
+  gap: 2px;
+}
+.depth-picker button {
+  flex: 1;
+  background: #ffffff08;
+  display: grid;
+  min-width: 0;
+  padding: 4px;
+  font-size: 11px;
+  line-height: 1;
+  border-radius: 7px;
+  color: var(--muted);
+}
+.depth-picker button i {
+  color: var(--gold);
+  font-style: normal;
+}
+.depth-picker button.active {
+  color: var(--mint);
+  background: #235351;
+}
+.depth-picker button.active i {
+  color: var(--mint);
+}
+.depth-picker .second {
+  background: #734822;
+  color: white;
+}

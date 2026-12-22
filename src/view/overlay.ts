@@ -314,6 +314,7 @@ export class Overlay {
       this.edges(preview.draft, preview.added, preview.ok ? aqua : red)
       for (const n of preview.draft.nodes) if (n.id >= d.next && n.z === b.z) this.node(n)
     }
+    if (b.start && b.start.z !== b.z) this.node(b.start, true)
     if (b.start && b.snap) {
       const a = project(b.start),
         end = project(b.snap)
@@ -349,7 +350,12 @@ export class Overlay {
       if (b.start || b.pasting) {
         const len = b.start ? metric(dist(b.start, b.curveEnd ?? b.snap)) : 'Paste'
         const text = preview?.ok
-          ? len + '    +' + money(preview.price) + '    ' + preview.added.length + ' parts'
+          ? len +
+            (preview.price >= 0 ? '    +' : '    −') +
+            money(Math.abs(preview.price)) +
+            '    ' +
+            preview.added.length +
+            (preview.added.length === 1 ? ' part' : ' parts')
           : (preview?.error ?? 'Pick the far anchor')
         if (!b.start || b.hover !== b.start || b.curveEnd)
           this.label(mouse, text, preview && !preview.ok ? '#ffb19a' : aqua, dx, 34, '#0d222cee')

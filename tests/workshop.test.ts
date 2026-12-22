@@ -1,3 +1,5 @@
+import { assignKey, defaultKeys } from '../src/game/keys'
+import { Blueprint } from '../src/game/blueprint'
 import { diagnose } from '../src/game/diagnosis'
 import { Simulation } from '../src/physics/simulation'
 import { test } from 'node:test'
@@ -128,4 +130,37 @@ test('personal-best playback repeats the original dispatch boundary without repl
   assert.equal(repeat.won, 635)
   assert.equal(repeat.bridge.peak, best.peak)
   assert.notDeepEqual(record.draft, repeat.design)
+})
+test('a single cross-plane member retains its first end and perspective zoom retains the picked joint', () => {
+  const b = new Blueprint(campaign[0], new Library().draft(campaign[0], 'campaign'))
+  const lens = new Lens()
+  lens.width = 1536
+  lens.height = 800
+  lens.go(lens.setup(campaign[0], 'test'))
+  b.pen.mirror = false
+  b.move(lens.project(point(0, 0, 5)), lens)
+  assert.equal(b.select(false), '')
+  b.planes(-5, -5)
+  assert.equal(b.start?.z, 5)
+  const target = point(10, 0, -5),
+    mouse = lens.project(target)
+  lens.zoom(-0.25, mouse.x, mouse.y, lens.plane(mouse.x, mouse.y, -5))
+  assert.ok(lens.plane(mouse.x, mouse.y, -5).distanceTo(target) < 1e-6)
+  b.move(mouse, lens)
+  assert.equal(b.select(false), '')
+  assert.equal(b.value.decks.length, 0)
+  assert.equal(b.value.edges.length, 1)
+  assert.equal(b.value.nodes.at(-1)?.z, -5)
+})
+
+test('key conflicts are scoped and impossible exchanges are rejected unchanged', () => {
+  const keys = defaultKeys()
+  assert.equal(assignKey(keys, 'fine', 'j'), '')
+  assert.equal(keys.fine, 'j')
+  assert.equal(keys.split, 'g')
+  assert.equal(assignKey(keys, 'slow', 'j'), '')
+  assert.ok(assignKey(keys, 'test', 'j'))
+  assert.equal(keys.test, 't')
+  assert.ok(assignKey(keys, 'left', 'ArrowLeft'))
+  assert.equal(keys.left, 'a')
 })

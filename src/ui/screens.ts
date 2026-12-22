@@ -74,12 +74,12 @@ const notes = [
 export function cameraTools(g: Game) {
   const playing = g.screen === 'test'
   const controls =
-    tool('fit', 'Crosshair', 'Fit view · Shift E') +
-    tool('side', 'Square', 'Side view · E', g.lens.side) +
+    tool('fit', 'Crosshair', 'Fit view · Shift ' + g.key('side')) +
+    tool('side', 'Square', 'Side view · ' + g.key('side'), g.lens.side) +
     tool('orbit', 'Orbit', 'Angled view · Shift + middle drag') +
     tool('zoom-in', 'ZoomIn', 'Zoom in · wheel') +
     tool('zoom-out', 'ZoomOut', 'Zoom out · wheel')
-  return `<div class="camera dock">${controls}${playing && g.sim?.traffic.length ? tool('follow', 'Car', 'Follow next vehicle', g.lens.follow >= 0) + tool('inside', 'Eye', 'Driver view · X', g.lens.inside && g.lens.follow >= 0) : ''}</div>`
+  return `<div class="camera dock">${controls}${playing && g.sim?.traffic.length ? tool('follow', 'Car', 'Follow next vehicle', g.lens.follow >= 0) + tool('inside', 'Eye', 'Driver view · ' + g.key('inside'), g.lens.inside && g.lens.follow >= 0) : ''}</div>`
 }
 function top(g: Game) {
   const { level: l, builder: b, mode } = g
@@ -105,7 +105,7 @@ function top(g: Game) {
       <div class="meter"><i style="width:${b.rules.freeBudget ? 0 : Math.min(100, (cost / Math.max(1, l.budget)) * 100)}%"></i></div>
     </button>
     <div class="row dock run-actions">
-      ${test ? button('build', 'Build', 'Hammer', 'soft') : tool('files', 'FolderOpen', 'Designs · F9') + tool('help', 'CircleHelp', 'Controls · H')}
+      ${test ? button('build', 'Build', 'Hammer', 'soft') : tool('files', 'FolderOpen', 'Designs · ' + g.key('files')) + tool('help', 'CircleHelp', 'Controls · ' + g.key('help'))}
       ${mode === 'sandbox' ? tool(test ? 'lab' : 'rules', 'SlidersHorizontal', test ? 'Experiment tools' : 'Sandbox rules', test ? g.lab : false) : ''}
       ${test ? (g.sim!.phase || g.sim!.waiting ? button('reset', 'Restart', 'RotateCcw', 'soft') : button('traffic', 'Start traffic', 'Play', 'primary ' + (g.lesson?.focus === 'traffic' ? 'pulse' : ''))) : button('test', 'Simulate', 'Play', 'primary ' + (g.lesson?.focus === 'test' ? 'pulse' : ''))}
     </div></header>`
@@ -129,16 +129,26 @@ function hint(g: Game) {
 function detail(g: Game) {
   const b = g.builder,
     p = b.pen
+  const depth = Array.from({ length: 5 }, (_, i) => Math.min(480, Math.max(-500, b.z - 15)) + 5 * i)
+  const slices = depth
+    .map((z) => {
+      const a = z === p.front,
+        back = p.mirror && z === p.back
+      const has = b.value.nodes.some((n) => n.z === z)
+      return `<button data-action="plane:${z}" class="${a ? 'active' : back ? 'second' : ''}" data-tip="Draw at Z = ${z} m"><i>${a ? 'A' : back ? 'B' : has ? '●' : '·'}</i><span>${z}</span></button>`
+    })
+    .join('')
   const line = (name: string, text: string) =>
     `<div class="row"><span class="grow">${text}</span>${tool(name + '-', 'Minus', 'Move back')}<b>${name === 'a' ? p.front : p.back} m</b>${tool(name + '+', 'Plus', 'Move forward')}</div>`
   return `<section class="dock advanced"><div class="row"><b class="grow">Build planes</b>${tool('detail', 'X', 'Close')}</div>
+    <div class="depth-picker" aria-label="Drawing depth in metres">${slices}</div>
     ${line('a', 'Front A')}${line('b', 'Back B')}
     <div class="row">${button('width', '10 m lane', undefined, 'soft')}${button('reset', 'Defaults', undefined, 'soft')}</div>
     <div class="options">
-    ${button('mirror', 'Mirror', 'FlipHorizontal2', p.mirror ? 'active' : '')}${button('cross', 'X braces', 'X', p.cross ? 'active' : '')}
-    ${button('thin', 'Thin', 'Minus', p.thin ? 'active' : '')}${button('backgrid', 'Rear grid', 'Grid2X2', b.backGrid ? 'active' : '')}
+    ${button('mirror', 'Mirror', 'FlipHorizontal2', p.mirror ? 'active' : '')}${button('cross', 'X braces', 'X', p.cross && p.mirror ? 'active' : '', !p.mirror || !metal(p.mat))}
+    ${button('thin', 'Thin', 'Minus', p.thin ? 'active' : '', !metal(p.mat))}${button('backgrid', 'Rear grid', 'Grid2X2', b.backGrid && p.mirror ? 'active' : '', !p.mirror)}
     </div><div class="row"><span class="grow">Road</span>${button('road', { auto: 'Auto', on: 'Always', off: 'Never' }[p.road], 'ChevronRight', 'soft')}</div>
-    <small>R / F change width. Shift moves both planes. Ctrl moves B.</small></section>`
+    <small>${p.mirror ? escape(g.key('narrow') + ' / ' + g.key('wide')) + ' change width. Shift moves both planes. Ctrl moves B.' : 'Click a joint, choose another depth above, then place the other end.'}</small></section>`
 }
 function build(g: Game) {
   const { level: l, builder: b } = g,
@@ -159,17 +169,22 @@ function build(g: Game) {
     .join('')
   const lane =
     l.id === 'meeting' || (l.anchors.some((n) => n.z === 10) && l.anchors.some((n) => n.z === -10))
-  const roadHint = p.road === 'auto' ? 'Auto road' : p.road === 'on' ? 'Road mode' : 'Beams only'
+  const roadHint =
+    p.mat === 'heavy' || p.road === 'off' || (p.road === 'auto' && !p.mirror)
+      ? 'Beams only'
+      : p.road === 'on'
+        ? 'Road mode'
+        : 'Auto road'
   return `${b.advanced ? detail(g) : ''}
     ${lane ? `<div class="row dock lane">${button('lane-front', 'Front track', 'Layers', b.z === 10 ? 'active' : '')}${button('lane-back', 'Back track', 'Layers', b.z === 0 ? 'active' : '')}</div>` : ''}
     <div class="build-tools">
-      <div class="row dock history">${tool('undo', 'Undo2', 'Undo · U', false, !b.canUndo)}${tool('redo', 'Redo2', 'Redo · O', false, !b.canRedo)}<i></i>${tool('clear', 'Trash2', 'Clear bridge', false, !b.value.edges.length)}</div>
-      <div class="row dock materials">${order}${allowance(l, 'hydraulic', b.rules) ? button('split', 'Split', 'Split', 'material ' + (b.split ? 'chosen' : ''), false, 'Split joint · J') : ''}</div>
-      <div class="row dock precision">${button('fine', b.gridSize + ' m', 'Grid2X2', b.fine ? 'active' : '', false, 'Toggle fine grid · G')}${tool('grid', b.grid ? 'Eye' : 'EyeOff', 'Show grid', b.grid)}${tool('detail', 'Layers', 'Advanced tools · F2', b.advanced)}</div>
+      <div class="row dock history">${tool('undo', 'Undo2', 'Undo · ' + g.key('undo'), false, !b.canUndo)}${tool('redo', 'Redo2', 'Redo · ' + g.key('redo'), false, !b.canRedo)}<i></i>${tool('clear', 'Trash2', 'Clear bridge', false, !b.value.edges.length)}</div>
+      <div class="row dock materials">${order}${allowance(l, 'hydraulic', b.rules) ? button('split', 'Split', 'Split', 'material ' + (b.split ? 'chosen' : ''), false, 'Split joint · ' + g.key('split')) : ''}</div>
+      <div class="row dock precision">${button('fine', b.gridSize + ' m', 'Grid2X2', b.fine ? 'active' : '', false, 'Toggle fine grid · ' + g.key('fine'))}${tool('grid', b.grid ? 'Eye' : 'EyeOff', 'Show grid', b.grid)}${tool('detail', 'Layers', 'Advanced tools · ' + g.key('detail'), b.advanced)}</div>
     </div>
     <div class="row statusbar"><span class="row" id="cursor-readout">${icon('Crosshair', 15)} X — &nbsp; Y —</span>
-      <span class="row mode-info">${p.mirror ? 'Mirrored' : 'Single'} · Z ${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}</span>
-      <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · X flip · Right-click to stop' : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
+      <span class="row mode-info">${p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}</span>
+      <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
       <span>Scroll to zoom</span></div>
     ${b.selection.length || b.pasting ? `<div class="row dock selection">${b.pasting ? button('flip', 'Flip', 'FlipHorizontal2', 'soft') : button('copy', 'Copy', 'Copy', 'soft') + button('delete', 'Delete', 'Trash2', 'soft')}${tool('cancel', 'X', 'Cancel')}</div>` : ''}
     ${g.playtest ? button('return', 'Back to editor', 'ArrowLeft', 'dock return-editor') : ''}`
@@ -196,9 +211,14 @@ function test(g: Game) {
   const crack = s.firstBreak,
     damage = g.damage
   const controls =
-    tool('slow', 'Hourglass', 'Quarter speed · L', t.rate === 0.25) +
-    tool('pause', t.paused ? 'Play' : 'Pause', t.paused ? 'Resume · P' : 'Pause · P', t.paused) +
-    tool('fast', 'FastForward', 'Fast forward · F', t.rate === 4)
+    tool('slow', 'Hourglass', 'Quarter speed · ' + g.key('slow'), t.rate === 0.25) +
+    tool(
+      'pause',
+      t.paused ? 'Play' : 'Pause',
+      t.paused ? 'Resume · ' + g.key('pause') : 'Pause · ' + g.key('pause'),
+      t.paused,
+    ) +
+    tool('fast', 'FastForward', 'Fast forward · ' + g.key('speed'), t.rate === 4)
   const view =
     button('plain', 'Off', undefined, g.load === 'off' ? 'active' : '') +
     button('live', 'Live', undefined, g.load === 'live' ? 'active' : '') +
@@ -230,7 +250,7 @@ function lab(g: Game) {
     ${act('manual', 'Hand', 'Hold phases', s.manual)}
     ${act('skip', 'SkipForward', 'Next phase')}
     <div class="row">${act('open-drive', 'ArrowUp', 'Open')}${act('close-drive', 'ArrowDown', 'Close')}</div>
-    <small>Shift-drag a joint to pull it. Use WASD to drive the first vehicle.</small></div>`
+    <small>Shift-drag a joint to pull it. Use ${escape(['up', 'left', 'down', 'right'].map((k) => g.settingsData.shortcuts[k as 'up'].toUpperCase()).join(''))} to drive the first vehicle.</small></div>`
 }
 export function play(g: Game) {
   return top(g) + cameraTools(g) + hint(g) + (g.screen === 'build' ? build(g) : test(g))

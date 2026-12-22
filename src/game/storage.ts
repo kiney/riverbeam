@@ -2,6 +2,7 @@ import { bill, dist, emptyDesign, type Design, type Level } from '../core/model'
 import { campaign } from '../core/levels'
 import { type Rules } from '../core/build'
 import { SOLVER_VERSION } from '../physics/simulation'
+import { defaultKeys, type Bindings } from './keys'
 import type { Quality } from '../view/world'
 
 export type Mode = 'campaign' | 'sandbox' | 'custom'
@@ -12,23 +13,7 @@ export interface Settings {
   ambient: boolean
   muted: boolean
   contrast: boolean
-  shortcuts: Record<string, string>
-}
-export const shortcuts = {
-  test: ['Simulate / start traffic', 't'],
-  undo: ['Undo', 'u'],
-  redo: ['Redo', 'o'],
-  fine: ['Fine grid', 'g'],
-  split: ['Split joints', 'j'],
-  cross: ['Cross braces', 'b'],
-  mirror: ['Mirror', 'm'],
-  side: ['Side view', 'e'],
-  detail: ['Advanced tools', 'F2'],
-  load: ['Show stress', 'r'],
-  pause: ['Pause', 'p'],
-  speed: ['Fast forward', 'f'],
-  slow: ['Slow motion', 'l'],
-  reset: ['Reset view / simulation', 'F1'],
+  shortcuts: Bindings
 }
 export interface RecordData {
   draft?: Design
@@ -59,7 +44,7 @@ function defaults(): Account {
       volume: 0.55,
       ambient: true,
       contrast: false,
-      shortcuts: Object.fromEntries(Object.entries(shortcuts).map(([k, v]) => [k, v[1]])),
+      shortcuts: defaultKeys(),
     },
   }
 }
@@ -73,7 +58,15 @@ export class Library {
       if (raw) {
         const parsed = JSON.parse(raw)
         if (parsed.records && Array.isArray(parsed.levels) && parsed.settings)
-          this.data = { ...this.data, ...parsed, settings: { ...this.data.settings, ...parsed.settings } }
+          this.data = {
+            ...this.data,
+            ...parsed,
+            settings: {
+              ...this.data.settings,
+              ...parsed.settings,
+              shortcuts: { ...defaultKeys(), ...parsed.settings.shortcuts },
+            },
+          }
       }
     } catch {
       this.saved = false

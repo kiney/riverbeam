@@ -3,7 +3,7 @@ import { newLevel, useTemplate, type Section } from '../core/author'
 import { campaign } from '../core/levels'
 import { clamp, emptyDesign, round } from '../core/model'
 import type { Game, Modal } from '../game/game'
-import { shortcuts } from '../game/storage'
+import { defaultKeys, type ActionKey } from '../game/keys'
 import { icon, metric } from './bits'
 import { dialogs } from './dialogs'
 import { home, levels, play } from './screens'
@@ -108,6 +108,15 @@ export class UI {
     if (!force && now - this.lastDisplay < 60) return
     this.lastDisplay = now
     const s = g.sim
+    if (g.isPlaying || g.screen === 'edit') {
+      const lens = g.lens
+      const mark = (name: string, active: boolean) =>
+        $('.camera [data-action="' + name + '"]')?.classList.toggle('active', active)
+      mark('side', lens.side)
+      mark('orbit', !lens.side && lens.follow === -1)
+      mark('follow', lens.follow >= 0)
+      mark('inside', lens.follow >= 0 && lens.inside)
+    }
     if (s) {
       const time = $('#time'),
         peak = $('#maximum'),
@@ -238,11 +247,11 @@ export class UI {
         break
       }
       case 'rebind':
-        g.rebind = arg
+        g.rebind = arg as ActionKey
         g.open('rebind')
         return
       case 'defaults':
-        config.shortcuts = Object.fromEntries(Object.entries(shortcuts).map(([k, v]) => [k, v[1]]))
+        config.shortcuts = defaultKeys()
         g.library.save()
         break
       case 'rule':
@@ -419,9 +428,8 @@ export class UI {
         return
       case 'lane-front':
       case 'lane-back':
-        b.lane((id === 'lane-front' ? 10 : 0) - b.z)
-        b.pen.back = b.z - 10
         b.pen.mirror = true
+        b.planes(id === 'lane-front' ? 10 : 0, id === 'lane-front' ? 0 : -10)
         g.penChanged()
         return
       case 'copy': {
@@ -454,13 +462,19 @@ export class UI {
         b.pen.mirror = true
         g.penChanged(true)
         return
+      case 'plane':
+        if (b.pen.mirror) b.lane(i - b.z)
+        else b.planes(i, b.pen.back)
+        g.penChanged()
+        return
       case 'a+':
       case 'a-':
       case 'b+':
       case 'b-': {
         const key = id[0] === 'a' ? 'front' : 'back'
-        b.pen[key] = clamp(b.pen[key] + (id[1] === '+' ? 5 : -5), -500, 500)
-        g.penChanged(true)
+        const delta = id[1] === '+' ? 5 : -5
+        b.planes(b.pen.front + (key === 'front' ? delta : 0), b.pen.back + (key === 'back' ? delta : 0))
+        g.penChanged()
         return
       }
       case 'road':
@@ -471,6 +485,7 @@ export class UI {
       case 'mirror':
       case 'cross':
         b.pen[id] = !b.pen[id]
+        if (id === 'mirror' && b.pen.mirror && b.start && b.start.z !== b.z) b.clear()
         g.penChanged()
         return
       case 'detail':

@@ -8,6 +8,7 @@ import type { View } from '../view/camera'
 import { World } from '../view/world'
 import { diagnose, type Diagnosis } from './diagnosis'
 import { Sound } from './audio'
+import { type ActionKey, describe } from './keys'
 import { Blueprint, guide, type Lesson } from './blueprint'
 import { download, Library, type Mode } from './storage'
 import { Overlay } from '../view/overlay'
@@ -56,7 +57,7 @@ export class Game {
   damage?: Diagnosis
   private countedDamage = false
   lab = false
-  rebind = ''
+  rebind: ActionKey = 'test'
   confirm?: { title: string; text: string; accept: string; action: () => void }
   private lastTick = 0
   private autoPause = false
@@ -78,6 +79,9 @@ export class Game {
     })
     if (!this.library.saved)
       this.ui.notice('Browser storage is unavailable. Progress will last for this tab.')
+  }
+  key(name: ActionKey) {
+    return describe(this.settingsData.shortcuts, name)
   }
   get settingsData() {
     return this.library.settings

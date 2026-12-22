@@ -2,6 +2,7 @@ import { clamp, dist, point, round, type Level, type Point } from '../core/model
 import { sculpt, elevation } from '../core/terrain'
 import { setAnchors } from '../core/author'
 import type { Pixel } from '../view/camera'
+import { applies, assignKey, type ActionKey } from './keys'
 import type { Game } from './game'
 
 export class Controls {
@@ -26,7 +27,9 @@ export class Controls {
       (e) => {
         if (game.modal) return
         e.preventDefault()
-        game.lens.zoom(Math.sign(e.deltaY) * 0.115, e.clientX, e.clientY)
+        const target =
+          game.screen === 'build' ? game.lens.plane(e.clientX, e.clientY, game.builder.z) : undefined
+        game.lens.zoom(Math.sign(e.deltaY) * 0.115, e.clientX, e.clientY, target)
         this.refresh()
       },
       { passive: false },
@@ -244,16 +247,23 @@ export class Controls {
       e.preventDefault()
       if (['Shift', 'Alt', 'Control', 'Meta'].includes(code)) return
       if (code !== 'Escape') {
-        const shortcuts = g.settingsData.shortcuts
-        const old = Object.keys(shortcuts).find((k) => shortcuts[k] === code)
-        if (old) shortcuts[old] = shortcuts[g.rebind]
-        shortcuts[g.rebind] = code
+        const error = assignKey(g.settingsData.shortcuts, g.rebind, code)
+        if (error) {
+          g.ui.notice(error)
+          return
+        }
         g.library.save()
       }
       g.open('settings')
+      const list = document.querySelector<HTMLDetailsElement>('#key-list')
+      if (list) {
+        list.open = true
+        list.querySelector<HTMLButtonElement>('[data-action="rebind:' + g.rebind + '"]')?.focus()
+      }
       return
     }
     if (code === 'Escape') {
+      if (e.repeat) return
       e.preventDefault()
       if (g.modal) g.open()
       else if (g.screen === 'test') g.build()
@@ -275,73 +285,78 @@ export class Controls {
       return
     if (!g.isPlaying && g.screen !== 'edit') return
     if (e.altKey || e.metaKey) return
-    if (e.ctrlKey && !['r', 'f', 'z', 'y', 'c', 'v'].includes(code)) return
-    this.keys.add(code)
     const bound = g.settingsData.shortcuts,
       b = g.builder
-    const hot = (name: string) => bound[name] === code
+    const hot = (name: ActionKey) => applies(name, g.screen) && bound[name] === code
+    const movement = hot('up') || hot('down') || hot('left') || hot('right') || code.startsWith('Arrow')
+    if (
+      e.ctrlKey &&
+      !movement &&
+      !hot('wide') &&
+      !hot('narrow') &&
+      !['Control', 'z', 'y', 'c', 'v'].includes(code)
+    )
+      return
+    if (!e.ctrlKey || !['z', 'y', 'c', 'v'].includes(code)) this.keys.add(code)
+    if (movement) e.preventDefault()
     let action = ''
-    if (code === '?' || code === 'h') action = 'help'
+    if (e.ctrlKey && g.screen !== 'test' && ['z', 'y', 'c', 'v'].includes(code)) {
+      if (code === 'z' || code === 'y') action = code === 'y' || e.shiftKey ? 'redo' : 'undo'
+      else if (g.screen === 'build') action = code === 'c' ? 'copy' : 'paste'
+    } else if (code === '?' || hot('help')) action = 'help'
     else if (hot('side')) action = e.shiftKey ? 'fit' : 'side'
     else if (hot('reset')) action = 'reset'
     else if (g.screen === 'test') {
       if (hot('test')) action = 'traffic'
       else if (hot('load')) action = g.load === 'off' ? 'live' : 'plain'
-      else if (hot('pause') || code === ' ') action = 'pause'
+      else if (hot('pause') || (code === ' ' && !Object.keys(bound).some((k) => hot(k as ActionKey))))
+        action = 'pause'
       else if (hot('speed')) action = 'fast'
       else if (hot('slow')) action = 'slow'
-      else if (code === 'x') action = 'inside'
+      else if (hot('inside')) action = 'inside'
       else if (code === '1') action = 'fit'
       else if (/^[2-9]$/.test(code) && (!g.lab || +code < 8)) action = 'follow:' + (+code - 2)
-      else if (g.lab)
-        action =
-          (
-            {
-              '8': 'open-drive',
-              '9': 'close-drive',
-              '0': 'skip',
-              k: 'quake',
-              u: 'driver',
-              m: 'manual',
-            } as Record<string, string>
-          )[code] ?? ''
-    } else if (hot('undo') || (e.ctrlKey && code === 'z')) action = e.shiftKey ? 'redo' : 'undo'
-    else if (hot('redo') || (e.ctrlKey && code === 'y')) action = 'redo'
+      else if (g.lab) {
+        if (hot('quake')) action = 'quake'
+        else if (hot('driver')) action = 'driver'
+        else if (hot('manual')) action = 'manual'
+        else
+          action =
+            ({ '8': 'open-drive', '9': 'close-drive', '0': 'skip' } as Record<string, string>)[code] ?? ''
+      }
+    } else if (hot('undo')) action = e.shiftKey ? 'redo' : 'undo'
+    else if (hot('redo')) action = 'redo'
     else if (g.screen === 'build') {
       if (/^[1-6]$/.test(code)) action = 'mat:' + (+code - 1)
       else if (hot('test')) action = e.shiftKey ? 'quick' : 'test'
-      else if (hot('detail')) action = 'detail'
-      else if (hot('fine')) action = 'fine'
-      else if (hot('split')) action = 'split'
-      else if (hot('mirror')) action = 'mirror'
-      else if (hot('cross')) action = 'cross'
-      else if (code === 'r' || code === 'f') {
-        const sign = code === 'r' ? -1 : 1
-        if (e.ctrlKey) b.pen.back += sign * 5
+      else if (hot('narrow') || hot('wide')) {
+        const sign = hot('narrow') ? -1 : 1
+        if (e.ctrlKey) b.planes(b.z, b.pen.back + sign * 5)
         else if (e.shiftKey) b.lane(sign * 5)
-        else {
-          b.pen.front += sign * 5
-          b.pen.back -= sign * 5
-        }
+        else b.planes(b.z + sign * 5, b.pen.back - sign * 5)
         b.advanced = true
-        g.penChanged(true)
+        g.penChanged()
         e.preventDefault()
         return
-      } else
+      } else if (code === 'Delete' || code === 'Backspace') action = 'delete'
+      else
         action =
           (
-            {
-              Delete: 'delete',
-              Backspace: 'delete',
-              c: 'copy',
-              v: 'paste',
-              x: 'flip',
-              ' ': 'width',
-              Tab: 'thin',
-              '`': 'road',
-              F9: 'files',
-            } as Record<string, string>
-          )[code] ?? ''
+            [
+              'detail',
+              'fine',
+              'split',
+              'mirror',
+              'cross',
+              'copy',
+              'paste',
+              'flip',
+              'width',
+              'thin',
+              'road',
+              'files',
+            ] as const
+          ).find(hot) ?? ''
     } else if (g.screen === 'edit') {
       action =
         ({ F2: 'section:vehicles', F3: 'section:scenery', F9: 'save-editor' } as Record<string, string>)[
@@ -359,22 +374,24 @@ export class Controls {
     const g = this.game
     if (!g.isPlaying && g.screen !== 'edit') return
     const h = (k: string) => Number(this.keys.has(k))
-    const dx = h('d') - h('a'),
-      dy = h('w') - h('s')
+    const keys = g.settingsData.shortcuts
+    const dx = h(keys.right) - h(keys.left),
+      dy = h(keys.up) - h(keys.down)
     const drive = g.sim?.driver
     if (drive) {
       drive.gas = dy
-      drive.brake = h('s') === 1
+      drive.brake = h(keys.down) === 1
       drive.steering = dx
     }
     const orbit = !!h('Shift')
     const ox = h('ArrowRight') - h('ArrowLeft') + (orbit && !drive ? dx : 0)
     const oy = h('ArrowUp') - h('ArrowDown') + (orbit && !drive ? dy : 0)
     const scale = dt * (h('Control') ? 2 : 1)
-    if (dx || dy || ox || oy || h('q') || h('z')) {
+    if (dx || dy || ox || oy || h(keys.closer) || h(keys.farther)) {
       if (ox || oy) g.lens.orbit(ox * scale, oy * scale)
       if (!orbit && !drive && (dx || dy)) g.lens.pan(-dx * scale * 520, dy * scale * 520)
-      if (!h('Control') && (h('q') || h('z'))) g.lens.zoom((h('z') - h('q')) * scale)
+      if (!h('Control') && (h(keys.closer) || h(keys.farther)))
+        g.lens.zoom((h(keys.farther) - h(keys.closer)) * scale)
       this.refresh()
     }
   }
