@@ -140,7 +140,14 @@ export class Game {
       }
       if (this.world.lens.slide && this.screen === 'build')
         this.builder.move(this.builder.cursor, this.lens)
-      this.world.render(delta, this.sim, this.clock.alpha, this.load, this.screen === 'edit')
+      this.world.render(
+        delta,
+        this.sim,
+        this.clock.alpha,
+        this.load,
+        this.screen === 'edit',
+        !!this.modal || (!!this.sim && this.clock.paused),
+      )
       this.overlay.render(now)
       this.ui.refresh()
       this.sound.update(this.sim, !!this.modal || this.clock.paused)

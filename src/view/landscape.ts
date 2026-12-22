@@ -102,7 +102,7 @@ export class Landscape {
           const color = mix(pal.rock, pal.stone, clamp(depth / 20 + r(-0.25, 0.25), 0.05, 1))
           shape.rock(
             x + dx + sign * (r(1, 2.2) - depth / 12),
-            y - r(1, 3),
+            Math.min(y - r(1, 3), base - (Math.abs(z + 2.5) <= width + 4 ? 7.3 : 3)),
             z + 2.5,
             r(5.2, 8.5),
             r(7, 13),
@@ -114,7 +114,7 @@ export class Landscape {
         }
         shape.rock(
           x + dx + sign * 1.6,
-          base - 1.6,
+          base - 1.86,
           z + 2.5,
           5,
           3.3,

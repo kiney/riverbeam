@@ -1,9 +1,8 @@
 import { campaign } from '../core/levels'
-import { bill, materials, metal, properties, unlimited, type Level } from '../core/model'
+import { bill, materials, metal, properties, unlimited } from '../core/model'
 import { allowance } from '../core/build'
 import type { Game } from '../game/game'
-import { palettes } from '../view/sky'
-import { random } from '../view/geometry'
+import { landscapeCard } from './postcards'
 import {
   button,
   escape,
@@ -40,60 +39,6 @@ export function home(g: Game) {
     ${button('help', 'How to play', 'CircleHelp', 'subtle home-help')}
   </div>`
 }
-function landscapeCard(l: Level, index: number) {
-  const pal = palettes[l.biome],
-    r = random(index * 14)
-  const hex = (v: number) => '#' + v.toString(16).padStart(6, '0')
-  let hills = '',
-    trees = ''
-  for (let i = 0; i < 3; i++) {
-    let d = 'M -10 140'
-    for (let x = -10; x < 332; x += 19) d += ' L' + x + ' ' + Math.round(r(12 + i * 22, 55 + i * 20))
-    hills +=
-      '<path d="' +
-      d +
-      'L340 140Z" fill="' +
-      hex([pal.ridge, pal.forest, pal.pine][i]) +
-      '" opacity="' +
-      [0.49, 0.6, 0.81][i] +
-      '"/>'
-  }
-  for (const x of [3, 20, 34, 48, 268, 283, 300, 318]) {
-    trees +=
-      '<path fill="' +
-      hex(pal.forest) +
-      '" d="M' +
-      (x - 12) +
-      ' 89l12 -' +
-      Math.round(r(18, 55)) +
-      'L' +
-      (x + 12) +
-      ' 89Z"/>'
-  }
-  const span = clampSpan(l.span)
-  let geometry = ''
-  for (let i = 0; i < span; i++)
-    geometry +=
-      '<path d="M' + (60 + (200 * i) / span) + ' 85l' + 100 / span + ' -28 ' + 100 / span + ' 28"/>'
-  if (index === 3)
-    geometry = '<path d="M60 85l80 -43m120 43l-80 -43M60 85l90 -5 -10 -38M260 85l-90 -5 10 -38"/>'
-  else if (index === 2 || index === 5)
-    geometry =
-      '<path d="M60 86V20M260 86V20M60 86H260"/>' +
-      (index === 2
-        ? '<path d="M100 85L60 20 140 85M220 85L260 20 180 85"/>'
-        : '<path d="M60 20Q160 110 260 20M100 49V85M140 64V85M180 64V85M220 49V85"/>')
-  else geometry += '<path d="M60 85H260M' + (60 + 100 / span) + ' 57H' + (260 - 100 / span) + '"/>'
-  return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="sky${index}" x2="0" y2="1"><stop stop-color="${hex(pal.sky)}"/><stop offset=".7" stop-color="${hex(pal.haze)}"/></linearGradient></defs>
-    <path d="M0 0H320V136H0Z" fill="url(#sky${index})"/><circle cx="221" cy="33" r="15" fill="#ffefbb"/>
-    ${hills}<path d="M0 100H320V140H0Z" fill="${hex(pal.water)}"/><path fill="${hex(pal.wave)}" d="M55 108H188L99 111ZM120 125H212L187 128ZM169 115H265L215 118Z"/>
-    ${trees}<path fill="${hex(pal.stone)}" d="M0 85H62L84 136H0ZM320 85H258L243 136H320Z"/>
-    <path d="M0 85H64M256 85H320" stroke="#30414b" stroke-width="5"/>
-    <g fill="none" stroke="#522f27" stroke-width="4" stroke-linejoin="round">${geometry}</g>
-    <g fill="none" stroke="#ff9b52" stroke-width="2">${geometry}</g></svg>`
-}
-const clampSpan = (s: number) => Math.max(3, Math.min(7, Math.round(s / 15)))
 export function levels(g: Game) {
   const sandbox = g.mode === 'sandbox'
   return `<div class="screen shade"><div class="catalog">
@@ -108,11 +53,11 @@ export function levels(g: Game) {
         const locked = !sandbox && !g.library.unlocked(i),
           record = g.library.record(l, g.mode)
         return `<button data-action="level:${i}" class="level-card" ${locked ? 'disabled' : ''}>
-        ${landscapeCard(l, i)}
+        ${landscapeCard(l, i, record.draft)}
         <div class="card-badge">${number(i + 1)}</div>
         ${locked ? '<span class="lock">' + icon('LockKeyhole') + '</span>' : record.best ? '<span class="lock passed">' + icon('Check') + '</span>' : ''}
         <div class="details"><div class="row"><strong class="grow">${escape(l.name)}</strong>${l.span} m</div>
-        <div class="row small">${vehicle(l.groups[0])}<span class="grow"></span>${record.best ? '<span class="mint">Best ' + money(record.best.cost) + '</span>' : money(l.budget)}</div></div></button>`
+        <div class="row small">${i === 3 ? icon('Ship', 17) + ' Drawbridge' : i === 4 ? icon('TrainFront', 17) + ' Two tracks' : i === 2 ? icon('TrainFront', 17) + ' Return trip' : vehicle(l.groups[0])}<span class="grow"></span>${record.best ? '<span class="mint">Best ' + money(record.best.cost) + '</span>' : money(l.budget)}</div></div></button>`
       })
       .join('')}</div>
   </div></div>`

@@ -69,6 +69,7 @@ export class UI {
   render() {
     const g = this.game
     this.tooltip.hidden = true
+    g.world.dirty = true
     const authorScroll = $('.author-body')?.scrollTop ?? 0
     const sectionName = $('.tabs .active')?.textContent
     document.body.dataset.screen = g.screen

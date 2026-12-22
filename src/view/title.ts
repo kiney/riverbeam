@@ -104,7 +104,7 @@ export class ValleyLine {
     }
   }
   update(time: number) {
-    const x = ((time * 6.8 + 143) % 365) - 74
+    const x = ((time * 3.9 + 143) % 365) - 74
     this.train.forEach((car, i) => {
       car.group.position.set(x - (i ? 12.4 + (i - 1) * 11.3 : 0), 0.34, 0)
       car.spin(x)

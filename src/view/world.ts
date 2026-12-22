@@ -6,6 +6,7 @@ import { Lens } from './camera'
 import { disposeTree, group } from './geometry'
 import { lights, Landscape } from './landscape'
 import { Sky, palettes } from './sky'
+import { SceneryCache } from './scenery-cache'
 import { River } from './water'
 import { titleLevel, ValleyLine, viaduct } from './title'
 
@@ -20,16 +21,29 @@ export class World {
   light!: DirectionalLight
   landscape!: Landscape
   land!: Group
+  dynamic!: Group
+  private cache?: SceneryCache
   line?: ValleyLine
   bridge?: BridgeView
   level?: Level
   quality: Quality = 'high'
   motion = true
   dirty = true
+  private showWater = true
   private time = 0
   private lastFrame = -1
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    const gl = this.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    if (
+      info &&
+      /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(
+        gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+      )
+    )
+      this.cache = new SceneryCache()
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.resize())
     this.renderer.shadowMap.type = PCFSoftShadowMap
     this.renderer.autoClear = false
     this.resize()
@@ -48,6 +62,7 @@ export class World {
     r.setSize(innerWidth, innerHeight)
     r.shadowMap.enabled = this.quality !== 'low'
     if (this.light) this.setShadow()
+    if (this.cache) this.cache.valid = false
     l.sync()
     this.dirty = true
   }
@@ -62,6 +77,7 @@ export class World {
   }
   build(level?: Level) {
     if (this.level === level && this.sky) return
+    if (this.cache) this.cache.valid = false
     const current = level ?? titleLevel
     const scene = this.scene
     this.light?.dispose()
@@ -77,11 +93,12 @@ export class World {
     this.sky = new Sky(current.biome, !level)
     this.river = new River(scene, palettes[current.biome], current.water, current.current)
     this.land = group(this.root)
+    this.dynamic = group(this.root)
     this.landscape = new Landscape(this.land, current, !level)
     this.time = 0
     if (!level) {
-      viaduct(this.root)
-      this.line = new ValleyLine(this.root)
+      viaduct(this.land)
+      this.line = new ValleyLine(this.dynamic)
     }
     this.dirty = true
   }
@@ -89,29 +106,31 @@ export class World {
     this.bridge?.dispose()
     this.bridge = undefined
     if (d && this.level) {
-      this.bridge = new BridgeView(this.root, this.level, d, s ? linkCapacity(s.bridge) : undefined)
+      this.bridge = new BridgeView(this.dynamic, this.level, d, s ? linkCapacity(s.bridge) : undefined)
       if (!s) this.bridge.showDesign()
     }
     this.dirty = true
   }
-  render(dt: number, s?: Simulation, alpha = 1, load: LoadView = 'off', author = false) {
+  render(dt: number, s?: Simulation, alpha = 1, load: LoadView = 'off', author = false, paused = false) {
     const l = this.lens,
       cam = l.camera,
       menu = !this.level
     const r = this.renderer
     const now = performance.now()
-    const moving = !menu && (s || l.slide)
-    if (!this.dirty && !moving && (!this.motion || now - this.lastFrame < (menu ? 30 : 70))) return
+    const moving = !menu && ((s && !paused) || l.slide)
+    if (this.motion && !paused) this.time += dt
+    const t = this.time,
+      cache = this.cache
+    const animate = this.motion && !paused && (menu || (!cache && !l.side && !s))
+    if (!this.dirty && !moving && (!animate || now - this.lastFrame < (menu ? 30 : 70))) return
     this.lastFrame = now
     this.dirty = false
-    if (this.motion) this.time += dt
-    const t = this.time
     if (menu) {
       cam.aspect = l.aspect
       cam.fov = 46
       cam.position.set(
-        4 + Math.sin(0.067 * t) * 2.9,
-        13 + Math.sin(0.12 * t) * 0.8,
+        4 + Math.sin(0.067 * (cache ? 0 : t)) * 2.9,
+        13 + Math.sin(0.12 * (cache ? 0 : t)) * 0.8,
         Math.max(91, 138 / l.aspect),
       )
       cam.lookAt(33, 6, 0)
@@ -120,7 +139,7 @@ export class World {
       this.line?.update(t)
     } else {
       const body = l.follow >= 0 ? s?.traffic.flatMap((g) => g.bodies)[l.follow] : undefined
-      if (!body) l.follow = -1
+      if (!body && l.follow !== -1) l.go(l.setup(this.level!, 'test'), this.motion && !paused)
       l.update(dt, body)
       const low = l.view.pitch < 0.48
       this.landscape.near.visible = author || (!low && l.follow === -1)
@@ -135,11 +154,33 @@ export class World {
       (menu || !!s) &&
       cam.position.y > this.river.height + 0.5 &&
       this.river.surface.visible
-    this.river.update(r, this.sky, this.scene, cam, t, reflect, menu)
-    this.sky.update(cam, cam.aspect, t, menu)
-    r.clear()
-    r.render(this.sky.scene, this.sky.camera)
-    r.clearDepth()
+    const scenery = () => {
+      this.sky.update(cam, cam.aspect, t, menu)
+      r.clear()
+      r.render(this.sky.scene, this.sky.camera)
+      r.clearDepth()
+      r.render(this.scene, cam)
+    }
+    if (!cache) {
+      this.river.update(r, this.sky, this.scene, cam, t, reflect, menu)
+      scenery()
+      return
+    }
+    if (!cache.matches(cam) || this.showWater !== this.river.surface.visible) {
+      this.showWater = this.river.surface.visible
+      this.dynamic.visible = false
+      this.river.update(r, this.sky, this.scene, cam, t, reflect, menu)
+      cache.capture(r, cam, scenery)
+      this.dynamic.visible = true
+    }
+    r.shadowMap.autoUpdate = false
+    cache.restore(r, cam)
+    this.land.visible = false
+    const water = this.river.surface.visible
+    this.river.surface.visible = false
     r.render(this.scene, cam)
+    this.river.surface.visible = water
+    this.land.visible = true
+    r.shadowMap.autoUpdate = true
   }
 }
