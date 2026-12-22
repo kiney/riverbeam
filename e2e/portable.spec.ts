@@ -1,0 +1,61 @@
+import { test, expect } from '@playwright/test'
+import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
+
+test('portable file plays through the first crossing offline with no server or developer hooks', async ({
+  page,
+  context,
+}) => {
+  const file = 'dist/Riverbeam.html'
+  if (!existsSync(file)) execFileSync(process.execPath, ['scripts/portable.mjs'])
+  const requests: string[] = [],
+    errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (req) => {
+    if (!req.url().startsWith('data:')) requests.push(req.url())
+  })
+  await context.setOffline(true)
+  await page.goto(pathToFileURL(file).href)
+  await expect(page.locator('.logo')).toBeVisible()
+  expect(await page.evaluate(() => typeof window.riverbeam)).toBe('undefined')
+  expect(
+    await page.evaluate(() =>
+      document.fonts.ready.then(() => document.fonts.check('italic 800 72px "Barlow Condensed"')),
+    ),
+  ).toBe(true)
+  await page.getByRole('button', { name: 'Start campaign' }).click()
+  const { width, height } = page.viewportSize()!
+  const scale = height / Math.max(40, (64 / width) * height)
+  const chain = async (points: number[][]) => {
+    for (const [x, y] of points)
+      await page.mouse.click(width / 2 + (x - 15) * scale, height / 2 + (3 - y) * scale)
+    await page.mouse.click(width / 2, height * 0.65, { button: 'right' })
+  }
+  await chain([
+    [0, 0],
+    [10, 0],
+    [20, 0],
+    [30, 0],
+  ])
+  await chain([
+    [0, 0],
+    [5, 10],
+    [10, 0],
+    [15, 10],
+    [20, 0],
+    [25, 10],
+    [30, 0],
+  ])
+  await chain([
+    [5, 10],
+    [15, 10],
+    [25, 10],
+  ])
+  await expect(page.locator('.money')).toContainText('$2,770')
+  await page.keyboard.press('Shift+t')
+  await page.keyboard.press('f')
+  await expect(page.locator('.won')).toContainText('Crossing complete')
+  expect(requests).toEqual([pathToFileURL(file).href])
+  expect(errors).toEqual([])
+})

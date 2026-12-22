@@ -1,5 +1,3 @@
-import '@fontsource-variable/manrope/index.css'
-import '@fontsource/barlow-condensed/latin-800-italic.css'
 import './ui/style.css'
 import { Game } from './game/game'
 

@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm run portable",
     "preview": "vite preview",
+    "portable": "node scripts/portable.mjs",
     "test": "node --import tsx tests/run.ts",
     "test:balance": "node --import tsx tests/balance.ts",
     "test:e2e": "playwright test",
     "test:all": "npm run build && npm test && npm run test:balance && npm run test:e2e",
-    "format": "prettier --write src tests e2e index.html *.ts package.json tsconfig.json"
+    "format": "prettier --write src tests e2e scripts index.html *.ts package.json tsconfig.json"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
