@@ -379,3 +379,24 @@ test('verified levels travel as tasks without records or bridge solutions', asyn
   await cmd(page, 'hint')
   await expect(page.locator('.lesson')).toContainText('Think in triangles.')
 })
+
+test('the tutorial recovers from changed tools, reverse construction and a nonstandard road', async ({
+  page,
+}) => {
+  await cmd(page, 'continue')
+  await press(page, 'm')
+  await expect(page.locator('.lesson')).toContainText('Reset tools')
+  await cmd(page, 'reset')
+  await click(page, 30, 0)
+  expect(await page.evaluate(() => window.riverbeam.lesson?.target?.x)).toBe(20)
+  await click(page, 10, 0)
+  await expect(page.locator('.lesson')).toContainText('own route')
+  await cmd(page, 'restart-guide')
+  await cmd(page, 'confirm')
+  await expect(page.locator('.money')).toContainText('$0')
+  await expect(page.locator('.lesson')).toContainText('left anchor')
+  await cmd(page, 'undo')
+  await expect(page.locator('.money')).toContainText('$600')
+  await cmd(page, 'skip-guide')
+  await expect(page.locator('.lesson')).toHaveCount(0)
+})

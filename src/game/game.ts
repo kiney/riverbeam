@@ -9,7 +9,7 @@ import { World } from '../view/world'
 import { diagnose, type Diagnosis } from './diagnosis'
 import { Sound } from './audio'
 import { type ActionKey, describe } from './keys'
-import { Blueprint, guide, type Lesson } from './blueprint'
+import { Blueprint, guide, deckConnected, type Lesson } from './blueprint'
 import { download, Library, type Mode } from './storage'
 import { Overlay } from '../view/overlay'
 import { Controls } from './controls'
@@ -102,6 +102,20 @@ export class Game {
     if (!this.tutorial || !this.isPlaying || this.replayBest) return
     if (!this.sim) return guide(this.builder, this.guideFailed)
     if (this.sim.won) return
+    if (!deckConnected(this.sim.design))
+      return {
+        step: 2,
+        title: 'Finish the road first',
+        body: 'Return to Build to connect both anchors. The car needs a continuous deck.',
+        focus: 'build',
+      }
+    if (this.sim.firstBreak && this.sim.design.edges.some((e) => !e.deck))
+      return {
+        step: 4,
+        title: 'Inspect the first crack',
+        body: 'The ring marks the first failure. Try the slow replay, then use Repair to brace that spot. Peak shows the highest load on each part.',
+        focus: 'build',
+      }
     if (this.sim.firstBreak)
       return {
         step: 3,
@@ -272,7 +286,7 @@ export class Game {
     b.clip = prevClip
     if (mode === 'sandbox') b.rules = this.record.rules ?? {}
     this.ensureTool()
-    this.guideFailed = !!this.record.failed
+    this.guideFailed = !!this.record.failed && !!b.value.edges.length
     this.intro = !this.tutorial && !this.record.intro
     if (mode === 'campaign') this.library.data.last = campaign.indexOf(level)
     this.world.build(level)

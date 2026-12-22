@@ -47,6 +47,7 @@ function content(g: Game): [string, string, string] {
         `<div class="nav-list">${menuRow('close', 'Resume', 'Play')}${menuRow('overview', 'Level briefing', 'Flag')}
       ${g.mode === 'sandbox' ? menuRow('rules', 'Sandbox rules', 'SlidersHorizontal') : ''}
       ${g.mode === 'campaign' && l === campaign[0] ? menuRow('guide', g.tutorial ? 'End tutorial' : 'Show tutorial', 'GraduationCap') : ''}
+      ${g.mode === 'campaign' && l === campaign[0] ? menuRow('restart-guide', 'Restart tutorial', 'RotateCcw') : ''}
       ${menuRow('files', 'Saved designs', 'FolderOpen')}${menuRow('settings', 'Settings', 'Settings')}${menuRow('help', 'How to play', 'CircleHelp')}
       ${menuRow('return', g.playtest ? 'Back to editor' : 'Choose level', 'Map')}${menuRow('home', 'Main menu', 'Home')}</div>`,
       ]

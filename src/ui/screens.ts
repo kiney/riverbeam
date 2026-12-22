@@ -105,7 +105,7 @@ function top(g: Game) {
       <div class="meter"><i style="width:${b.rules.freeBudget ? 0 : Math.min(100, (cost / Math.max(1, l.budget)) * 100)}%"></i></div>
     </button>
     <div class="row dock run-actions">
-      ${test ? button('build', 'Build', 'Hammer', 'soft') : tool('files', 'FolderOpen', 'Designs · ' + g.key('files')) + tool('help', 'CircleHelp', 'Controls · ' + g.key('help'))}
+      ${test ? button('build', 'Build', 'Hammer', g.lesson?.focus === 'build' ? 'soft pulse' : 'soft') : tool('files', 'FolderOpen', 'Designs · ' + g.key('files')) + tool('help', 'CircleHelp', 'Controls · ' + g.key('help'))}
       ${mode === 'sandbox' ? tool(test ? 'lab' : 'rules', 'SlidersHorizontal', test ? 'Experiment tools' : 'Sandbox rules', test ? g.lab : false) : ''}
       ${test ? (g.sim!.phase || g.sim!.waiting ? button('reset', 'Restart', 'RotateCcw', 'soft') : button('traffic', 'Start traffic', 'Play', 'primary ' + (g.lesson?.focus === 'traffic' ? 'pulse' : ''))) : button('test', 'Simulate', 'Play', 'primary ' + (g.lesson?.focus === 'test' ? 'pulse' : ''))}
     </div></header>`
@@ -120,7 +120,7 @@ function hint(g: Game) {
     return `<div class="lesson dock"><div class="row"><b class="grow">${icon('Lightbulb', 17)} Hint ${g.hint + 1} of ${tips.length}</b>${g.hint < tips.length - 1 ? button('hint-next', 'Next', 'ChevronRight', 'text') : ''}${tool('dismiss', 'X', 'Close')}</div><p>${escape(tips[g.hint])}</p></div>`
   }
   if (lesson)
-    return `<div class="lesson dock"><div class="row"><span class="step">${lesson.step}/6</span><b class="grow">${lesson.title}</b>${button('skip-guide', 'Skip', undefined, 'text')}</div><p>${lesson.body}</p></div>`
+    return `<div class="lesson dock"><div class="row"><span class="step">${lesson.step}/6</span><b class="grow">${lesson.title}</b>${lesson.restore ? button('reset', 'Reset tools', undefined, 'text') : lesson.restart ? button('restart-guide', 'Restart', undefined, 'text') : ''}${button('skip-guide', 'Skip', undefined, 'text')}</div><p>${lesson.body}</p></div>`
   if (g.intro && !g.sim)
     return `<div class="lesson dock"><div class="row"><b class="grow">${vehicle(l.groups[0])} ${icon('ArrowRight', 17)} ${l.span} m</b>${tool('dismiss', 'X', 'Got it')}</div><p>${escape(notes[campaign.indexOf(l)] ?? l.brief)}</p></div>`
   return ''
@@ -184,7 +184,7 @@ function build(g: Game) {
     </div>
     <div class="row statusbar"><span class="row" id="cursor-readout">${icon('Crosshair', 15)} X — &nbsp; Y —</span>
       <span class="row mode-info">${p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}</span>
-      <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
+      <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.split ? 'Click a joint to split or join · Right-click to finish' : b.curveEnd ? 'Click to set sag · Right-click to cancel' : p.mat === 'main' ? (b.start ? 'Choose the other end' : 'Choose a starting joint') : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
       <span>Scroll to zoom</span></div>
     ${b.selection.length || b.pasting ? `<div class="row dock selection">${b.pasting ? button('flip', 'Flip', 'FlipHorizontal2', 'soft') : button('copy', 'Copy', 'Copy', 'soft') + button('delete', 'Delete', 'Trash2', 'soft')}${tool('cancel', 'X', 'Cancel')}</div>` : ''}
     ${g.playtest ? button('return', 'Back to editor', 'ArrowLeft', 'dock return-editor') : ''}`

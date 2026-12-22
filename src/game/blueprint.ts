@@ -240,16 +240,58 @@ export function deckConnected(d: Design) {
   }
   return d.nodes.some((n) => n.fixed && n.x === 30 && n.y === 0 && n.z === 5 && path.has(n.id))
 }
-export type Lesson = { step: number; title: string; body: string; target?: Point; focus?: string }
+export type Lesson = {
+  step: number
+  title: string
+  body: string
+  target?: Point
+  focus?: string
+  restore?: boolean
+  restart?: boolean
+}
 export function guide(b: Blueprint, failed: boolean): Lesson {
   const d = b.value,
     connected = deckConnected(d)
   const p = (x: number, y = 0) => point(x, y, 5)
+  const pen = b.pen
+  if (
+    !pen.mirror ||
+    pen.front !== 5 ||
+    pen.back !== -5 ||
+    pen.road !== 'auto' ||
+    pen.thin ||
+    !pen.cross ||
+    !b.grid
+  )
+    return {
+      step: connected ? 4 : 2,
+      title: 'Return to the tutorial tools',
+      body: 'The guide uses mirrored iron beams on a 10 m lane. Reset the tools to keep following the rings. Your bridge stays in place.',
+      restore: true,
+    }
+  const front = byId(d.nodes)
+  const customRoad = d.edges.some((e) => {
+    if (!e.deck) return false
+    const a = front.get(e.a)!,
+      c = front.get(e.b)!
+    return a.y !== 0 || c.y !== 0 || a.x % 10 !== 0 || Math.abs(c.x - a.x) !== 10
+  })
   if (!connected) {
-    const sections = [0, 10, 20, 30].map((x) => p(x))
-    const segment = sections.findIndex((a, i) => i < 3 && !hasEdge(d, a, sections[i + 1]))
-    const a = sections[segment],
-      c = sections[segment + 1]
+    if (customRoad)
+      return {
+        step: 2,
+        title: 'Build your own route',
+        body: 'Join the anchors with road. You can try your own layout, or undo to return to the three guided sections.',
+        focus: 'undo',
+        restart: true,
+      }
+    const missing = [0, 10, 20].filter((x) => !hasEdge(d, p(x), p(x + 10), true))
+    const segment =
+      missing.find((x) => b.start && b.start.y === 0 && (b.start.x === x || b.start.x === x + 10)) ??
+      missing[0]
+    const reverse = b.start?.x === segment + 10
+    const a = p(reverse ? segment + 10 : segment),
+      c = p(reverse ? segment : segment + 10)
     if (!d.edges.length && !b.start)
       return {
         step: 1,
@@ -257,24 +299,20 @@ export function guide(b: Blueprint, failed: boolean): Lesson {
         body: 'Click the glowing square. Each stroke builds both sides of your bridge.',
         target: p(0),
       }
-    if (b.start && a && dist2(b.start, a) < 0.01)
+    if (b.start && dist2(b.start, a) < 0.01)
       return {
         step: 2,
         title: 'Build the road',
         body: 'Click the next ring, 10 m along. Level iron beams become road automatically.',
         target: c,
       }
-    if (a && findNode(d, a) && !b.start)
-      return {
-        step: 2,
-        title: 'Continue the road',
-        body: 'Click the ring to start the next section. Aim for three 10 m sections.',
-        target: a,
-      }
     return {
       step: 2,
-      title: 'Reach the far bank',
-      body: 'Join both anchors with road sections. Right-click to end a chain. Undo lets you try again.',
+      title: 'Continue the road',
+      body: b.start
+        ? 'Right-click to finish this chain. Click the marked joint to continue the road.'
+        : 'Click the ring to start the next section. Aim for three 10 m sections.',
+      target: a,
     }
   }
   if (!failed && !d.edges.some((e) => !e.deck))
@@ -283,6 +321,13 @@ export function guide(b: Blueprint, failed: boolean): Lesson {
       title: 'Test the empty bridge',
       body: 'Choose Simulate. Watch the road joints before you send the car. A collapse is part of the lesson.',
       focus: 'test',
+    }
+  if (customRoad && failed && !d.edges.some((e) => !e.deck))
+    return {
+      step: 4,
+      title: 'Support the moving joints',
+      body: 'Connect the ends of each road section to a point above them. Link the tops, then simulate again. You can also restart with the guided layout.',
+      restart: true,
     }
   const pieces: [[number, number], [number, number]][] = []
   for (const x of [0, 10, 20]) {
@@ -334,8 +379,8 @@ export function guide(b: Blueprint, failed: boolean): Lesson {
     focus: 'test',
   }
 }
-function hasEdge(d: Design, a: Point, b: Point) {
+function hasEdge(d: Design, a: Point, b: Point, deck = false) {
   const x = findNode(d, a)?.id,
     y = findNode(d, b)?.id
-  return d.edges.some((e) => (e.a === x && e.b === y) || (e.b === x && e.a === y))
+  return d.edges.some((e) => (!deck || e.deck) && ((e.a === x && e.b === y) || (e.b === x && e.a === y)))
 }

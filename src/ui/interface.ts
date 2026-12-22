@@ -318,6 +318,24 @@ export class UI {
         g.changed()
         return
       }
+      case 'restart-guide':
+        g.ask(
+          'Restart the tutorial?',
+          'Start with empty banks and the original tools. Undo restores the previous bridge.',
+          'Restart',
+          () => {
+            if (g.sim) g.build()
+            g.library.data.tutorial = true
+            g.hint = -1
+            g.guideFailed = false
+            g.record.failed = 0
+            b.commit(emptyDesign(g.level))
+            g.changed()
+            g.resetTools()
+            this.action('fit')
+          },
+        )
+        return
       case 'clear':
         g.ask(
           'Clear the bridge?',
