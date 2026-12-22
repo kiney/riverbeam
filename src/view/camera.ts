@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 as V } from 'three'
 import { clamp, lerp, type Level, type Point } from '../core/model'
+import type { Section } from '../core/author'
 import { terrainHit } from '../core/terrain'
 import type { Vehicle } from '../physics/vehicles'
 import { vec } from './geometry'
@@ -61,6 +62,46 @@ export class Lens {
       }
     return { focus: center, height: h, pitch: 0, yaw: 0, perspective: 0 }
   }
+  editorView(l: Level, section: Section) {
+    const target = this.setup(l, section === 'anchors' ? 'build' : 'edit')
+    // Leave room for the tool panel on the left and the view buttons on
+    // the right. Fit starts, destinations and trailing cars in route view.
+    const aspect = Math.max(0.35, this.aspect * (1 - this.offset) - 140 / this.height)
+    if (section === 'anchors') {
+      const xa = Math.min(0, ...l.anchors.map((a) => a.x)),
+        xb = Math.max(l.span, ...l.anchors.map((a) => a.x))
+      const ya = Math.min(0, ...l.anchors.map((a) => a.y)),
+        yb = Math.max(0, ...l.anchors.map((a) => a.y))
+      target.focus.set((xa + xb) / 2, (ya + yb) / 2, 0)
+      target.height = Math.max(65, (yb - ya + 20) * 1.44, (xb - xa + 26) / aspect)
+    } else if (section === 'vehicles' || section === 'phases') {
+      const positions = l.groups.flatMap((g) => {
+        const angle = g.heading * Math.PI * 0.5,
+          tail = 12 * g.wagons.length + (g.type === 'ship' ? 30 : 7)
+        const start = g.points[0]
+        if (!start) return []
+        return [
+          ...g.points,
+          vec()
+            .copy(start)
+            .addScaledVector(vec(Math.cos(angle), 0, Math.sin(angle)), -tail),
+        ]
+      })
+      const xa = Math.min(0, ...positions.map((p) => p.x)),
+        xb = Math.max(l.span, ...positions.map((p) => p.x))
+      const za = Math.min(-15, ...positions.map((p) => p.z)),
+        zb = Math.max(15, ...positions.map((p) => p.z))
+      const ya = Math.min(0, ...positions.map((p) => p.y)),
+        yb = Math.max(0, ...positions.map((p) => p.y))
+      const h = Math.max(95, (xb - xa + 24) / aspect, (zb - za + (yb - ya) * 0.55 + 22) * 1.2)
+      target.focus.set((xa + xb) / 2, (ya + yb) / 2 + 4, (za + zb) / 2)
+      target.height = h
+      target.pitch = 1.09
+      target.yaw = 0
+      target.perspective = 0.13
+    } else target.height = Math.max(target.height, (l.span + 42) / aspect)
+    return target
+  }
   go(target: View, animate = false) {
     this.follow = -1
     this.slide = animate ? { start: this.snapshot(), end: copyView(target), t: 0 } : undefined
@@ -108,6 +149,7 @@ export class Lens {
     const blend = v.perspective
     const w = 1 - blend,
       k = blend / radius
+    c.far = Math.max(1400, radius * 2.7)
     const near = c.near,
       far = c.far
     const z = -(2 * w + k * (near + far)) / (far - near),
@@ -177,7 +219,7 @@ export class Lens {
     this.follow = -1
     const v = this.view,
       old = v.height
-    v.height = clamp(v.height * Math.exp(amount), 9, 650)
+    v.height = clamp(v.height * Math.exp(amount), 9, Math.max(1000, old))
     if (
       anchor &&
       v.perspective > 0 &&

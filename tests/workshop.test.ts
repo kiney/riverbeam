@@ -164,3 +164,59 @@ test('key conflicts are scoped and impossible exchanges are rejected unchanged',
   assert.ok(assignKey(keys, 'left', 'ArrowLeft'))
   assert.equal(keys.left, 'a')
 })
+
+test('editor revisions preserve cosmetic edits, carry legal drafts and never reuse a verified branch', () => {
+  const { d } = reference(0)
+  const l = newLevel(30),
+    w = new Workshop(l),
+    lib = new Library()
+  lib.store(l)
+  lib.record(l, 'custom').draft = d
+  lib.win(l, d, 'custom', 0.51, 640, 100)
+  w.update((draft) => {
+    draft.name = 'Rose bridge'
+    draft.decor.push({ x: 1, y: 0, z: 30, kind: 'Pine', size: 1, angle: 0 })
+  })
+  lib.store(w.value)
+  assert.ok(lib.verified(w.value))
+  w.update((draft) => (draft.wind = 15))
+  lib.store(w.value)
+  assert.ok(!lib.verified(w.value))
+  assert.equal(lib.draft(w.value, 'custom'), d)
+  const changed = w.value.version
+  lib.win(w.value, d, 'custom', 0.51, 640, 100)
+  w.undo()
+  lib.store(w.value)
+  const again = new Workshop(w.value, lib.nextVersion(w.value))
+  again.update((draft) => (draft.budget = 100))
+  lib.store(again.value)
+  assert.ok(again.value.version > changed)
+  assert.equal(lib.draft(again.value, 'custom').edges.length, 0)
+  assert.ok(!lib.verified(again.value))
+})
+
+test('route framing shows every campaign waypoint clear of the tool panel', () => {
+  for (const size of [
+    [1024, 720],
+    [1280, 720],
+    [1920, 1080],
+  ]) {
+    const lens = new Lens()
+    ;[lens.width, lens.height] = size
+    lens.offset = 346 / lens.width
+    for (const l of campaign) {
+      lens.go(lens.editorView(l, 'vehicles'))
+      for (const p of l.groups.flatMap((g) => g.points)) {
+        const pixel = lens.project(p)
+        assert.ok(
+          pixel.visible &&
+            pixel.x > 346 &&
+            pixel.x < lens.width - 64 &&
+            pixel.y > 75 &&
+            pixel.y < lens.height - 44,
+          JSON.stringify({ l: l.name, size, pixel }),
+        )
+      }
+    }
+  }
+})

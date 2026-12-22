@@ -434,14 +434,14 @@ export class Game {
     this.play(campaign[idx], 'campaign')
   }
   edit(l: Level = newLevel(), back = false) {
-    if (!back || !this.workshop) this.workshop = new Workshop(l)
+    if (!back || !this.workshop) this.workshop = new Workshop(l, this.library.nextVersion(l))
     this.modal = undefined
     this.screen = 'edit'
     this.mode = 'custom'
     this.sim = undefined
     this.level = l
     this.lens.offset = Math.min(0.48, 346 / innerWidth)
-    this.lens.go(this.lens.setup(l, 'edit'))
+    this.lens.go(this.lens.editorView(l, this.workshop.section))
     this.refreshEditor()
   }
   refreshEditor() {
@@ -450,6 +450,7 @@ export class Game {
     this.library.store(w.value)
     this.world.build(w.value)
     this.world.setDesign(null)
+    this.world.stage(w.section === 'vehicles' ? w.value.groups[w.vehicle] : undefined)
     this.ui.render()
   }
   export() {
@@ -459,7 +460,7 @@ export class Game {
       this.ui.notice(errors[0])
       return
     }
-    if (!this.library.record(l, 'custom').best) {
+    if (!this.library.verified(l)) {
       this.ui.notice('Pass a test within budget before exporting this version.')
       return
     }

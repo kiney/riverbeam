@@ -17,7 +17,10 @@ import { History } from './build'
 
 export function newLevel(span = 60) {
   const l = baseLevel(span)
-  l.id = 'local-' + crypto.randomUUID()
+  // Local file identity also works on plain HTTP on a LAN.
+  l.id =
+    'local-' +
+    Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) => x.toString(16).padStart(8, '0')).join('')
   l.budget = 9000
   l.water = -15
   l.stock = { iron: 10000, steel: 10000, cable: 10000, main: 10000, heavy: 10000, hydraulic: 10000 }
@@ -37,7 +40,7 @@ export function addRoute(l: Level) {
   l.groups.push(land('train', -45, l.span + 45))
   const phase = l.phases.find((p) => p.type === 'traffic')
   if (phase?.type === 'traffic') phase.groups.push(l.groups.length - 1)
-  else l.phases.push(traffic(l.groups.length - 1))
+  else if (l.phases.length < 32) l.phases.push(traffic(l.groups.length - 1))
 }
 export function removeRoute(l: Level, index: number) {
   l.groups.splice(index, 1)
@@ -50,7 +53,7 @@ export function setAnchors(l: Level, p: Point, mirror: boolean, remove: boolean)
     const pos = point(p.x, p.y, z)
     const idx = l.anchors.findIndex((a) => dist(a, pos) < 5)
     if (remove && idx >= 0) l.anchors.splice(idx, 1)
-    else if (!remove && idx < 0) l.anchors.push(pos)
+    else if (!remove && idx < 0 && l.anchors.length < 240 && z >= -500 && z <= 500) l.anchors.push(pos)
   }
 }
 export function useTemplate(source: Level) {
@@ -67,15 +70,36 @@ export function useTemplate(source: Level) {
 export function inspect(l: Level) {
   const errors: string[] = [],
     warnings: string[] = []
+  if (l.anchors.length > 240 || l.groups.length > 16 || l.phases.length > 32 || l.decor.length > 500)
+    errors.push('There are too many objects in the level.')
   if (!l.name.trim()) errors.push('Give this crossing a name.')
   if (!materials.some((m) => l.stock[m])) errors.push('Enable at least one material.')
   if (l.anchors.length < 2) warnings.push('Add fixed anchors to start building.')
   if (!l.phases.some((p) => p.type === 'traffic' && p.groups.length > 0))
     errors.push('Assign a vehicle to a traffic phase.')
+  if (l.anchors.some((a, i) => l.anchors.some((b, j) => j < i && dist(a, b) < 5)))
+    errors.push('Separate anchors by at least 5 m.')
+  if (l.anchors.some((a) => a.z % 5 !== 0)) errors.push('Anchor depth must be on the 5 m grid.')
+  if (
+    l.decor.some((a) => !position(a)) ||
+    l.anchors.some((a) => !position(a)) ||
+    l.groups.some((g) => g.points.some((p) => !position(p)))
+  )
+    errors.push('Move the affected route or anchor back within the map.')
+  if (Object.keys(l.heights).length > 30000) errors.push('Limit terrain changes to 30,000 grid points.')
   let open = false
   l.phases.forEach((p, i) => {
     if (p.type === 'traffic' && !p.groups.length)
       warnings.push('Phase ' + (i + 1) + ' has no vehicles and will be skipped.')
+    if (p.type === 'traffic') {
+      const used = p.groups.map((k) => l.groups[k])
+      if (
+        used.some((g, j) =>
+          used.some((v, k) => k < j && v?.points[0] && g?.points[0] && dist(v.points[0], g.points[0]) < 4),
+        )
+      )
+        warnings.push('Two routes in phase ' + (i + 1) + ' start in the same place.')
+    }
     if (p.type === 'open') {
       if (open) warnings.push('The bridge is already open at phase ' + (i + 1) + '.')
       open = true
@@ -147,6 +171,7 @@ export function readLevel(raw: string): Level {
       num(l.current, -20, 20) &&
       l.stock &&
       typeof l.stock === 'object' &&
+      !Array.isArray(l.stock) &&
       Object.entries(l.stock).every(([k, v]) => materials.some((m) => k === m) && int(v, 0, 10000)) &&
       list(l.anchors, 240, position) &&
       list(
@@ -158,7 +183,8 @@ export function readLevel(raw: string): Level {
         l.groups,
         16,
         (g) =>
-          g.type !== ('wagon' as string) &&
+          typeof g.type === 'string' &&
+          String(g.type) !== 'wagon' &&
           Object.hasOwn(vehicleSpecs, g.type) &&
           int(g.heading, 0, 3) &&
           list(g.wagons, 12, (v) => rail(g.type) && int(v, 10000, 500000)) &&
@@ -177,8 +203,19 @@ export function readLevel(raw: string): Level {
             new Set(p.groups).size === p.groups.length),
       ) &&
       typeof l.heights === 'object' &&
+      !Array.isArray(l.heights) &&
       Object.keys(l.heights).length <= 30000 &&
-      Object.entries(l.heights).every(([k, y]) => /^-?\d{1,4},-?\d{1,4}$/.test(k) && num(y, -120, 120))
+      Object.entries(l.heights).every(([k, y]) => {
+        const [x, z] = k.split(',').map(Number)
+        return (
+          k === x + ',' + z &&
+          x % 5 === 0 &&
+          z % 5 === 0 &&
+          num(x, -850, 1250) &&
+          num(z, -550, 550) &&
+          num(y, -120, 120)
+        )
+      })
     if (!ok || inspect(l).errors.length) throw invalid
     return { ...l, id: newLevel().id, version: 1, target: undefined }
   } catch {
@@ -187,6 +224,21 @@ export function readLevel(raw: string): Level {
 }
 export const exportLevel = (level: Level) => JSON.stringify({ format: 'riverbeam-1', level }, null, 2)
 
+// Visual and editorial changes don't invalidate a solved crossing.
+function playableData(l: Level) {
+  return JSON.stringify([
+    l.span,
+    l.anchors,
+    l.water,
+    l.current,
+    l.wind,
+    l.heights,
+    l.stock,
+    l.budget,
+    l.groups,
+    l.phases,
+  ])
+}
 export type Section = 'basics' | 'terrain' | 'anchors' | 'vehicles' | 'phases' | 'scenery'
 export class Workshop extends History<Level> {
   section: Section = 'basics'
@@ -203,10 +255,11 @@ export class Workshop extends History<Level> {
   decorKind: Level['decor'][number]['kind'] = 'Pine'
   decorSize = 1
   decorAngle = 0
+  sampling = false
   nextVersion: number
-  constructor(l: Level) {
+  constructor(l: Level, nextVersion = l.version + 1) {
     super(l)
-    this.nextVersion = l.version + 1
+    this.nextVersion = Math.max(l.version + 1, nextVersion)
   }
   update(edit: (l: Level) => void) {
     const l = structuredClone(this.value)
@@ -214,7 +267,11 @@ export class Workshop extends History<Level> {
     this.save(l)
   }
   save(l: Level) {
-    l.version = this.nextVersion++
+    if (JSON.stringify(l) === JSON.stringify(this.value)) {
+      this.normalize()
+      return
+    }
+    if (playableData(l) !== playableData(this.value)) l.version = this.nextVersion++
     this.commit(l)
     this.normalize()
   }

@@ -42,6 +42,7 @@ export class Controls {
   blur() {
     this.keys.clear()
     this.drag = undefined
+    if (this.painting && this.game.screen === 'edit') this.game.world.paint(this.game.level)
     this.painting = undefined
     this.painted = ''
     if (this.game.sim) this.game.sim.pull = undefined
@@ -58,14 +59,14 @@ export class Controls {
         ? g.lens.plane(pos.x, pos.y, w.mirrorZ)
         : w.section === 'vehicles'
           ? g.lens.plane(pos.x, pos.y, w.value.groups[w.vehicle]?.points[w.waypoint]?.y ?? 0, 'y')
-          : g.lens.ground(w.value, pos.x, pos.y)
+          : g.lens.ground(this.painting ?? w.value, pos.x, pos.y)
       const x = round(clamp(p.x, -800, 1200), side ? 2.5 : 5),
         z = round(clamp(p.z, -500, 500), 5)
       const y = side
         ? round(clamp(p.y, -120, 180), 2.5)
         : w.section === 'vehicles'
           ? p.y
-          : elevation(w.value, x, z)
+          : elevation(this.painting ?? w.value, x, z)
       this.editorPoint = point(x, y, z)
     } else this.editorPoint = undefined
   }
@@ -136,6 +137,15 @@ export class Controls {
     }
     if (g.screen === 'edit') {
       const w = g.workshop!
+      if (w.section === 'terrain' && w.sampling && this.editorPoint) {
+        if (!e.button) {
+          w.floor = round(this.editorPoint.y, 0.5)
+          w.brush = 'flatten'
+        }
+        w.sampling = false
+        g.ui.render()
+        return
+      }
       if (w.section === 'terrain' && e.button === 0) {
         this.painting = structuredClone(w.value)
         this.painted = ''
@@ -204,7 +214,7 @@ export class Controls {
     if (!p || !this.painting || this.painted === p.x + ',' + p.z) return
     this.painted = p.x + ',' + p.z
     sculpt(this.painting, p, w.brush, w.radius, w.floor, w.power)
-    g.world.build({ ...this.painting })
+    g.world.paint(this.painting)
   }
   private editAt(remove: boolean) {
     const p = this.editorPoint,

@@ -1,6 +1,7 @@
-import { bill, dist, emptyDesign, type Design, type Level } from '../core/model'
+import { bill, dist, emptyDesign, materials, type Design, type Level } from '../core/model'
 import { campaign } from '../core/levels'
-import { type Rules } from '../core/build'
+import { allowance, type Rules } from '../core/build'
+import { buried } from '../core/terrain'
 import { SOLVER_VERSION } from '../physics/simulation'
 import { defaultKeys, type Bindings } from './keys'
 import type { Quality } from '../view/world'
@@ -86,10 +87,40 @@ export class Library {
   get levels() {
     return this.data.levels
   }
+  nextVersion(l: Level) {
+    const prefix = 'custom/' + l.id + '/'
+    let last = l.version
+    for (const key of Object.keys(this.data.records))
+      if (key.startsWith(prefix)) {
+        const version = Number(key.slice(prefix.length))
+        if (Number.isSafeInteger(version)) last = Math.max(last, version)
+      }
+    return last + 1
+  }
+  verified(l: Level) {
+    return this.record(l, 'custom').best?.solver === SOLVER_VERSION
+  }
   store(l: Level) {
     const i = this.levels.findIndex((r) => r.id === l.id)
     if (i === -1) this.levels.push(l)
-    else this.levels[i] = l
+    else {
+      const previous = this.levels[i]
+      // Retain a compatible working copy when adjusting cost or traffic.
+      // Tests, records and variants continue to belong to one revision.
+      if (previous.version !== l.version && !this.data.records['custom/' + l.id + '/' + l.version]) {
+        const draft = this.record(previous, 'custom').draft
+        if (draft?.edges.length && JSON.stringify(previous.anchors) === JSON.stringify(l.anchors)) {
+          const { cost, used } = bill(draft)
+          if (
+            cost <= l.budget &&
+            materials.every((m) => (used[m] ?? 0) <= allowance(l, m)) &&
+            !draft.nodes.some((n) => !n.fixed && buried(l, n))
+          )
+            this.record(l, 'custom').draft = draft
+        }
+      }
+      this.levels[i] = l
+    }
     this.save()
   }
   remove(l: Level) {

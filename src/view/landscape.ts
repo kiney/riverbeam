@@ -1,4 +1,4 @@
-import { DirectionalLight, Fog, HemisphereLight, Scene, type Group } from 'three'
+import { type BufferGeometry, DirectionalLight, Fog, HemisphereLight, Scene, type Group } from 'three'
 import { clamp, rail, type Level } from '../core/model'
 import { elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
@@ -41,6 +41,27 @@ export function lights(scene: Scene, l: Level, menu: boolean) {
 // Away from playable coordinates the menu has a meandering river. In a level
 // only the authored height field is used to form the ground under the route.
 export class Landscape {
+  private surfaces: BufferGeometry[] = []
+  // During a stroke change only the terrain mesh. Replant trees and resolve
+  // the rock strata once on release instead of rebuilding on every move.
+  previewTerrain(l: Level) {
+    for (const geo of this.surfaces) {
+      const p = geo.getAttribute('position')
+      let changed = false
+      for (let i = 0; i < p.count; i++) {
+        const y = sample(l, p.getX(i), p.getZ(i))
+        if (p.getY(i) !== y) {
+          p.setY(i, y)
+          changed = true
+        }
+      }
+      if (changed) {
+        p.needsUpdate = true
+        geo.computeVertexNormals()
+        geo.computeBoundingSphere()
+      }
+    }
+  }
   section: Group
   near: Group
   far: Group
@@ -58,9 +79,17 @@ export class Landscape {
     const left = new Shape(),
       front = new Shape(),
       back = new Shape()
+    const edited = Object.keys(l.heights).map((k) => k.split(',').map(Number))
+    const locations = [
+      ...l.groups.flatMap((g) => g.points),
+      ...l.anchors,
+      ...l.decor,
+      ...edited.map(([x, z]) => ({ x, z })),
+    ]
     const maxX = Math.max(
       150,
-      ...l.groups.flatMap((g) => g.points.map((p) => Math.max(-p.x, p.x - l.span) + 50)),
+      ...locations.map((p) => Math.max(-p.x, p.x - l.span) + 25),
+      ...l.groups.map((g) => Math.max(-g.points[0].x, g.points[0].x - l.span) + 12 * g.wagons.length + 35),
     )
     const extent = Math.ceil(maxX / 5) * 5
     const bank = (z: number) =>
@@ -71,10 +100,11 @@ export class Landscape {
         y += Math.max(0, -z - 10) * 0.16 * (0.55 + 0.45 * Math.sin(x * 0.06 + z * 0.09))
       return vec(x + bank(z), y, z)
     }
-    const minZ = menu ? -250 : -110,
-      maxZ = menu ? 130 : 100
+    const minZ = menu ? -250 : Math.floor(Math.min(-110, ...locations.map((p) => p.z - 30)) / 5) * 5,
+      maxZ = menu ? 130 : Math.ceil(Math.max(100, ...locations.map((p) => p.z + 30)) / 5) * 5
+    const groundLayers = [new Shape(), new Shape(), new Shape()]
     for (let z = minZ; z < maxZ; z += 5) {
-      const shape = z >= width ? front : z < -width ? back : left
+      const shape = groundLayers[z >= width ? 1 : z < -width ? 2 : 0]
       for (let x = -extent; x < l.span + extent; x += 5) {
         const a = ground(x, z),
           b = ground(x + 5, z),
@@ -86,6 +116,51 @@ export class Landscape {
           shade = tint(col, r(0.91, 1.06))
         shape.tri(a, c, b, col)
         shape.tri(a, d, c, shade)
+      }
+    }
+    for (const [i, surface] of groundLayers.entries()) {
+      const mesh = surface.mesh([parent, this.near, this.far][i])
+      if (!menu) this.surfaces.push(mesh.geometry)
+    }
+    if (!menu) {
+      // A low-detail skirt beyond the edited area lets the river and banks
+      // continue to the fog horizon when looking along a route.
+      const outer = random(411)
+      const extentZ = 2200
+      const bands = [-extent, 0, 5, l.span - 5, l.span, l.span + extent]
+      for (const [shape, z, dir] of [
+        [back, minZ, -1],
+        [front, maxZ, 1],
+      ] as const) {
+        for (let i = 1; i < bands.length; i++) {
+          const a = bands[i - 1],
+            b = bands[i]
+          if (a === b) continue
+          const color = a === 0 || b === l.span ? pal.stone : pal.grass
+          shape.quad(ground(a, z), ground(b, z), ground(b, extentZ * dir), ground(a, extentZ * dir), color)
+        }
+        for (const sign of [-1, 1])
+          for (let i = 0; i < 165; i++) {
+            const x = (sign === 1 ? l.span : 0) + sign * outer(2, extent),
+              zz = z + dir * outer(1, 145)
+            pine(shape, outer, x, -0.5, zz, outer(6, 19) * (l.biome === 'Canyon' ? 0.53 : 1), pal, 0, snow)
+          }
+      }
+      for (const sign of [-1, 1]) {
+        const x = (sign === 1 ? l.span : 0) + sign * extent
+        for (const [shape, a, b] of [
+          [back, -extentZ, -width],
+          [left, -width, width],
+          [front, width, extentZ],
+        ] as const) {
+          shape.quad(
+            vec(x, 0, a),
+            vec(x, 0, b),
+            vec(x + sign * extentZ, 0, b),
+            vec(x + sign * extentZ, 0, a),
+            pal.grass,
+          )
+        }
       }
     }
     // Fractured cliff strata, capped by a narrow strip of soil and grass.

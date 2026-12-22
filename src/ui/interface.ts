@@ -5,6 +5,7 @@ import { clamp, emptyDesign, round } from '../core/model'
 import type { Game, Modal } from '../game/game'
 import { defaultKeys, type ActionKey } from '../game/keys'
 import { icon, metric } from './bits'
+import { patchFields } from './fields'
 import { dialogs } from './dialogs'
 import { home, levels, play } from './screens'
 import { authorAction, authorChange, editor, library, section } from './workshop'
@@ -73,7 +74,7 @@ export class UI {
     const authorScroll = $('.author-body')?.scrollTop ?? 0
     const sectionName = $('.tabs .active')?.textContent
     document.body.dataset.screen = g.screen
-    this.root.innerHTML =
+    const markup =
       g.screen === 'home'
         ? home(g)
         : g.screen === 'levels'
@@ -83,8 +84,14 @@ export class UI {
             : g.screen === 'edit'
               ? editor(g)
               : play(g)
+    if (g.screen === 'edit' && sectionName) {
+      const temp = document.createElement('div')
+      temp.innerHTML = markup
+      patchFields(this.root, temp)
+    } else this.root.innerHTML = markup
     if ($('.author-body') && sectionName === $('.tabs .active')?.textContent)
       $('.author-body')!.scrollTop = authorScroll
+    else if ($('.author-body')) $('.author-body')!.scrollTop = 0
     this.renderModal()
     this.refresh(true)
   }
@@ -338,9 +345,11 @@ export class UI {
       case 'orbit':
       case 'side': {
         const target =
-          id === 'side'
-            ? lens.snapshot()
-            : lens.setup(g.level, g.screen === 'edit' ? 'edit' : id === 'orbit' || s ? 'test' : 'build')
+          id === 'fit' && g.screen === 'edit'
+            ? lens.editorView(g.level, g.workshop!.section)
+            : id === 'side'
+              ? lens.snapshot()
+              : lens.setup(g.level, g.screen === 'edit' ? 'edit' : id === 'orbit' || s ? 'test' : 'build')
         if (id === 'side') {
           target.pitch = 0
           target.yaw = 0

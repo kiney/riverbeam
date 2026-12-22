@@ -1,5 +1,7 @@
-import { PCFSoftShadowMap, Scene, WebGLRenderer, type DirectionalLight, type Group } from 'three'
+import { Fog, PCFSoftShadowMap, Scene, WebGLRenderer, type DirectionalLight, type Group } from 'three'
 import { type Design, type Level } from '../core/model'
+import { Convoy } from '../physics/vehicles'
+import { VehicleModel } from './vehicles'
 import type { Simulation } from '../physics/simulation'
 import { BridgeView, linkCapacity, type LoadView } from './bridge'
 import { Lens } from './camera'
@@ -10,6 +12,19 @@ import { SceneryCache } from './scenery-cache'
 import { River } from './water'
 import { titleLevel, ValleyLine, viaduct } from './title'
 
+function sceneryKey(l: Level) {
+  return JSON.stringify([
+    l.id,
+    l.span,
+    l.water,
+    l.current,
+    l.biome,
+    l.heights,
+    l.decor,
+    l.anchors,
+    l.groups.map((g) => [g.type, g.heading, g.points, g.wagons.length]),
+  ])
+}
 export type Quality = 'low' | 'medium' | 'high'
 export class World {
   renderer: WebGLRenderer
@@ -30,6 +45,8 @@ export class World {
   motion = true
   dirty = true
   private showWater = true
+  private staged?: Group
+  private stagedRoute?: Level['groups'][number]
   private time = 0
   private lastFrame = -1
   constructor(canvas: HTMLCanvasElement) {
@@ -77,7 +94,13 @@ export class World {
   }
   build(level?: Level) {
     if (this.level === level && this.sky) return
+    if (level && this.level && sceneryKey(this.level) === sceneryKey(level)) {
+      this.level = level
+      return
+    }
     if (this.cache) this.cache.valid = false
+    this.staged = undefined
+    this.stagedRoute = undefined
     const current = level ?? titleLevel
     const scene = this.scene
     this.light?.dispose()
@@ -102,7 +125,32 @@ export class World {
     }
     this.dirty = true
   }
+  paint(level: Level) {
+    this.landscape.previewTerrain(level)
+    if (this.cache) this.cache.valid = false
+    this.dirty = true
+  }
+  stage(route?: Level['groups'][number]) {
+    if (this.stagedRoute === route) return
+    if (this.staged) {
+      disposeTree(this.staged)
+      this.staged.removeFromParent()
+      this.staged = undefined
+    }
+    this.stagedRoute = route
+    if (route) {
+      this.staged = group(this.dynamic)
+      const convoy = new Convoy(route)
+      for (const [i, body] of convoy.bodies.entries()) {
+        const model = new VehicleModel(body.type, i)
+        model.pose(body, 1)
+        this.staged.add(model.group)
+      }
+    }
+    this.dirty = true
+  }
   setDesign(d: Design | null, s?: Simulation) {
+    if (d) this.stage()
     this.bridge?.dispose()
     this.bridge = undefined
     if (d && this.level) {
@@ -141,11 +189,16 @@ export class World {
       const body = l.follow >= 0 ? s?.traffic.flatMap((g) => g.bodies)[l.follow] : undefined
       if (!body && l.follow !== -1) l.go(l.setup(this.level!, 'test'), this.motion && !paused)
       l.update(dt, body)
+      if (this.scene.fog instanceof Fog) {
+        const scale = Math.max(1, l.view.height / 119)
+        this.scene.fog.near = 175 * scale
+        this.scene.fog.far = 495 * scale
+      }
       const low = l.view.pitch < 0.48
-      this.landscape.near.visible = author || (!low && l.follow === -1)
+      this.landscape.near.visible = (author && !l.side) || (!low && l.follow === -1)
       this.landscape.section.visible = !this.landscape.near.visible
       this.landscape.far.visible = !author || l.view.pitch > 0.18
-      this.river.surface.visible = !!s || !l.side || author
+      this.river.surface.visible = !!s || !l.side
 
       if (s) this.bridge?.update(s, load, alpha)
     }

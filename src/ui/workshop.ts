@@ -5,7 +5,6 @@ import {
   removeRoute,
   resetAnchors,
   resizeLevel,
-  setAnchors,
   useTemplate,
   type Section,
 } from '../core/author'
@@ -26,7 +25,7 @@ import {
   type VehicleType,
 } from '../core/model'
 import { routeName, traffic } from '../core/levels'
-import { elevation } from '../core/terrain'
+
 import type { Game } from '../game/game'
 import { button, escape, field, heading, icon, money, select, toggle, tool, type Icon } from './bits'
 import { cameraTools } from './screens'
@@ -42,7 +41,7 @@ export function library(g: Game) {
         : '<div class="local-list">' +
           g.library.levels
             .map((l, i) => {
-              const best = g.library.record(l, 'custom').best
+              const best = g.library.verified(l)
               return `<div class="row dock local"><div class="grow"><b>${escape(l.name || 'Untitled crossing')}</b><p>${escape(l.author || l.biome)} · ${l.span} m · ${money(l.budget)} · ${best ? 'Verified' : 'Draft'}</p></div>
         ${button('custom:' + i, 'Play', 'Play', 'soft')}${button('edit:' + i, 'Edit', 'PencilRuler', 'soft')}${tool('export:' + i, 'Download', 'Export verified level', false, !best)}${tool('clone:' + i, 'Copy', 'Duplicate')}${tool('remove:' + i, 'Trash2', 'Delete')}</div>`
             })
@@ -92,7 +91,7 @@ function controls(g: Game) {
       ])}
       ${numberField('w.radius', 'Radius (m)', w.radius, 5, 50, 5)}
       ${w.brush === 'flatten' ? numberField('w.floor', 'Height (m)', w.floor, -120, 120, 0.5) : numberField('w.power', 'Strength (m)', w.power, 1, 25)}
-      ${button('sample', 'Use height under cursor', 'Crosshair', 'soft')}
+      ${button('sample', w.sampling ? 'Click terrain to sample…' : 'Pick height from terrain', 'Crosshair', w.sampling ? 'active' : 'soft')}
       ${numberField('water', 'Waterline (m)', l.water, -100, 60, 0.5)}
       ${button('reset-land', 'Reset terrain', 'RotateCcw', 'soft')}`
     case 'anchors':
@@ -203,7 +202,7 @@ export function editor(g: Game) {
   const w = g.workshop!,
     l = w.value
   const { errors, warnings } = inspect(l)
-  const solved = !!g.library.record(l, 'custom').best
+  const solved = !!g.library.verified(l)
   return `<header class="hud-top row">
     <div class="row dock mission">${tool('library', 'ArrowLeft', 'My crossings')}<div><small>Level editor</small><strong>${escape(l.name || 'Untitled')}</strong></div></div>
     <span class="grow"></span>
@@ -276,12 +275,10 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       w.decorAngle = (w.decorAngle + Math.PI / 4) % (Math.PI * 2)
       g.ui.notice('Angle ' + Math.round((w.decorAngle * 180) / Math.PI) + '°')
       break
-    case 'sample': {
-      const p = g.controls.editorPoint ?? g.lens.view.focus
-      w.floor = round(elevation(w.value, p.x, p.z), 0.5)
-      w.brush = 'flatten'
-      break
-    }
+    case 'sample':
+      w.sampling = !w.sampling
+      g.ui.render()
+      return
     case 'add-route':
       w.update((l) => addRoute(l))
       w.vehicle = w.value.groups.length - 1
@@ -293,9 +290,22 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
     case 'point+':
       w.update((l) => {
         const a = l.groups[v].points,
-          p = a.at(-1)!
-        a.push(point(clamp(p.x + 10, -800, 1200), p.y, p.z))
-        w.waypoint = a.length - 1
+          idx = w.waypoint,
+          p = a[idx],
+          next = a[idx + 1]
+        if (next) a.splice(idx + 1, 0, point((p.x + next.x) / 2, (p.y + next.y) / 2, (p.z + next.z) / 2))
+        else {
+          const prev = a[idx - 1],
+            len = Math.hypot(p.x - prev.x, p.z - prev.z) || 1
+          a.push(
+            point(
+              clamp(p.x + round(((p.x - prev.x) * 10) / len, 0.5), -800, 1200),
+              p.y,
+              clamp(p.z + round(((p.z - prev.z) * 10) / len, 0.5), -500, 500),
+            ),
+          )
+        }
+        w.waypoint = idx + 1
       })
       break
     case 'point-':
@@ -334,7 +344,7 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       w.update(resetAnchors)
       break
     case 'delete-anchor':
-      w.update((l) => setAnchors(l, l.anchors[w.anchor], false, true))
+      w.update((l) => l.anchors.splice(w.anchor, 1))
       break
     case 'rotate':
       w.update((l) => (l.decor[w.decor].angle = (l.decor[w.decor].angle + Math.PI / 4) % (Math.PI * 2)))
@@ -346,14 +356,15 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       return
   }
   g.refreshEditor()
+  if (['add-route', 'remove-route', 'wagon+', 'wagon-'].includes(id)) section(g, w.section)
 }
 
 export function section(g: Game, key: Section) {
   const w = g.workshop!
   w.section = key
-  const target = g.lens.setup(w.value, key === 'anchors' ? 'build' : 'edit')
-  if (key === 'anchors') target.height = Math.max(65, target.height * 1.35)
-  g.lens.go(target)
+  w.sampling = false
+  g.world.stage(key === 'vehicles' ? w.value.groups[w.vehicle] : undefined)
+  g.lens.go(g.lens.editorView(w.value, key))
   g.world.dirty = true
   g.ui.render()
 }
@@ -364,7 +375,10 @@ export function authorChange(g: Game, name: string, value: string) {
   if (field === 'w') {
     if (['brush', 'decorKind'].includes(k)) Object.assign(w, { [k]: value })
     else Object.assign(w, { [k]: n })
-    if (k === 'vehicle') w.waypoint = 0
+    if (k === 'vehicle') {
+      w.waypoint = 0
+      g.world.stage(w.value.groups[w.vehicle])
+    }
     w.normalize()
     g.ui.render()
     return
@@ -441,5 +455,5 @@ export function authorChange(g: Game, name: string, value: string) {
     }
   })
   g.refreshEditor()
-  if (field === 'span') section(g, w.section)
+  if (field === 'span' || field === 'vehicle') section(g, w.section)
 }
