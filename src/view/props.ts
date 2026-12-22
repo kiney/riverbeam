@@ -1,0 +1,187 @@
+import { type Decor, type Point } from '../core/model'
+import { Shape, mix, random, TAU, tint, vec, type Ink } from './geometry'
+import type { Palette } from './sky'
+
+export type Rand = ReturnType<typeof random>
+export function pine(
+  s: Shape,
+  r: Rand,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  pal: Palette,
+  detail = 1,
+  snow = false,
+) {
+  const a = r(0, TAU),
+    w = h * r(0.15, 0.23)
+  const color = mix(pal.pine, 0x122532, r(0.03, 0.46))
+  const tip = mix(color, 0x9ca74e, r(0.01, 0.22))
+  if (detail === 0) {
+    s.tube(vec(x, y, z), vec(x, y + h, z), w, 0, color, 5, false, tip, a)
+    return
+  }
+  s.cylinder(x, y + h * 0.2, z, h * 0.029, h * 0.44, 0x624337, 5, h * 0.017)
+  const tiers = detail === 1 ? 3 : 5
+  for (let i = 0; i < tiers; i++) {
+    const u = i / (tiers - 1)
+    const bottom = y + h * (0.12 + u * 0.53),
+      top = y + h * (0.63 + u * 0.37)
+    const width = w * (1 - u * 0.48)
+    const n = detail === 1 ? 6 : 9
+    const base = vec(x, bottom, z),
+      crown = vec(x, top, z)
+    const ring = []
+    for (let k = 0; k < n; k++) {
+      const b = a + (TAU * k) / n + i * 0.5,
+        d = width * r(0.78, 1.15)
+      ring.push(vec(x + Math.sin(b) * d, bottom + h * r(-0.045, 0.04), z - Math.cos(b) * d))
+    }
+    const shade = tint(color, 0.65 + 0.44 * u)
+    for (let k = 0; k < n; k++) {
+      const f = ring[k],
+        g = ring[(k + 1) % n]
+      s.tri(f, crown, g, shade, tip, shade)
+      if (detail === 2) s.tri(f, g, base, tint(shade, 0.61))
+      if (snow) {
+        const p = f.clone().lerp(crown, r(0.08, 0.31)),
+          q = g.clone().lerp(crown, r(0.08, 0.31))
+        p.y += h * 0.018
+        q.y += h * 0.018
+        s.tri(p, crown.clone().add(vec(0, h * 0.02, 0)), q, 0xe2eff5)
+      }
+    }
+  }
+}
+
+export function birch(s: Shape, r: Rand, x: number, y: number, z: number, h: number, pal: Palette) {
+  s.cylinder(x, y + h * 0.35, z, h * 0.032, h * 0.75, 0x796149, 6, h * 0.021)
+  const leaf = mix(pal.birch, 0xffcb45, r(0, 0.27))
+  for (let i = 0; i < 4; i++) {
+    const off = i === 3 ? 0 : h * 0.11,
+      theta = i * 2.1
+    s.rock(
+      x + Math.cos(theta) * off,
+      y + h * (0.48 + i * 0.09),
+      z + Math.sin(theta) * off,
+      h * 0.36,
+      h * 0.45,
+      h * 0.39,
+      tint(leaf, 0.68 + i * 0.14),
+      r,
+      6,
+    )
+  }
+}
+function building(s: Shape, p: Point, scale: number, angle: number) {
+  const c = Math.cos(angle),
+    t = Math.sin(angle)
+  const local = (u: number, v: number, w: number) =>
+    vec(p.x + (u * c + w * t) * scale, p.y + v * scale, p.z + (w * c - u * t) * scale)
+  const block = (u: number, v: number, w: number, x: number, y: number, z: number, color: Ink) => {
+    const a = local(u, v, w)
+    s.box(a.x, a.y, a.z, x * scale, y * scale, z * scale, color, angle)
+  }
+  block(0, 1.6, 0, 6, 3.8, 4, 0xe4c99b)
+  block(0, 0.35, 0, 6.2, 0.7, 4.2, 0x6a5751)
+  for (const sign of [-1, 1]) {
+    s.tri(local(3 * sign, 3.5, -2), local(3 * sign, 3.5, 2), local(3 * sign, 5.1, 0), 0xe6ca96)
+    s.quad(
+      local(-3.45, 3.1, sign * 2.6),
+      local(-3.45, 5.2, 0),
+      local(3.45, 5.2, 0),
+      local(3.45, 3.1, sign * 2.6),
+      0x914737,
+    )
+    for (const x of [-2, 2]) {
+      block(x, 1.95, 2.025 * sign, 1.2, 1.35, 0.08, 0x4a3733)
+      block(x, 1.95, 2.08 * sign, 0.95, 1.08, 0.06, 0xffc475)
+      block(x, 1.95, 2.12 * sign, 0.09, 1.16, 0.05, 0x51352d)
+    }
+  }
+  block(0, 1.35, 2.06, 1.1, 2.7, 0.12, 0x395e5d)
+  block(1.7, 4.95, -0.55, 0.65, 2, 0.75, 0x70423a)
+}
+export function prop(shape: Shape, r: Rand, decor: Decor, pal: Palette, snow = false) {
+  const { kind, x, y, z, size: k, angle } = decor
+  switch (kind) {
+    case 'Pine':
+      pine(shape, r, x, y, z, 10 * k, pal, 2, snow)
+      break
+    case 'Birch':
+      birch(shape, r, x, y, z, 8 * k, pal)
+      break
+    case 'Rock':
+    case 'Boulder': {
+      const dim = k * (kind === 'Rock' ? 2 : 8)
+      shape.rock(x, y, z, dim, dim * 0.9, dim * 0.8, pal.rock, r)
+      break
+    }
+    case 'Cabin':
+      building(shape, decor, k, angle)
+      break
+    case 'Lighthouse': {
+      for (let i = 0; i < 4; i++)
+        shape.cylinder(
+          x,
+          y + k * (1.9 + i * 3.8),
+          z,
+          k * (2.5 - i * 0.25),
+          3.8 * k,
+          i % 2 ? 0xc04532 : 0xf8edd1,
+          12,
+          k * (2.25 - i * 0.25),
+        )
+      shape.cylinder(x, y + k * 15.25, z, k * 2, 0.4 * k, 0x314453, 12)
+      shape.cylinder(x, y + k * 16.5, z, k * 1.3, 2.3 * k, 0xffcd6c, 10)
+      shape.cylinder(x, y + k * 18.3, z, k * 1.85, 1.55 * k, 0x9d3425, 12, 0)
+      for (let i = 0; i < 8; i++)
+        shape.cylinder(
+          x + k * 1.32 * Math.cos((i * TAU) / 8),
+          y + 16.5 * k,
+          z + k * 1.32 * Math.sin((i * TAU) / 8),
+          0.07 * k,
+          2.3 * k,
+          0x314453,
+          5,
+        )
+      break
+    }
+    case 'Windmill': {
+      shape.cylinder(x, y + 5 * k, z, 2.9 * k, 10 * k, 0xf5ebca, 8, 2 * k)
+      shape.cylinder(x, y + 11 * k, z, 2.6 * k, 2.6 * k, 0xa74930, 8, 0)
+      const mid = vec(x, y + 9 * k, z + 2.6 * k)
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + angle + 0.3
+        shape.beam(
+          mid,
+          mid.clone().add(vec(k * 7 * Math.cos(a), k * 7 * Math.sin(a), 0)),
+          k * 0.58,
+          k * 0.3,
+          0x86523c,
+        )
+      }
+      break
+    }
+    case 'Signal': {
+      shape.cylinder(x, y + 2.7 * k, z, k * 0.13, k * 5.4, 0x4e5e5e)
+      shape.box(x, y + 5.4 * k, z, k * 1.3, k * 1.9, k * 0.5, 0x303a3e, angle)
+      shape.cylinder(x, y + 6.6 * k, z, k * 0.37, k * 0.6, 0xffad29)
+      break
+    }
+  }
+}
+
+export function tracks(shape: Shape, x0: number, x1: number, y: number, z: number, train: boolean) {
+  if (train) {
+    for (let x = x0 + 0.65; x < x1; x += 1.55) shape.box(x, y + 0.045, z, 0.48, 0.12, 5.6, 0x513c35)
+    for (const i of [-2, 2]) {
+      shape.box((x0 + x1) / 2, y + 0.15, z + i, x1 - x0, 0.18, 0.23, 0x3e474b)
+      shape.box((x0 + x1) / 2, y + 0.25, z + i, x1 - x0, 0.06, 0.27, 0xa4a3a0)
+    }
+  } else {
+    for (const i of [-4.3, 4.3]) shape.box((x0 + x1) / 2, y + 0.018, z + i, x1 - x0, 0.03, 0.18, 0xf6ebc9)
+    for (let x = x0 + 2; x < x1 - 1; x += 6) shape.box(x, y + 0.02, z, 2.9, 0.04, 0.16, 0xffcd6b)
+  }
+}

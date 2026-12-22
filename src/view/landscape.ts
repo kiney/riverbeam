@@ -1,0 +1,266 @@
+import { DirectionalLight, Fog, HemisphereLight, Scene, type Group } from 'three'
+import { clamp, rail, type Level } from '../core/model'
+import { elevation, sample } from '../core/terrain'
+import { Shape, group, mix, random, tint, vec } from './geometry'
+import { birch, pine, prop, tracks } from './props'
+import { palettes } from './sky'
+
+function laneEntries(l: Level) {
+  const lanes = new Map<number, boolean>()
+  for (const g of l.groups)
+    if (g.type !== 'ship' && g.heading % 2 === 0 && g.points.length) lanes.set(g.points[0].z, rail(g.type))
+  return lanes
+}
+
+export function lights(scene: Scene, l: Level, menu: boolean) {
+  const pal = palettes[l.biome]
+  scene.fog = new Fog(pal.mist, menu ? 108 : 175, menu ? 380 : 495)
+  const hemi = new HemisphereLight(pal.ambient, 0xd3a479, 1.52)
+  const sun = new DirectionalLight(pal.sun, 2.38)
+  sun.target.position.set(l.span / 2, 0, 0)
+  sun.position.copy(sun.target.position).add(vec(70, 98, 42))
+  sun.castShadow = true
+  const area = Math.max(65, l.span * 0.65 + 35)
+  Object.assign(sun.shadow.camera, {
+    left: -area,
+    right: area,
+    bottom: -area,
+    top: area,
+    near: 0.5,
+    far: 360,
+  })
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.0002
+  sun.shadow.normalBias = 0.09
+  const fill = new DirectionalLight(0xffe6c1, 0.42)
+  fill.position.set(-1, 0.45, -1)
+  scene.add(hemi, sun, sun.target, fill)
+  return sun
+}
+
+// Away from playable coordinates the menu has a meandering river. In a level
+// only the authored height field is used to form the ground under the route.
+export class Landscape {
+  section: Group
+  near: Group
+  far: Group
+  props: Group
+  constructor(parent: Group, l: Level, menu = false) {
+    this.section = group(parent)
+    this.near = group(parent)
+    this.far = group(parent)
+    this.props = group(parent)
+    const r = random(403 + l.span),
+      pal = palettes[l.biome],
+      snow = l.biome === 'Alpine'
+    const lanes = laneEntries(l)
+    const width = Math.max(10, ...Array.from(lanes.keys()).map((v) => Math.abs(v) + 6))
+    const left = new Shape(),
+      front = new Shape(),
+      back = new Shape()
+    const maxX = Math.max(
+      150,
+      ...l.groups.flatMap((g) => g.points.map((p) => Math.max(-p.x, p.x - l.span) + 50)),
+    )
+    const extent = Math.ceil(maxX / 5) * 5
+    const bank = (z: number) =>
+      menu ? Math.sin(z / 25) * 8 - Math.max(0, z) * 0.12 + Math.max(0, -z - 15) * 0.065 : 0
+    const ground = (x: number, z: number) => {
+      let y = sample(l, x, z)
+      if (menu && y === 0 && z < -10)
+        y += Math.max(0, -z - 10) * 0.16 * (0.55 + 0.45 * Math.sin(x * 0.06 + z * 0.09))
+      return vec(x + bank(z), y, z)
+    }
+    const minZ = menu ? -250 : -110,
+      maxZ = menu ? 130 : 100
+    for (let z = minZ; z < maxZ; z += 5) {
+      const shape = z >= width ? front : z < -width ? back : left
+      for (let x = -extent; x < l.span + extent; x += 5) {
+        const a = ground(x, z),
+          b = ground(x + 5, z),
+          c = ground(x + 5, z + 5),
+          d = ground(x, z + 5)
+        const isRock = Math.max(Math.abs(a.y - c.y), Math.abs(b.y - d.y)) > 4
+        const hue = isRock ? pal.stone : pal.grass
+        const col = tint(hue, r(0.88, 1.04)),
+          shade = tint(col, r(0.91, 1.06))
+        shape.tri(a, c, b, col)
+        shape.tri(a, d, c, shade)
+      }
+    }
+    // Fractured cliff strata, capped by a narrow strip of soil and grass.
+    for (const sign of [-1, 1]) {
+      const x = sign === 1 ? l.span : 0
+      for (let z = minZ; z < maxZ; z += 5) {
+        if (sample(l, x, z) !== 0 || sample(l, x - sign * 5, z) > -40) continue
+        const near = z >= width,
+          shape = near ? front : z < -width ? back : left
+        const dx = bank(z)
+        const base = ground(x, z).y
+        for (let y = base - 3; y > l.water - 6; y -= r(5, 8)) {
+          const depth = base - y
+          const color = mix(pal.rock, pal.stone, clamp(depth / 20 + r(-0.25, 0.25), 0.05, 1))
+          shape.rock(
+            x + dx + sign * (r(1, 2.2) - depth / 12),
+            y - r(1, 3),
+            z + 2.5,
+            r(5.2, 8.5),
+            r(7, 13),
+            r(6, 10),
+            tint(color, r(0.74, 1.16)),
+            r,
+            5,
+          )
+        }
+        shape.rock(
+          x + dx + sign * 1.6,
+          base - 1.6,
+          z + 2.5,
+          5,
+          3.3,
+          7,
+          tint(pal.grass, r(0.78, 1.02)),
+          r,
+          5,
+        )
+        if (z < 45 && z > -70)
+          for (let k = 0; k < 4; k++) {
+            const xx = x + dx - sign * (Math.abs(l.water) / 12 + r(1, 4)),
+              zz = z + r(0, 5)
+            shape.rock(
+              xx,
+              l.water - 0.6,
+              zz,
+              r(1, 5),
+              r(1, 3.8),
+              r(1, 6),
+              tint(pal.stone, r(0.6, 0.9)),
+              r,
+              5,
+            )
+          }
+      }
+    }
+    // Tall tapered evergreens, occasional deciduous canopies and meadow tufts.
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < (menu ? 950 : 450); i++) {
+        const d = r(2, 118),
+          z = r(minZ, maxZ)
+        if (Math.abs(z) < width + 2) continue
+        const x = (sign === 1 ? l.span : 0) + d * sign
+        const xx = x + bank(z),
+          y = menu ? ground(x, z).y : elevation(l, x, z)
+        if (y < l.water || r() < 0.04) continue
+        const shape = z >= width ? front : back
+        const detail = Math.abs(z) < 44 && d < 50 ? 2 : Math.abs(z) < 85 ? 1 : 0
+        const h = r(4, 17) * (l.biome === 'Canyon' ? 0.53 : 1)
+        if (detail && r() < (l.biome === 'Autumn' ? 0.5 : 0.08))
+          birch(shape, r, xx, y - 0.2, z, h * 0.67, pal)
+        else pine(shape, r, xx, y - 0.35, z, h, pal, detail, snow)
+      }
+      for (let i = 0; i < 220; i++) {
+        const x = (sign === 1 ? l.span : 0) + sign * r(0.8, 80),
+          z = r(-36, 35)
+        if ([...lanes.keys()].some((center) => Math.abs(z - center) < 5.4)) continue
+        const shape = z >= width ? front : z < -width ? back : left
+        const xx = x + bank(z),
+          y = menu ? ground(x, z).y : elevation(l, x, z)
+        if (y < l.water) continue
+        if (r() < 0.14) shape.rock(xx, y, z, r(0.5, 2.4), r(0.35, 2.2), r(0.6, 2.3), pal.rock, r, 5)
+        else
+          for (let j = 0; j < 4; j++) {
+            const h = r(0.16, 0.87)
+            shape.tri(
+              vec(xx - 0.1, y, z),
+              vec(xx + 0.12, y, z + 0.08),
+              vec(xx + r(-0.5, 0.5), y + h, z + r(-0.3, 0.3)),
+              tint(pal.grass, r(0.6, 1.48)),
+            )
+          }
+      }
+    }
+    const hardware = new Shape()
+    for (const [z, isRail] of lanes)
+      for (const right of [false, true]) {
+        const start = right ? l.span : -extent,
+          end = right ? l.span + extent : 0
+        let run = start
+        for (let x = start; x <= end; x += 5) {
+          const flat = elevation(l, x, z) === 0 && elevation(l, x + 5, z) === 0
+          if (!flat || x === end) {
+            if (x > run) {
+              hardware.box((x + run) / 2, -0.25, z, x - run, 0.57, 9.98, isRail ? 0x7d7771 : 0x495660)
+              tracks(hardware, run, x, 0.04, z, isRail)
+            }
+            run = x + 5
+          }
+        }
+        const x = right ? l.span : 0,
+          m = right ? 1 : -1
+        if (elevation(l, x, z) === 0) {
+          hardware.box(x + 1.1 * m, -1.34, z, 2.45, 2.55, 11.4, 0x939287)
+          hardware.box(x + 0.65 * m, -0.36, z, 1.55, 0.76, 11.65, 0xcac1ae)
+          for (const sign of [-1, 1]) {
+            hardware.box(x + m * 0.32, -0.05, z + sign * 5, 0.95, 0.6, 1.15, 0x525963)
+            for (let offset = 4; offset < 63; offset += 5) {
+              const px = x + m * offset,
+                pz = z + sign * 5.45
+              hardware.box(px, 0.64, pz, 0.22, 1.26, 0.22, 0xe4ddca)
+              hardware.box(px, 1.02, pz, 0.24, 0.31, 0.24, 0x393d3d)
+              hardware.box(px, 1.1, pz, 0.26, 0.1, 0.26, 0xff963b)
+            }
+          }
+        }
+      }
+    for (const a of l.anchors) {
+      const y = elevation(l, a.x, a.z)
+      const h = a.y - y
+      if (h > 1) {
+        const width = h > 18 ? 2.45 : 1.75
+        hardware.box(a.x, y + h / 2 - 0.4, a.z, width, h, width, 0x9a988d)
+        hardware.box(a.x, a.y - 0.91, a.z, width + 1, 1.2, width + 1, 0xc4bdb0)
+        hardware.box(a.x, a.y - 0.27, a.z, 1.75, 0.54, 1.75, 0x535553)
+        if (h > 22) {
+          hardware.box(a.x, a.y - 4, a.z, width + 0.1, 0.9, width + 0.1, 0xd36633)
+          hardware.box(a.x, a.y - 6, a.z, width + 0.1, 0.9, width + 0.1, 0xd36633)
+        }
+      }
+    }
+    for (const obj of l.decor) prop(hardware, r, obj, pal, snow)
+    if (!menu && !l.id.startsWith('local-')) {
+      const kind = l.biome === 'Estuary' ? 'Lighthouse' : l.biome === 'Autumn' ? 'Windmill' : 'Cabin'
+      prop(back, r, { x: l.span + 13, y: 0, z: -14, size: 1.1, kind, angle: -0.45 }, pal, snow)
+    }
+    if (!menu) {
+      const cut = new Shape()
+      const z = 5 * Math.ceil(width / 5)
+      const strata = [0, -0.8, -2.5, -8, -14, -24, -39, -55, -80, -150]
+      const prev: ReturnType<typeof vec>[] = []
+      for (let x = -extent; x <= l.span + extent; x += 5) {
+        const y = sample(l, x, z)
+        let last
+        for (const [i, dy] of strata.entries()) {
+          const p = i === 0 ? vec(x, y, z) : vec(x + r(-1.3, 1.3), y + dy * r(0.87, 1.11), z + r(0, 1.8))
+          const shade = tint(
+            i === 1 ? pal.grass : i === 2 ? pal.stone : mix(pal.rock, pal.stone, clamp(-dy / 20, 0, 1)),
+            r(0.67, 1.12),
+          )
+          if (x > -extent && i && last)
+            cut.quad(prev[i - 1], prev[i], p, last, shade, tint(shade, 0.86), tint(shade, 0.82), shade)
+          if (last) prev[i - 1] = last
+          last = p
+        }
+        prev[strata.length - 1] = last!
+        if (y === 0 && x % 10 === 0) {
+          cut.rock(x, -6, z + 1, r(6, 14), r(6, 10), r(2, 5), tint(pal.rock, r(0.62, 0.85)), r, 6)
+          cut.rock(x + 3, -19, z + 1, r(6, 14), r(12, 21), r(2, 6), tint(pal.stone, r(0.6, 0.95)), r, 6)
+        }
+      }
+      cut.mesh(this.section, { cast: false })
+    }
+    left.mesh(parent)
+    front.mesh(this.near)
+    back.mesh(this.far)
+    hardware.mesh(this.props)
+  }
+}

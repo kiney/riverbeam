@@ -211,7 +211,14 @@ export class Convoy extends Network {
       D.subVectors(lead.center, this.targets[this.index])
       D.y = 0
       this.remaining = D.length()
-      if (this.remaining < 5) this.index++
+      if (this.remaining < 5) {
+        this.index++
+        if (!this.finished)
+          this.remaining = Math.hypot(
+            lead.center.x - this.targets[this.index].x,
+            lead.center.z - this.targets[this.index].z,
+          )
+      }
       steering = clamp(D.normalize().cross(lead.rear).dot(lead.up), -1, 1)
       gas = Math.max(
         0.1,

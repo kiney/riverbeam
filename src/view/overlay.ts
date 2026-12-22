@@ -1,0 +1,480 @@
+import {
+  byId,
+  clamp,
+  dist,
+  point,
+  properties,
+  round,
+  type Design,
+  type Edge,
+  type Joint,
+  type Level,
+  type Point,
+} from '../core/model'
+import { elevation } from '../core/terrain'
+import type { Game } from '../game/game'
+import { lineDistance } from '../game/blueprint'
+import type { Link } from '../physics/network'
+import type { Simulation } from '../physics/simulation'
+import type { Pixel } from './camera'
+import { money, metric } from '../ui/bits'
+import { stressColor } from './bridge'
+
+const dark = '#102329',
+  gold = '#ffb350',
+  light = '#fff9df',
+  aqua = '#77f3dc',
+  red = '#ff6655'
+const dot = (p: Pixel, r: number, c: CanvasRenderingContext2D) => {
+  c.beginPath()
+  c.arc(p.x, p.y, r, 0, Math.PI * 2)
+}
+const font = (size = 13) => '800 ' + size + 'px Manrope Variable, system-ui, sans-serif'
+const hex = (n: number) => '#' + n.toString(16).padStart(6, '0')
+
+export class Overlay {
+  canvas = document.querySelector<HTMLCanvasElement>('#overlay')!
+  ctx = this.canvas.getContext('2d')!
+  time = 0
+  hovered?: Link
+  private visible = false
+  constructor(public game: Game) {}
+  get lens() {
+    return this.game.lens
+  }
+  resize() {
+    const dpr = Math.min(devicePixelRatio, 2)
+    this.canvas.width = innerWidth * dpr
+    this.canvas.height = innerHeight * dpr
+    this.canvas.style.width = innerWidth + 'px'
+    this.canvas.style.height = innerHeight + 'px'
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  }
+  render(time: number) {
+    const game = this.game,
+      ctx = this.ctx
+    if (!game.isPlaying && game.screen !== 'edit') {
+      if (this.visible) ctx.clearRect(0, 0, innerWidth, innerHeight)
+      this.visible = false
+      return
+    }
+    this.visible = true
+    this.time = game.settingsData.motion ? time : 0
+    ctx.clearRect(0, 0, innerWidth, innerHeight)
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    if (game.screen === 'edit') this.editor(game.level)
+    else if (game.sim) this.test(game.sim)
+    else this.plan()
+  }
+  private line(a: Pixel, b: Pixel, c: string, w = 1, dash: number[] = []) {
+    const ctx = this.ctx
+    ctx.strokeStyle = c
+    ctx.lineWidth = w
+    if (dash.length) ctx.setLineDash(dash)
+    ctx.beginPath()
+    ctx.moveTo(a.x, a.y)
+    ctx.lineTo(b.x, b.y)
+    ctx.stroke()
+    if (dash.length) ctx.setLineDash([])
+  }
+  private label(p: Pixel, text: string, c = light, x = 0, y = 0, box = dark, size = 13) {
+    const ctx = this.ctx
+    ctx.save()
+    ctx.font = font(size)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const w = ctx.measureText(text).width + 18,
+      h = size + 13
+    const px = clamp(p.x + x, w * 0.5 + 7, innerWidth - w * 0.5 - 7),
+      py = clamp(p.y + y, h / 2 + 6, innerHeight - h * 0.5 - 6)
+    ctx.fillStyle = box
+    ctx.beginPath()
+    ctx.roundRect(px - w * 0.5, py - h * 0.5, w, h, 7)
+    ctx.fill()
+    ctx.fillStyle = c
+    ctx.fillText(text, px, py + 0.5)
+    ctx.restore()
+  }
+  private ring(p: Pixel, c: string, r = 15) {
+    const ctx = this.ctx
+    dot(p, r, ctx)
+    ctx.strokeStyle = c
+    ctx.lineWidth = 2.3
+    ctx.stroke()
+    ctx.save()
+    ctx.globalAlpha = 0.35
+    dot(p, r + ((this.time / 70) % 11), ctx)
+    ctx.lineWidth = 3.5
+    ctx.stroke()
+    ctx.restore()
+  }
+  private arrow(a: Pixel, b: Pixel, color: string, w = 2) {
+    this.line(a, b, color, w)
+    const theta = Math.atan2(b.y - a.y, b.x - a.x)
+    for (const dir of [-1, 1])
+      this.line(
+        b,
+        { x: b.x - 9 * Math.cos(theta + dir * 0.53), y: b.y - 9 * Math.sin(theta + dir * 0.53) },
+        color,
+        w,
+      )
+  }
+  private drawGrid(z: number, step: number, back = false) {
+    const ctx = this.ctx,
+      l = this.lens
+    const h = l.view.height,
+      w = l.aspect * h
+    const center = l.view.focus
+    const stride = step * Math.max(1, Math.ceil(13 / l.scale / step))
+    const maxX = Math.min(150 * stride, w * 0.75 + 20),
+      maxY = Math.min(90 * stride, h * 0.8 + 20)
+    const strong = this.game.settingsData.contrast
+    const tint = back ? '#fbaf73' : strong ? '#ffffff' : '#e0f6ff'
+    ctx.save()
+    ctx.fillStyle = tint
+    for (let i = round(center.x - maxX, stride); i < center.x + maxX; i += stride) {
+      for (let j = round(center.y - maxY, stride); j < center.y + maxY; j += stride) {
+        const p = l.project(point(i, j, z))
+        if (!p.visible || p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) continue
+        const large = i % 10 === 0 && j % 10 === 0
+        ctx.globalAlpha = (large ? 0.72 : 0.48) * (back ? 0.6 : 1) * (strong ? 1.35 : 1)
+        const r = (large ? 1.8 : 1.28) * (strong ? 1.45 : 1)
+        dot(p, r, ctx)
+        ctx.fill()
+      }
+    }
+    ctx.restore()
+  }
+  private edges(d: Design, list: Edge[], color = '', outline = false) {
+    const { builder: b } = this.game,
+      ctx = this.ctx,
+      l = this.lens
+    const map = byId(d.nodes)
+    for (const e of list) {
+      const a = map.get(e.a)!,
+        p = map.get(e.b)!
+      const front = a.z === b.z && p.z === b.z
+      if (!front && !color && l.side) continue
+      const u = l.project(a),
+        v = l.project(p)
+      if (!u.visible || !v.visible) continue
+      const w = clamp(
+        l.scale * (e.deck ? 0.82 : e.thin ? 0.35 : e.mat === 'cable' ? 0.28 : 0.65),
+        e.deck ? 7 : e.thin ? 2.3 : 4,
+        e.deck ? 16 : 10,
+      )
+      ctx.save()
+      if (!front) ctx.globalAlpha = color ? 0.56 : 0.19
+      const shade =
+        color ||
+        (e.mat === 'cable' || e.mat === 'main'
+          ? '#adddea'
+          : e.mat === 'iron'
+            ? '#f49346'
+            : hex(properties[e.mat].color))
+      if (outline) this.line(u, v, dark, w + 3)
+      this.line(u, v, shade, w)
+      if (e.deck) {
+        this.line(u, v, dark, w * 0.57)
+        this.line(u, v, color || light, 1.3, [7, 7])
+      }
+      ctx.restore()
+    }
+  }
+  private node(n: Joint, highlight = false, ghost = false) {
+    const ctx = this.ctx,
+      l = this.lens,
+      p = l.project(n)
+    if (!p.visible) return
+    const fixed = n.fixed,
+      split = n.split,
+      r = fixed ? 9 : split ? 7 : clamp(l.scale * 0.47, 5.1, 7)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    if (ghost) ctx.globalAlpha = 0.49
+    if (split) ctx.rotate(Math.PI / 4)
+    ctx.fillStyle = highlight ? aqua : split ? '#eb80db' : fixed ? gold : light
+    ctx.strokeStyle = dark
+    ctx.lineWidth = 2.5
+    if (fixed || split) {
+      ctx.beginPath()
+      ctx.roundRect(-r, -r, r * 2, r * 2, 2.4)
+    } else dot({ x: 0, y: 0 }, r, ctx)
+    ctx.fill()
+    ctx.stroke()
+    dot({ x: 0, y: 0 }, r * 0.38, ctx)
+    ctx.fillStyle = dark
+    ctx.fill()
+    ctx.restore()
+    if (highlight) this.ring(p, aqua, r + 5)
+  }
+  private plan() {
+    const { builder: b, level: l } = this.game
+    const ctx = this.ctx,
+      lens = this.lens,
+      project = (p: Point) => lens.project(p),
+      d = b.value
+    const gradient = ctx.createLinearGradient(0, 0, 0, innerHeight)
+    gradient.addColorStop(0, 'rgba(8,27,42,.35)')
+    gradient.addColorStop(0.48, this.game.settingsData.contrast ? 'rgba(4,17,30,.76)' : 'rgba(9,30,44,.48)')
+    gradient.addColorStop(1, 'rgba(7,22,32,.65)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, innerWidth, innerHeight)
+    if (lens.side) {
+      const water = project(point(0, l.water, b.z)).y
+      if (water < innerHeight) {
+        const blue = ctx.createLinearGradient(0, water, 0, innerHeight)
+        blue.addColorStop(0, 'rgba(49,168,190,.47)')
+        blue.addColorStop(1, 'rgba(9,53,81,.83)')
+        ctx.fillStyle = blue
+        ctx.fillRect(0, water, innerWidth, innerHeight - water)
+        ctx.beginPath()
+        ctx.strokeStyle = '#7eddea'
+        ctx.lineWidth = 1.5
+        for (let x = 0; x <= innerWidth; x += 4)
+          ctx.lineTo(x, water + Math.sin(x * 0.063 + this.time * 0.002) * 1.6)
+        ctx.stroke()
+      }
+    }
+    if (b.grid) {
+      if (b.backGrid && b.pen.mirror) this.drawGrid(b.pen.back, b.gridSize, true)
+      this.drawGrid(b.z, b.gridSize)
+    }
+    if (l.anchors.some((n) => n.y < l.water))
+      this.line(project(point(0, l.water, b.z)), project(point(l.span, l.water, b.z)), '#72d3ed', 2, [9, 8])
+    const left = project(point(0, 0, b.z)),
+      right = project(point(l.span, 0, b.z))
+    this.line(left, right, '#fff6dc99', 1.7, [5, 8])
+    if (lens.side && l.groups[0] && left.x > 115 && right.x < innerWidth - 108) {
+      const rightward = l.groups[0].heading === 0
+      const p = rightward ? left : right,
+        dir = rightward ? 1 : -1
+      this.arrow({ x: p.x - 78 * dir, y: p.y - 20 }, { x: p.x - 32 * dir, y: p.y - 20 }, light, 2.5)
+      const g = rightward ? right : left
+      this.flag({ x: g.x + 36 * dir, y: g.y })
+    }
+    if (lens.side && right.x - left.x > 95 && left.x > -10 && right.x < innerWidth + 10) {
+      const y = left.y + Math.min(89, innerHeight * 0.118)
+      ctx.save()
+      ctx.globalAlpha = 0.85
+      this.line({ x: left.x, y }, { x: right.x, y }, '#f0fbffb0', 1)
+      for (const p of [left, right]) this.line({ x: p.x, y: y - 6 }, { x: p.x, y: y + 6 }, '#f0fbffb0', 1.5)
+      this.label({ x: (left.x + right.x) / 2, y }, l.span + ' m', light, 0, 0, '#1a333d', 12)
+      ctx.restore()
+    }
+    if (l.groups.some((g) => g.type === 'ship')) {
+      const ship = l.groups.find((g) => g.type === 'ship')!
+      const start = ship.points[0]
+      const a = project(point(start.x - 8, l.water + 9, b.z)),
+        c = project(point(start.x + 8, l.water - 6, b.z))
+      if (lens.side) {
+        ctx.fillStyle = '#57caf323'
+        ctx.fillRect(a.x, a.y, c.x - a.x, c.y - a.y)
+        ctx.setLineDash([6, 6])
+        ctx.strokeStyle = '#89e2faab'
+        ctx.lineWidth = 1.5
+        ctx.strokeRect(a.x, a.y, c.x - a.x, c.y - a.y)
+        ctx.setLineDash([])
+        this.label(a, 'Ship clearance', '#a4e5fd', (c.x - a.x) / 2, -16)
+      }
+    }
+    if (!lens.side || (b.pen.mirror && b.backGrid)) {
+      for (const n of d.nodes) if (n.z !== b.z) this.node(n, false, true)
+    }
+    const removed = b.removing?.removed ?? []
+    this.edges(d, d.edges, '', true)
+    if (removed.length) this.edges(d, removed, red)
+    const preview = b.preview
+    if (preview?.added.length) {
+      this.edges(preview.draft, preview.added, preview.ok ? aqua : red)
+      for (const n of preview.draft.nodes) if (n.id >= d.next && n.z === b.z) this.node(n)
+    }
+    if (b.start && b.snap) {
+      const a = project(b.start),
+        end = project(b.snap)
+      if (!preview?.added.length || !preview.ok)
+        this.line(a, end, preview && !preview.ok ? red : aqua, 3, [8, 5])
+      if (b.curveEnd) {
+        this.line(project(b.curveEnd), end, light, 1.7, [4, 5])
+        this.line(a, end, light, 1.7, [4, 5])
+      }
+      if (b.hover !== b.start && !b.curveEnd) this.ring(end, preview && !preview.ok ? red : aqua, 6)
+    }
+    for (const n of d.nodes)
+      if (n.z === b.z) this.node(n, b.start === n || b.hover === n || b.selection.includes(n.id))
+    const target = this.game.lesson?.target
+    if (target) {
+      const p = project(target)
+      if (b.start && b.start.z === target.z && dist(b.start, target) < 23 && b.start !== b.hover)
+        this.line(project(b.start), p, '#ffde93', 2, [5, 7])
+      this.ring(p, gold, 16)
+      const y = p.y - 33 + Math.sin(this.time / 240) * 3
+      this.arrow({ x: p.x, y: y - 10 }, { x: p.x, y }, gold, 3)
+    }
+    if (b.cursor && b.rect) {
+      const { x, y } = b.rect
+      ctx.strokeStyle = aqua
+      ctx.lineWidth = 1.6
+      ctx.fillStyle = '#4ceac521'
+      ctx.fillRect(x, y, b.cursor.x - x, b.cursor.y - y)
+      ctx.strokeRect(x, y, b.cursor.x - x, b.cursor.y - y)
+    } else if (b.cursor && b.snap) {
+      const mouse = b.cursor
+      const dx = mouse.x > innerWidth - 235 ? -124 : 124
+      if (b.start || b.pasting) {
+        const len = b.start ? metric(dist(b.start, b.curveEnd ?? b.snap)) : 'Paste'
+        const text = preview?.ok
+          ? len + '    +' + money(preview.price) + '    ' + preview.added.length + ' parts'
+          : (preview?.error ?? 'Pick the far anchor')
+        if (!b.start || b.hover !== b.start || b.curveEnd)
+          this.label(mouse, text, preview && !preview.ok ? '#ffb19a' : aqua, dx, 34, '#0d222cee')
+        if (preview?.ok && !b.rules.freeBudget)
+          this.label(mouse, money(l.budget - preview.cost) + ' left', light, dx, 60, '#0d222cdb', 12)
+      } else if (b.hover && b.split)
+        this.label(mouse, b.hover.split ? 'Join permanently' : 'Mark split', light, 90, 30)
+      else if (removed.length && !b.selection.length)
+        this.label(mouse, 'Right-click to remove · ' + money(-b.removing!.price), '#ffb4a1', dx, 30)
+    }
+  }
+  private flag(p: Pixel) {
+    const ctx = this.ctx
+    this.line(p, { x: p.x, y: p.y - 36 }, light, 2)
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 3; j++) {
+        ctx.fillStyle = (i + j) % 2 ? dark : light
+        ctx.fillRect(p.x + 5 * i, p.y - 36 + j * 5, 5, 5)
+      }
+  }
+  private test(sim: Simulation) {
+    const { controls, load } = this.game,
+      l = this.lens
+    const mouse = controls.pointer,
+      project = (p: Point) => l.project(p)
+    this.hovered = undefined
+    let best = 11
+    for (const link of sim.bridge.links) {
+      if (!link.edge || link.broken) continue
+      const a = project(link.a),
+        b = project(link.b)
+      if (!a.visible || !b.visible) continue
+      if (mouse) {
+        const d = lineDistance(mouse, a, b)
+        if (d < best) {
+          best = d
+          this.hovered = link
+        }
+      }
+      const s = load === 'live' ? link.stress : link.peak
+      if (load !== 'off') {
+        this.line(a, b, '#' + stressColor(s).getHexString(), 3, s > 0 ? [10, 3] : [])
+      }
+    }
+    if (this.hovered && mouse) {
+      const { a, b, stress, peak, peakTick, peakPhase } = this.hovered
+      this.line(project(a), project(b), light, 3)
+      const strain = (value: number) =>
+        (Math.abs(value) * 100).toFixed(1) +
+        '% ' +
+        (value > 0 ? 'tension' : value < 0 ? 'compression' : 'idle')
+      this.label(mouse, strain(stress), light, 0, -36)
+      this.label(
+        mouse,
+        'Peak ' +
+          strain(peak) +
+          ' · ' +
+          (peakTick / 50).toFixed(2) +
+          ' s · ' +
+          (peakPhase ? 'phase ' + peakPhase : 'self-weight'),
+        aqua,
+        0,
+        -64,
+      )
+    }
+    if (sim.firstBreak?.point) {
+      const p = project(sim.firstBreak.point)
+      this.ring(p, red, 13)
+      this.label(
+        p,
+        'First crack · ' + (sim.firstBreak.tick / 50).toFixed(2) + ' s',
+        '#fff2dd',
+        0,
+        -39,
+        '#9b372b',
+      )
+    }
+    if (sim.collision?.point)
+      this.label(project(sim.collision.point), 'Hull impact', light, 0, -22, '#ac3a2a')
+    if (sim.current?.type === 'close')
+      for (const s of sim.bridge.splits) {
+        const a = project(s.left),
+          b = project(s.right)
+        this.line(a, b, gold, 2, [4, 4])
+        this.label(a, Math.round(s.distance * 100) + ' cm', gold, 0, -22)
+      }
+    for (const c of sim.traffic)
+      if (!c.finished) {
+        const p = project(c.targets[c.index])
+        if (p.visible) this.flag(p)
+        if (sim.stalled)
+          this.label(
+            project(c.lead.center),
+            'Goal ' + metric(c.remaining) + ' · ' + c.lead.contacts + ' wheel contacts',
+            gold,
+            0,
+            -50,
+          )
+      }
+  }
+  private editor(l: Level) {
+    const ctx = this.ctx,
+      w = this.game.workshop!,
+      lens = this.lens
+    const project = (p: Point) => lens.project(p)
+    ctx.fillStyle = '#10253030'
+    ctx.fillRect(0, 0, innerWidth, innerHeight)
+    if (w.section === 'anchors') this.drawGrid(w.mirrorZ, 5)
+    for (const [i, p] of l.anchors.entries())
+      this.node({ ...p, fixed: true, id: i }, w.section === 'anchors' && i === w.anchor)
+    if (w.section !== 'terrain' && w.section !== 'scenery') {
+      for (const [i, g] of l.groups.entries()) {
+        const active = w.vehicle === i
+        const color = active ? aqua : light
+        for (let j = 1; j < g.points.length; j++) {
+          this.arrow(project(g.points[j - 1]), project(g.points[j]), color, active ? 2.5 : 1.5)
+        }
+        g.points.forEach((v, j) => {
+          const p = project(v)
+          if (!p.visible || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) return
+          dot(p, 6, ctx)
+          ctx.fillStyle = color
+          ctx.fill()
+          if (w.section === 'vehicles' && active && j === w.waypoint) this.ring(p, gold, 11)
+          if (!j || w.section === 'vehicles')
+            this.label(p, j ? 'P' + j : propertiesLabel(g.type, i), color, 0, -27)
+        })
+      }
+    }
+    const p = this.game.controls.editorPoint
+    if (p) {
+      const q = project(p)
+      if (w.section === 'terrain') {
+        const r = w.radius
+        let last
+        for (let i = 0; i <= 36; i++) {
+          const x = p.x + r * Math.sin((i * Math.PI) / 18),
+            z = p.z + r * Math.cos((i * Math.PI) / 18)
+          const b = project(point(x, elevation(l, x, z) + 0.1, z))
+          if (last) this.line(last, b, aqua, 2)
+          last = b
+        }
+      } else this.ring(q, aqua, 9)
+      this.label(q, [p.x, p.y, p.z].map((a) => round(a, 0.1).toFixed(1)).join('  ·  '), light, 0, 33)
+    }
+    if (w.section === 'scenery')
+      for (const [i, obj] of l.decor.entries()) if (i === w.decor) this.ring(project(obj), gold)
+  }
+}
+function propertiesLabel(name: string, i: number) {
+  return i + 1 + ' · ' + name.toUpperCase()
+}
