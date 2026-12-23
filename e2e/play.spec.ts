@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { Game } from '../src/game/game'
+import { reference } from '../tests/fixtures'
 declare global {
   interface Window {
     riverbeam: Game
@@ -180,6 +181,39 @@ test('sandbox opens locked levels and draws a complete suspension bridge', async
   await press(page, 'f')
   await expect(page.locator('.won')).toContainText('Crossing complete')
   expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+})
+
+test('all campaign transitions unlock in order and the full cost record survives reload', async ({
+  page,
+}) => {
+  await cmd(page, 'continue')
+  const prices = ['$2,770', '$5,619', '$4,376', '$5,068', '$6,507', '$8,077']
+  for (let i = 0; i < prices.length; i++) {
+    // The individual UI tests construct each span with mouse clicks.
+    // Here start with the corresponding draft and actually run every phase.
+    await page.evaluate((design) => {
+      const g = window.riverbeam
+      g.builder.commit(design)
+      g.changed()
+    }, reference(i).d)
+    await expect(page.locator('.money')).toContainText(prices[i])
+    await press(page, 'Shift+t')
+    await page.evaluate(() => {
+      window.riverbeam.clock.rate = 16
+    })
+    await expect(page.locator('.won')).toContainText('Personal best')
+    expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(i + 1)
+    await cmd(page, 'next')
+  }
+  await expect(page.locator('.finish')).toContainText('All six crossings')
+  for (const price of prices) await expect(page.locator('.finish')).toContainText(price)
+  await page.reload()
+  await cmd(page, 'campaign')
+  await expect(page.locator('.level-grid .passed')).toHaveCount(6)
+  await cmd(page, 'sandbox')
+  await expect(page.locator('.level-grid .passed')).toHaveCount(0)
+  await cmd(page, 'level:5')
+  await expect(page.locator('.money')).toContainText('$0')
 })
 test('editor persists terrain, traffic, phase order and a custom draft', async ({ page }) => {
   await cmd(page, 'library')
