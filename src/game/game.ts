@@ -388,6 +388,17 @@ export class Game {
   home() {
     this.leave('home')
   }
+  resumeCampaign(rules = this.library.ruleset) {
+    if (this.screen !== 'home' || this.modal) return
+    const index = this.library.bookmark(rules)
+    if (rules !== this.library.ruleset) {
+      // Only a named save can switch modes directly from the title screen.
+      if (index === undefined) return
+      this.library.ruleset = rules
+      this.showProfile = true
+    }
+    this.play(campaign[index ?? 0], 'campaign')
+  }
   levels(mode: Mode) {
     if (this.screen !== 'levels') {
       const current = this.isPlaying && this.mode !== 'custom' ? campaign.indexOf(this.level) : -1

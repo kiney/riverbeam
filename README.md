@@ -55,6 +55,8 @@ Each win unlocks the next crossing. Profiles that completed *The Catenary* in th
 
 Select **Clearance** on the main menu, level list, build screen or in the editor and choose **Enable clearance**. The challenge applies to campaign, sandbox and custom levels until you switch back or reload.
 
+After a reload, the main menu opens in Classic. Each saved campaign shows its last crossing. Choose **Resume Clearance** to return to your Clearance bridge with collisions enabled or **Resume Classic** to open your Classic bridge.
+
 1. Follow the cyan guide along each lane. Red diamonds mark members that could catch a vehicle. You can see risks before placing a stroke.
 2. Click a diamond or open **Clearance** to inspect a risk end-on. Click the same diamond again to cycle through overlapping members. **Remove** cuts only the selected member. **Undo** restores it. The eye hides the guide while collisions stay active.
 3. Allow space for the bridge to bend. A car, truck, locomotive or wagon striking a beam, cable or hydraulic arm transfers load to the structure and fails the run. Use **Replay impact** to pause at contact and **Repair** to find that member in your intact design.

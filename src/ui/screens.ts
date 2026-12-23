@@ -10,6 +10,7 @@ import {
   vehicleSpecs,
 } from '../core/model'
 import { allowance } from '../core/build'
+import type { Ruleset } from '../core/profiles'
 import type { Game } from '../game/game'
 import { matchTrack, trackCenter, trackInfo, type Track } from '../game/tracks'
 import { landscapeCard } from './postcards'
@@ -32,15 +33,26 @@ import {
 function utility(g: Game) {
   return `<div class="utility row">${modeButton(g)}${tool('sound', g.settingsData.muted ? 'VolumeX' : 'Volume2', g.settingsData.muted ? 'Turn sound on' : 'Mute sound')}${tool('fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'Toggle fullscreen')}</div>`
 }
+function campaignButton(g: Game, rules: Ruleset) {
+  const active = rules === g.library.ruleset
+  const index = g.library.bookmark(rules)
+  if (!active && index === undefined) return ''
+  const mode = rules === 'clearance' ? 'Clearance' : 'Classic'
+  const label = index !== undefined ? 'Resume ' + mode : g.clearance ? 'Start clearance' : 'Start campaign'
+  const destination =
+    index === undefined ? '' : `<small>${number(index + 1)} · ${escape(campaign[index].name)}</small>`
+  return `<button class="start ${rules} ${active ? 'primary' : 'alternate'}" data-action="${active ? 'continue' : 'continue:' + rules}">
+    ${icon(rules === 'clearance' ? 'ScanLine' : 'Play', 22)}<span>${label}${destination}</span>${icon('ChevronRight')}
+  </button>`
+}
 export function home(g: Game) {
-  const progress = g.library.count,
-    started = progress > 0 || campaign.some((l) => g.library.record(l, 'campaign').draft?.edges.length)
   return `<div class="menu-screen">
     ${utility(g)}
     <div class="home-stack">
       <h1 class="logo" aria-label="Riverbeam"><span class="logo-mark">${mark}</span><span>River<b>beam</b></span></h1>
       <nav class="main-actions">
-        <button class="primary start" data-action="continue">${icon('Play', 22)}<span>${g.clearance ? (started ? 'Resume clearance' : 'Start clearance') : started ? 'Continue' : 'Start campaign'}</span>${icon('ChevronRight')}</button>
+        ${campaignButton(g, g.library.ruleset)}
+        ${campaignButton(g, g.clearance ? 'classic' : 'clearance')}
         ${button('campaign', 'Campaign map', 'Map', 'menu-action')}
         ${button('sandbox', 'Sandbox', 'Blocks', 'menu-action')}
         ${button('library', 'Level editor', 'PencilRuler', 'menu-action')}

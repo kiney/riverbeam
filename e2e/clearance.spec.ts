@@ -108,6 +108,43 @@ test('the collision challenge requires a deliberate opt-in and keeps drafts, und
   expect(await page.evaluate(() => window.riverbeam.sim!.won)).toBe(original!.best!.tick)
 })
 
+test('reload offers both campaign bookmarks even after clearing the Clearance bridge', async ({ page }) => {
+  await click(page, 'continue')
+  await click(page, 'skip-guide')
+  await draft(page, 0, 'fan')
+  await enable(page)
+  await page.evaluate(
+    (wins) => {
+      const { library } = window.riverbeam
+      for (const { level, design } of wins) library.win(level, design, 'campaign', 0.6, 600)
+    },
+    campaign.slice(0, 3).map((level, i) => ({ level, design: reference(i, 'clearance').d })),
+  )
+  await click(page, 'pause-menu')
+  await click(page, 'return')
+  await click(page, 'level:3')
+  await click(page, 'dismiss')
+  await draft(page, 3, 'clearance')
+  await click(page, 'clear')
+  await click(page, 'confirm')
+
+  await page.reload()
+  await expect(page.locator('.mode-button')).toContainText('Off')
+  const classic = page.getByRole('button', { name: /Resume Classic.*01 · Short Gorge/ })
+  const clearance = page.getByRole('button', { name: /Resume Clearance.*04 · Tidal Window/ })
+  await expect(classic).toBeVisible()
+  await clearance.click()
+  await expect(page.locator('.title-button')).toContainText('Tidal Window')
+  await expect(page.locator('.profile-head')).toContainText('On')
+  await expect(page.locator('.money')).toContainText('$0')
+  expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(3)
+
+  await page.reload()
+  await classic.click()
+  await expect(page.locator('.mode-button')).toContainText('Off')
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(reference(0, 'fan').d)
+})
+
 test('paired rail inspection isolates one brace and hiding the guide leaves physical impacts enabled', async ({
   page,
 }) => {

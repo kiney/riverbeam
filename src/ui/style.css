@@ -265,7 +265,7 @@ button.primary:active {
   box-shadow: inset 0 3px 6px #87351535;
 }
 button.primary svg.lucide-play,
-.start svg:first-child {
+.start.classic svg:first-child {
   fill: currentColor;
 }
 button.icon {
@@ -519,7 +519,7 @@ button.subtle:hover:not(:disabled) {
   animation: entry 0.75s;
 }
 .start {
-  font-size: clamp(18px, 1.42vw, 24px);
+  font-size: clamp(18px, min(1.42vw, 2.85vh), 24px);
   margin-bottom: 13px;
   font-weight: 850;
 }
@@ -532,6 +532,28 @@ button.start {
 .start span {
   flex: 1;
   text-align: left;
+}
+.start small {
+  display: block;
+  margin-top: 2px;
+  color: inherit;
+  font-size: clamp(12px, min(0.9vw, 1.9vh), 15px);
+  font-weight: 750;
+  opacity: 0.84;
+}
+.start:has(+ .alternate) {
+  margin-bottom: 5px;
+}
+.start.alternate {
+  background: #102731dd;
+  box-shadow: inset 0 0 0 1px #bdebef54;
+}
+.start.alternate:hover {
+  background: #203d47;
+  box-shadow: inset 0 0 0 1px var(--mint);
+}
+.start.alternate small {
+  color: var(--mint);
 }
 .menu-action {
   font-size: clamp(16px, 1.24vw, 22px);

@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-**Classic** preserves the original crossings, scores and timed replays. Select **Clearance → Enable clearance** to add physical collisions with bridge members. An impact by a road vehicle, locomotive or wagon fails the test. The mode keeps its own records. Reloading always starts in Classic.
+**Classic** preserves the original crossings, scores and timed replays. Select **Clearance → Enable clearance** to add physical collisions with bridge members. An impact by a road vehicle, locomotive or wagon fails the test. The mode keeps its own records. Reloading opens the main menu in Classic. Choose **Resume Clearance** to return to the crossing shown on the button.
 
 Eleven original reference bridges have conflicts. All 24 crossings have a tested Clearance design that meets the original optional savings target. On *Passing Trains* a higher truss clears the roof within budget. A truss below the deck also meets the savings target. Removing every diagonal makes this bridge collapse.
 

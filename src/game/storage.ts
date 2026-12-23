@@ -110,11 +110,19 @@ export class Library {
     return this.data.levels
   }
   get last() {
-    return this.ruleset === 'classic' ? this.data.last : (this.data.clearanceLast ?? 0)
+    return this.bookmark(this.ruleset) ?? 0
   }
   set last(value: number) {
     if (this.ruleset === 'classic') this.data.last = value
     else this.data.clearanceLast = value
+  }
+  bookmark(rules: Ruleset) {
+    const index = rules === 'classic' ? this.data.last : this.data.clearanceLast
+    if (index === undefined || !this.unlocked(index, rules)) return
+    // The map creates empty records. Only entering a crossing stores a draft,
+    // and that draft still marks the crossing after clearing the bridge.
+    const record = this.data.records[recordKey(campaign[index], 'campaign', rules)]
+    if (index > 0 || record?.draft || record?.best) return index
   }
   get tutorial() {
     return this.ruleset === 'classic'
@@ -199,16 +207,15 @@ export class Library {
     }
     return emptyDesign(l)
   }
-  unlocked(i: number) {
+  unlocked(i: number, rules = this.ruleset) {
     // Let returning players revisit their open crossings with the new
     // challenge. Only a Classic win can change Classic progress.
     return (
       !!campaign[i] &&
       (i === 0 ||
-        this.completed(i - 1) ||
-        this.completed(i) ||
-        (this.ruleset === 'clearance' &&
-          (this.completed(i - 1, 'classic') || this.completed(i, 'classic'))))
+        this.completed(i - 1, rules) ||
+        this.completed(i, rules) ||
+        (rules === 'clearance' && (this.completed(i - 1, 'classic') || this.completed(i, 'classic'))))
     )
   }
   completed(i: number, rules = this.ruleset) {

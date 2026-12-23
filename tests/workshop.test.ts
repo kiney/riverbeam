@@ -102,7 +102,10 @@ test('clearance starts from a copy, with separate records, bookmarks, tutorial a
   const { d } = reference(0, 'fan')
   const second = reference(1)
   const classic = lib.record(l, 'campaign')
+  assert.equal(lib.bookmark('classic'), undefined)
   classic.draft = d
+  assert.equal(lib.bookmark('classic'), 0)
+  assert.equal(lib.bookmark('clearance'), undefined)
   classic.variants = [{ name: 'Upper truss', design: d }]
   lib.record(l, 'sandbox').draft = d
   lib.record(l, 'sandbox').rules = { freeBudget: true }
@@ -136,6 +139,7 @@ test('clearance starts from a copy, with separate records, bookmarks, tutorial a
   const reloaded = new Library()
   reloaded.data = JSON.parse(JSON.stringify(lib.data))
   assert.equal(reloaded.ruleset, 'classic')
+  assert.equal(reloaded.bookmark('clearance'), 2)
   assert.equal(reloaded.count, 1)
   assert.equal(reloaded.last, 1)
   assert.equal(reloaded.tutorial, false)

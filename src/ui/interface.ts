@@ -200,7 +200,7 @@ export class UI {
         g.home()
         return
       case 'continue':
-        g.play(campaign[g.library.last] ?? campaign[0], 'campaign')
+        g.resumeCampaign(arg === 'classic' || arg === 'clearance' ? arg : undefined)
         return
       case 'clearance':
         if (!s) g.open('clearance')
