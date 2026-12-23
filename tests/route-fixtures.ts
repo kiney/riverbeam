@@ -1,11 +1,10 @@
-import { findNode, toggleSplit } from '../src/core/build'
 import { point, type Level, type Material } from '../src/core/model'
 import type { rig } from './fixtures'
 
 // Each reference uses the same paid, mirrored strokes as a player. These
 // blueprints help to tune the contracts and are excluded from the game.
 export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
-  const { b, pen, line, road, truss } = tools
+  const { b, pen, line, road, truss, split } = tools
   function fan(mid: number, width: number, height: number) {
     pen.mat = 'iron'
     for (const x of [mid - width, mid, mid + width]) line(x, 0, mid, height)
@@ -26,11 +25,6 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
   function stays(x: number, y: number, joints: number[]) {
     pen.mat = 'cable'
     for (const j of joints) line(x, y, j, 0)
-  }
-  function split(x: number) {
-    const n = findNode(b.value, point(x, 0, 5))!
-    const edit = toggleSplit(l, b.value, n.id, pen)
-    if (!b.apply(edit)) throw new Error(edit.error)
   }
   function suspend(start: number, end: number, h: number, sag: number) {
     pen.mat = 'main'

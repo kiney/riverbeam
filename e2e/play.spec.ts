@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { Game } from '../src/game/game'
 import { campaign, chapterSize } from '../src/core/levels'
-import { bill } from '../src/core/model'
+import { bill, materials } from '../src/core/model'
+import { trackCenter } from '../src/game/tracks'
 import { reference } from '../tests/fixtures'
 declare global {
   interface Window {
@@ -221,21 +222,55 @@ test('sandbox opens locked levels and draws a complete suspension bridge', async
   expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
 })
 
+// Exercise the actual projection, snapping, material rules and paired
+// controls. Fixtures describe the intended gestures and final blueprint.
+async function buildReference(page: Page, fixture: ReturnType<typeof reference>) {
+  const { l, d, strokes } = fixture
+  const middle = trackCenter(l)
+  let lane = 'both',
+    material = '',
+    push = true
+  await cmd(page, 'fine')
+  for (const stroke of strokes) {
+    if ('split' in stroke) {
+      await cmd(page, 'split')
+      await click(page, stroke.split.x, stroke.split.y)
+      await cmd(page, 'split')
+      continue
+    }
+    const { from, to, control, pen } = stroke
+    if (middle !== undefined) {
+      const current = pen.both ? 'both' : pen.front === middle ? 'back' : 'front'
+      if (lane !== current) await cmd(page, 'lane-' + current)
+      lane = current
+    }
+    const tool = 'mat:' + materials.indexOf(pen.mat)
+    if (material !== pen.mat) await cmd(page, tool)
+    material = pen.mat
+    if (pen.mat === 'hydraulic' && push !== pen.push) {
+      await cmd(page, tool)
+      push = pen.push
+    }
+    await click(page, from.x, from.y)
+    await click(page, to.x, to.y)
+    if (control) await click(page, control.x, control.y)
+    else await click(page, from.x, from.y, 'right')
+  }
+  expect(await page.evaluate(() => window.riverbeam.builder.value), l.name).toEqual(d)
+}
+
 test('all campaign transitions unlock in order and the full cost record survives reload', async ({
   page,
 }) => {
-  test.setTimeout(300_000)
+  test.setTimeout(420_000)
+  await page.setViewportSize({ width: 1024, height: 640 })
   await cmd(page, 'continue')
-  const drafts = campaign.map((_, i) => reference(i).d)
-  const prices = drafts.map((d) => '$' + bill(d).cost.toLocaleString('en-US'))
+  const drafts = campaign.map((_, i) => reference(i))
+  const prices = drafts.map(({ d }) => '$' + bill(d).cost.toLocaleString('en-US'))
   for (let i = 0; i < prices.length; i++) {
     await expect(page.locator('.title-button')).toContainText(campaign[i].name)
-    // Load the construction fixture and run every traffic phase in the game.
-    await page.evaluate((design) => {
-      const g = window.riverbeam
-      g.builder.commit(design)
-      g.changed()
-    }, drafts[i])
+    await cmd(page, i ? 'dismiss' : 'skip-guide')
+    await test.step('Build ' + campaign[i].name, () => buildReference(page, drafts[i]))
     await expect(page.locator('.money')).toContainText(prices[i])
     await press(page, 'Shift+t')
     await page.evaluate(() => {

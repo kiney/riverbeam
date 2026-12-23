@@ -1,9 +1,12 @@
 import { routeDesign } from './route-fixtures'
-import { Builder, defaultPen, draw, findNode, toggleSplit } from '../src/core/build'
+import { Builder, defaultPen, draw, findNode, toggleSplit, type Pen } from '../src/core/build'
 import { baseLevel, campaign, land } from '../src/core/levels'
 import { point, unlimited, type Level, type Material, type Point } from '../src/core/model'
 
+export type Stroke = { from: Point; to: Point; control?: Point; pen: Pen } | { split: Point }
+
 export function rig(l: Level) {
+  const strokes: Stroke[] = []
   const b = new Builder(l),
     pen = defaultPen(l)
   function stroke(a: Point, p: Point, control?: Point) {
@@ -11,6 +14,14 @@ export function rig(l: Level) {
     if (!start) throw new Error('Missing start ' + JSON.stringify(a))
     const result = draw(l, b.value, start.id, p, pen, {}, control)
     if (!b.apply(result)) throw new Error(JSON.stringify([a, p]) + result.error)
+    strokes.push({ from: a, to: p, control, pen: { ...pen } })
+  }
+  function split(x: number) {
+    const p = point(x, 0, pen.front)
+    const n = findNode(b.value, p)!
+    const edit = toggleSplit(l, b.value, n.id, pen)
+    if (!b.apply(edit)) throw new Error(edit.error)
+    strokes.push({ split: p })
   }
   function line(x: number, y: number, x1: number, y1: number, c?: Point) {
     stroke(point(x, y, pen.front), point(x1, y1, pen.front), c)
@@ -28,7 +39,7 @@ export function rig(l: Level) {
       if (x) line(mid - width, h, mid, h)
     }
   }
-  return { b, pen, line, road, truss }
+  return { b, pen, line, road, truss, split, strokes }
 }
 
 export function reference(i: number, variation = '') {
@@ -55,10 +66,7 @@ export function reference(i: number, variation = '') {
       break
     case 3:
       road(15)
-      if (variation !== 'solid') {
-        const id = findNode(b.value, point(30, 0, 5))!.id
-        b.apply(toggleSplit(l, b.value, id, pen))
-      }
+      if (variation !== 'solid') tools.split(30)
       for (const x of [15, 45]) for (const offset of [-15, 0, 15]) line(x + offset, 0, x, 10)
       if (variation !== 'no drive') {
         pen.mat = 'hydraulic'
@@ -87,7 +95,7 @@ export function reference(i: number, variation = '') {
       }
     }
   }
-  return { l, d: b.value }
+  return { l, d: b.value, strokes: tools.strokes }
 }
 
 export function trussCase(
