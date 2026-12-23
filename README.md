@@ -104,7 +104,7 @@ npm run test:all
 
 The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The portable test opens the file with networking disabled. `npm run report` prints dispatch, arrival, peak and break data for all 24 bridges at three start times each.
 
-See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). Calibration designs live under `tests/`.
+See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance study](docs/clearance.md) measures where vehicles meet cross braces and how removing them affects stability. Calibration designs live under `tests/`.
 
 ## Project layout
 

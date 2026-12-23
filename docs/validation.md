@@ -10,6 +10,7 @@ The largest change on an intact campaign bridge is the load immediately after th
 
 - `npm test` exercises the shared construction code, mass and load calculations, vehicle motion, failure modes, authoring, camera projection and persistence. It reads the 15 bridge rows and seven machine-readable cases directly from [chapter 06](../spezifikation/06-abnahme.md).
 - `npm run report` prints the cost, dispatch, arrival, peak, sign and tick for each reference run. [Fixtures](../tests/fixtures.ts) build through the same construction operations used for ordinary play.
+- `npm run report:clearance` measures [vehicle and cross-brace clearance](clearance.md) and compares the performance of separate blueprints with selected braces removed.
 - `npm run test:balance` evaluates 48 designs of *Extra Freight* at three start times each.
 - `npm run test:all` builds the web and offline versions, runs the headless checks and budget sweep, and drives Chromium. See [the setup instructions](../README.md#verification) for the Playwright browser installation.
 
@@ -72,9 +73,15 @@ Vehicle bodies use eight masses and 28 internal constraints. Wheel contacts use 
 
 *The Catenary* finishes two ticks later than the reference at each start. The deliberately damaged higher-tower variant first cracks at 545 and still reaches the goal at 667 with eight breaks. Chapter 07 records 543 and 784 with five breaks. Secondary failures and travel after damage are sensitive to collision response. The game evaluates the final waypoint independently of the damage count. Loose fragments are visual effects. They have no purchase price and cannot support a vehicle.
 
+### Rendered banks and hinged panels
+
+The [rendered banks](../src/view/banks.ts) recess the lip of an ordinary steep cliff by 1.65 m. This leaves room for the visible thickness of a panel, the crossbeams under it and the railway sleepers as a broken deck folds down. A block abutment carries the bearings. Outcrops sit beyond the shoulders. The visual offset tapers to zero at the riverbed. The terrain samples used by the editor and solver retain their original coordinates.
+
+The [landscape test](../tests/landscape.test.ts) lets three unbraced bridges collapse under gravity. After 600 ticks it casts rays from the river against the actual meshes at both banks, across the width of the road and at six depths. The 10 m, 15 m and 20 m end panels must clear the bank by more than 0.75 m at the sampled positions. Separate tests check the openings of high cable portals and the boundary with hand-shaped approaches.
+
 ## Browser coverage
 
-The [browser tests](../e2e/play.spec.ts) build the first six crossing types with clicks, run all 24 designs through the campaign, resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, verify campaign progression, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level from a local file with networking disabled. Only the development server exposes the test handle.
+The [browser tests](../e2e/play.spec.ts) build all 24 reference bridges with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete the campaign in order. Other tests resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level from a local file with networking disabled. Only the development server exposes the test handle.
 
 At 1024 × 640 the track controls and the expanded build panel leave the bank anchors accessible. The test lays a section of each track and checks the price of their shared edge. A camera test enters the driver view, returns to the overview, re-enters the driver view, switches to a wagon and zooms out of tracking.
 

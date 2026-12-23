@@ -12,6 +12,7 @@
     "test": "node --import tsx tests/run.ts",
     "test:balance": "node --import tsx tests/balance.ts",
     "report": "node --import tsx scripts/campaign.ts",
+    "report:clearance": "node --import tsx scripts/clearance.ts",
     "test:e2e": "playwright test",
     "test:all": "npm run build && npm test && npm run test:balance && npm run test:e2e",
     "format": "prettier --write src tests e2e scripts index.html *.ts package.json tsconfig.json"
