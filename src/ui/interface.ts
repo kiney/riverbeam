@@ -1,6 +1,6 @@
 import { allowance } from '../core/build'
 import { newLevel, useTemplate, type Section } from '../core/author'
-import { campaign } from '../core/levels'
+import { campaign, chapters } from '../core/levels'
 import { clamp, emptyDesign, round } from '../core/model'
 import type { Game, Modal } from '../game/game'
 import { defaultKeys, type ActionKey } from '../game/keys'
@@ -206,6 +206,15 @@ export class UI {
         return
       case 'library':
         g.levels('custom')
+        return
+      case 'chapter':
+        if (g.screen === 'levels' && chapters[i]) {
+          g.chapter = i
+          this.render()
+          this.root
+            .querySelector<HTMLButtonElement>('.chapters [aria-current]')
+            ?.focus({ preventScroll: true })
+        }
         return
       case 'level':
         g.play(campaign[i], g.mode)

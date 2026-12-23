@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-All six development bridges finish without a crack at each of the three dispatch timings in [chapter 07](../spezifikation/07-eigene-aufgaben.md). Prices match the six reference designs exactly. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These are engineering checks. Assessing first-time players’ understanding and the difficulty curve still requires human playtesting.
+All 24 development bridges finish without a crack at each of the three dispatch timings. Prices on the original six sites match the designs in [chapter 07](../spezifikation/07-eigene-aufgaben.md) exactly. Each of the 18 new bridges meets its savings target. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. They measure neither the time it takes a new player to find a solution nor the subjective difficulty.
 
 The largest change on an intact campaign bridge is the load immediately after the drawbridge locks. Conserving both halves of a joint raises peak utilization to **56.34%**. The design still passes at the specified time in both opening directions. Local coordinates, contact response and secondary damage account for other timing differences discussed below.
 
@@ -25,8 +25,26 @@ Time starts when the bridge begins carrying its own weight. The command at tick 
 | Tidal Window | 5,068 / 6,600 | 2,717 · 56.34% | 2,817 · 56.34% | 2,967 · 56.34% |
 | Passing Trains | 6,507 / 8,000 | 822 · 57.12% | 922 · 57.12% | 1,072 · 57.12% |
 | The Catenary | 8,077 / 9,500 | 559 · 80.85% | 659 · 79.98% | 810 · 80.95% |
+| Needle Run | 2,258 / 2,800 | 511 · 19.98% | 611 · 19.98% | 761 · 19.98% |
+| Millstone | 5,499 / 6,400 | 1,412 · 48.70% | 1,512 · 48.70% | 1,662 · 48.70% |
+| Downwind | 7,835 / 9,150 | 969 · 44.77% | 1,069 · 44.77% | 1,219 · 44.77% |
+| Kingfisher | 3,216 / 4,300 | 1,081 · 10.65% | 1,181 · 10.66% | 1,331 · 10.66% |
+| Slipway | 3,705 / 4,800 | 3,125 · 53.16% | 3,225 · 53.16% | 3,375 · 53.16% |
+| The Junction | 9,351 / 10,900 | 1,412 · 70.35% | 1,512 · 70.35% | 1,662 · 70.35% |
+| Shale Shelf | 3,146 / 4,050 | 1,171 · 17.92% | 1,271 · 17.92% | 1,421 · 17.92% |
+| High Wire | 4,394 / 5,350 | 2,117 · 57.59% | 2,217 · 57.59% | 2,366 · 57.59% |
+| Box Canyon | 16,504 / 21,600 | 1,374 · 36.33% | 1,474 · 36.33% | 1,624 · 36.33% |
+| Storm Beacon | 5,068 / 6,200 | 2,877 · 61.58% | 2,977 · 61.58% | 3,127 · 61.58% |
+| Side by Side | 4,934 / 6,000 | 1,050 · 54.79% | 1,150 · 54.69% | 1,299 · 55.45% |
+| North Pass | 10,748 / 12,600 | 2,024 · 87.51% | 2,125 · 89.26% | 2,275 · 89.06% |
+| Iron Ledger | 9,442 / 10,700 | 2,220 · 79.46% | 2,320 · 79.46% | 2,470 · 79.46% |
+| Twin Locks | 10,137 / 11,800 | 3,705 · 56.34% | 3,805 · 56.34% | 3,955 · 56.34% |
+| Outrigger | 9,147 / 10,300 | 1,997 · 38.81% | 2,097 · 38.83% | 2,246 · 38.74% |
+| Continental | 13,779 / 15,900 | 2,094 · 71.94% | 2,194 · 71.94% | 2,344 · 71.94% |
+| Three Summits | 13,943 / 16,200 | 2,702 · 79.50% | 2,802 · 79.54% | 2,894 · 79.39% |
+| Last Light | 7,981 / 10,800 | 4,429 · 75.65% | 4,529 · 75.65% | 4,679 · 75.65% |
 
-With the two-second pre-roll, the unbraced three-panel road on *Short Gorge* first breaks on tick 23. The tutorial bridge reaches its highest load on tick 9, well before traffic. On *Extra Freight*, the weaker iron truss fails in compression at tick 641. The taller design reaches its highest compression on that very tick and finishes at tick 922. Reversing the deck edges is tested on all six levels.
+With the two-second pre-roll, the unbraced three-panel road on *Short Gorge* first breaks on tick 23. The tutorial bridge reaches its highest load on tick 9, well before traffic. On *Extra Freight*, the weaker iron truss fails in compression at tick 641. The taller design reaches its highest compression on that very tick and finishes at tick 922. The first six levels also have tests that reverse the deck edges.
 
 The [budget sweep](../tests/balance.ts) finds 32 reliable trusses at the regular budget of 6,800. Twenty-six stay below 90% utilization at every start. The optional target of 5,700 leaves nine reliable designs, five of them below 90%. The cheapest reliable sample costs 5,352. This search covers a defined family of trusses and makes no claim of global optimality.
 
@@ -56,7 +74,7 @@ Vehicle bodies use eight masses and 28 internal constraints. Wheel contacts use 
 
 ## Browser coverage
 
-The [browser tests](../e2e/play.spec.ts) build the six crossing types with clicks, check the guided failure and recovery, restore and replay a personal best, verify campaign progression, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level from a local file with networking disabled. Only the development server exposes the test handle.
+The [browser tests](../e2e/play.spec.ts) build the first six crossing types with clicks, run all 24 designs through the campaign, resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, verify campaign progression, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level from a local file with networking disabled. Only the development server exposes the test handle.
 
 At 1024 × 640 the track controls and the expanded build panel leave the bank anchors accessible. The test lays a section of each track and checks the price of their shared edge. A camera test enters the driver view, returns to the overview, re-enters the driver view, switches to a wagon and zooms out of tracking.
 

@@ -545,11 +545,48 @@ button.start {
   animation: entry 0.3s;
 }
 .level-intro {
-  margin: clamp(20px, 4vh, 56px) 0 22px;
+  margin: clamp(16px, 3.1vh, 44px) 0 18px;
 }
 .level-intro p {
   margin-top: 9px;
   font-size: 15px;
+}
+.chapters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: clamp(12px, 2.2vh, 22px);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #04162273;
+}
+.chapters button {
+  font-size: clamp(13px, 1.16vw, 15px);
+  gap: 9px;
+  padding: 9px clamp(8px, 1vw, 16px);
+  justify-content: flex-start;
+  color: #d3e2e5;
+}
+.chapters button span {
+  font-size: 0.9em;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.chapters small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.chapters small svg.lucide-circle-check {
+  color: var(--mint);
+}
+.chapters button[aria-current] {
+  background: #38535f;
+  box-shadow: inset 0 0 0 1px #ffffff21;
+  color: white;
+}
+.chapters button[aria-current] span {
+  color: #ffc078;
 }
 .level-grid {
   display: grid;
@@ -578,7 +615,7 @@ button.start {
 }
 .thumb {
   width: 100%;
-  height: clamp(76px, 16vh, 165px);
+  height: clamp(76px, 15vh, 165px);
 }
 .details {
   padding: 14px 18px 17px;
@@ -611,6 +648,19 @@ button.start {
 .passed {
   background: var(--mint);
   color: var(--ink);
+}
+@media (max-width: 1030px) {
+  .chapters button {
+    gap: 6px;
+  }
+  .chapters button span {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .chapters {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .empty {
   text-align: center;
@@ -1199,6 +1249,28 @@ button.start {
 .versions svg {
   display: inline;
   vertical-align: middle;
+}
+.chapter-results {
+  margin-bottom: 14px;
+}
+.chapter-results details {
+  border-top: 1px solid var(--line);
+}
+.chapter-results summary {
+  padding: 14px 0;
+  font-weight: 800;
+}
+.chapter-results summary::marker,
+.chapter-results svg {
+  color: var(--gold);
+}
+.chapter-results summary b {
+  float: right;
+  color: var(--mint);
+}
+.chapter-results .versions {
+  gap: 0;
+  margin: 0 0 16px 18px;
 }
 .versions button,
 .key button {

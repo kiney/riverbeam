@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **24 crossings in four chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 Open **`dist/Riverbeam.html`** after building. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -37,6 +37,17 @@ The browser stores drafts, named variants, best runs, settings and custom levels
 4. After a successful crossing, **Inspect peak** returns to the most heavily loaded member at the exact simulation tick. **Results** brings back the completed run. Continue to the next crossing or improve the cost.
 
 The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*. Other levels offer a briefing and progressive hints through the light bulb. A valid crossing counts even if some parts break. Savings targets are optional.
+
+## Campaign
+
+| Chapter | Crossings | Engineering challenges |
+| --- | --- | --- |
+| First Bridges | 01–06 | Build a truss, suspend a railway and open a passage for a ship. |
+| Branch Lines | 07–12 | Work with scarce materials, unequal spans, crosswinds and a road beside a railway. |
+| Mountain Division | 13–18 | Brace against tremors, carry five ore wagons and lift a bridge from overhead towers. |
+| Grand Traverse | 19–24 | Open two channels at once, span 200 m and combine freight, shipping and an earthquake in the final crossing. |
+
+Each win unlocks the next crossing. Profiles that completed *The Catenary* in the original campaign have access to *Needle Run* in **Branch Lines**. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
 ## Controls
 
@@ -91,9 +102,9 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The portable test opens the file with networking disabled. `npm run report` prints the 18 reference crossings with dispatch, arrival, peak and break data.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The portable test opens the file with networking disabled. `npm run report` prints dispatch, arrival, peak and break data for all 24 bridges at three start times each.
 
-See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). Calibration designs live under `tests/` and are excluded from both game builds.
+See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). Calibration designs live under `tests/`.
 
 ## Project layout
 

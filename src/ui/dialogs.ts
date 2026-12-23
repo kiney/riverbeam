@@ -1,4 +1,4 @@
-import { campaign } from '../core/levels'
+import { campaign, chapterSize, chapters } from '../core/levels'
 import { bill, materials, properties } from '../core/model'
 import { SOLVER_VERSION } from '../physics/simulation'
 import type { Game } from '../game/game'
@@ -148,7 +148,7 @@ function content(g: Game): [string, string, string] {
         'Level editor',
         'Create a crossing',
         `
-      <div class="dialog-body">${select('template', 'Starting point', 'blank', [['blank', 'Blank valley'], ...campaign.map((v, i) => [i, v.name] as [number, string])])}
+      <div class="dialog-body">${select('template', 'Starting point', 'blank', [['blank', 'Blank valley'], ...campaign.map((v, i) => [i, number(i + 1) + ' · ' + v.name] as [number, string])])}
       ${field('new-name', 'Level name', 'My crossing', 'text', 'maxlength="60"')}${button('create', 'Open editor', 'PencilRuler', 'primary wide')}</div>`,
       ]
     case 'confirm':
@@ -168,11 +168,13 @@ function content(g: Game): [string, string, string] {
       const s = g.sim!,
         cost = bill(s.design).cost,
         official = g.mode !== 'sandbox' && !s.skipped && !g.replayBest
+      const progress = campaign.indexOf(l) + 1
+      const boundary = progress % chapterSize === 0
       const next =
         g.mode === 'campaign'
           ? button(
               'next',
-              campaign.at(-1) === l ? 'Finish campaign' : 'Next level',
+              campaign.at(-1) === l ? 'Finish campaign' : boundary ? 'Next chapter' : 'Next level',
               'ArrowRight',
               'primary',
             )
@@ -188,17 +190,46 @@ function content(g: Game): [string, string, string] {
         ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
         ${official && !lib.saved ? '<p>Browser storage is unavailable or full. Progress will last for this tab only.</p>' : ''}
         ${official && l.target ? '<p class="mint">' + (cost <= l.target ? 'Savings goal met' : 'Optional goal') + ' · ' + money(l.target) + '</p>' : ''}
+        ${official && g.mode === 'campaign' && boundary && campaign.at(-1) !== l ? '<p>Next chapter · <b>' + chapters[progress / chapterSize] + '</b></p>' : ''}
         <div class="row">${button('build', g.replayBest ? 'Back to my draft' : official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,
       ]
     }
-    case 'finish':
+    case 'finish': {
+      const best = campaign.map((level) => lib.record(level, 'campaign').best?.cost ?? 0)
+      const total = (prices: number[]) => money(prices.reduce((a, b) => a + b, 0))
+      const goals = campaign.filter(
+        (level, i) => level.target && best[i] > 0 && best[i] <= level.target,
+      ).length
+      const records = chapters
+        .map((title, i) => {
+          const start = i * chapterSize
+          const prices = best.slice(start, start + chapterSize)
+          const list = prices
+            .map((price, j) => {
+              const level = campaign[start + j]
+              const award = level.target && price <= level.target ? icon('Award', 15) : ''
+              return (
+                '<div class="row"><span class="grow">' +
+                escape(level.name) +
+                '</span>' +
+                award +
+                money(price) +
+                '</div>'
+              )
+            })
+            .join('')
+          return `<details><summary>${title}<b>${total(prices)}</b></summary><div class="versions">${list}</div></details>`
+        })
+        .join('')
       return [
         'Campaign',
-        'All six crossings',
-        `<p>Every route is open. ${lib.saved ? 'Your best designs are saved in the campaign.' : 'Progress will last for this tab only.'}</p>
-      <div class="versions">${campaign.map((v) => '<div class="row"><span class="grow">' + escape(v.name) + '</span>' + money(lib.record(v, 'campaign').best?.cost ?? 0) + '</div>').join('')}</div>
+        'All ' + campaign.length + ' crossings',
+        `<p>Your best bridges cost <b>${total(best)}</b> in total. You met ${goals} of ${campaign.length} savings goals.</p>
+        <div class="chapter-results">${records}</div>
+        ${lib.saved ? '' : '<p>Progress will last for this tab only.</p>'}
       <div class="row">${button('campaign', 'Campaign', 'Trophy', 'soft')}${button('sandbox', 'Try sandbox', 'Blocks', 'primary')}</div>`,
       ]
+    }
     default:
       return ['', '', '']
   }

@@ -1,8 +1,17 @@
-import { campaign } from '../core/levels'
-import { bill, materials, metal, properties, rail, unlimited, vehicleSpecs } from '../core/model'
+import { campaign, chapterSize, chapters } from '../core/levels'
+import {
+  type Level,
+  bill,
+  materials,
+  metal,
+  properties,
+  rail,
+  unlimited,
+  vehicleSpecs,
+} from '../core/model'
 import { allowance } from '../core/build'
 import type { Game } from '../game/game'
-import { matchTrack, trackInfo, type Track } from '../game/tracks'
+import { matchTrack, trackCenter, trackInfo, type Track } from '../game/tracks'
 import { landscapeCard } from './postcards'
 import {
   button,
@@ -40,17 +49,58 @@ export function home(g: Game) {
     ${button('help', 'How to play', 'CircleHelp', 'subtle home-help')}
   </div>`
 }
+function siteLabel(l: Level) {
+  const ships = l.groups.filter((g) => g.type === 'ship').length
+  if (ships) return icon('Ship', 17) + (ships > 1 ? ' Twin drawbridge' : ' Drawbridge')
+  if (trackCenter(l) !== undefined)
+    return icon('TrainFront', 17) + (l.groups.every((g) => rail(g.type)) ? ' Two tracks' : ' Road & rail')
+  if (l.phases.some((p) => p.type === 'quake')) return icon('Activity', 17) + ' Earthquake'
+  if (l.stock.main) return icon('Mountain', 17) + ' Suspension'
+  if (l.groups.length > 1)
+    return (
+      icon(rail(l.groups[0].type) ? 'TrainFront' : 'Car', 17) +
+      (l.phases.length > 1 ? ' Return trip' : ' Two-way traffic')
+    )
+  return vehicle(l.groups[0])
+}
 export function levels(g: Game) {
   const sandbox = g.mode === 'sandbox'
+  const start = g.chapter * chapterSize
+  const subtitle = sandbox
+    ? 'All crossings are open. Set your own budget and materials on each one.'
+    : !g.library.unlocked(start)
+      ? 'Complete ' + campaign[start - 1].name + ' to start this chapter, or try any crossing in Sandbox.'
+      : g.library.count === campaign.length
+        ? 'Every crossing is complete. Revisit a bridge to improve your best cost.'
+        : 'Finish a crossing to unlock the next. Revisit any bridge to beat your best cost.'
+  const tabs = chapters
+    .map((title, i) => {
+      const first = i * chapterSize
+      const complete = campaign
+        .slice(first, first + chapterSize)
+        .filter((_, j) => g.library.completed(first + j)).length
+      const progress = sandbox
+        ? number(first + 1) + '–' + number(first + chapterSize)
+        : complete === chapterSize
+          ? icon('CircleCheck', 17)
+          : !g.library.unlocked(first)
+            ? icon('LockKeyhole', 15)
+            : complete + ' / ' + chapterSize
+      return `<button data-action="chapter:${i}" ${g.chapter === i ? 'aria-current="page"' : ''}><span>${number(i + 1)}</span> ${title}<small>${progress}</small></button>`
+    })
+    .join('')
   return `<div class="screen shade"><div class="catalog">
     <header class="row">${button('home', 'Back', 'ArrowLeft', 'soft')}
       <span class="grow"></span>
       <nav class="row segment">${button('campaign', 'Campaign', 'Map', sandbox ? '' : 'active')}${button('sandbox', 'Sandbox', 'Blocks', sandbox ? 'active' : '')}${button('library', 'My levels', 'PencilRuler')}</nav>
     </header>
-    <div class="level-intro">${heading(sandbox ? 'Free play' : 'Campaign · ' + g.library.count + ' / 6 complete', sandbox ? 'Sandbox' : 'Choose a crossing')}
-    <p>${sandbox ? 'Play any crossing with optional unlimited resources. Campaign records stay separate.' : 'Finish a crossing to unlock the next. Revisit any bridge to beat your best cost.'}</p></div>
+    <div class="level-intro">${heading(sandbox ? 'Free play' : 'Campaign · ' + g.library.count + ' / ' + campaign.length + ' complete', sandbox ? 'Sandbox' : 'Choose a crossing')}
+    <p>${escape(subtitle)}</p></div>
+    <nav class="chapters" aria-label="Chapters">${tabs}</nav>
     <div class="level-grid">${campaign
-      .map((l, i) => {
+      .slice(start, start + chapterSize)
+      .map((l, offset) => {
+        const i = start + offset
         const locked = !sandbox && !g.library.unlocked(i),
           record = g.library.record(l, g.mode)
         return `<button data-action="level:${i}" class="level-card" ${locked ? 'disabled' : ''}>
@@ -58,7 +108,7 @@ export function levels(g: Game) {
         <div class="card-badge">${number(i + 1)}</div>
         ${locked ? '<span class="lock">' + icon('LockKeyhole') + '</span>' : record.best ? '<span class="lock passed">' + icon('Check') + '</span>' : ''}
         <div class="details"><div class="row"><strong class="grow">${escape(l.name)}</strong>${l.span} m</div>
-        <div class="row small">${i === 3 ? icon('Ship', 17) + ' Drawbridge' : i === 4 ? icon('TrainFront', 17) + ' Two tracks' : i === 2 ? icon('TrainFront', 17) + ' Return trip' : vehicle(l.groups[0])}<span class="grow"></span>${record.best ? '<span class="mint">Best ' + money(record.best.cost) + '</span>' : money(l.budget)}</div></div></button>`
+        <div class="row small">${siteLabel(l)}<span class="grow"></span>${record.best ? '<span class="mint">Best ' + money(record.best.cost) + '</span>' : money(l.budget)}</div></div></button>`
       })
       .join('')}</div>
   </div></div>`
@@ -290,7 +340,7 @@ function test(g: Game) {
       ${(g.record.failed ?? 0) > 1 && !g.tutorial && g.hint < 0 ? button('hint', 'Show a hint', 'Lightbulb', 'text') : ''}</div>`
         : ''
     }
-    ${s.stalled ? '<div class="dock stalled">' + (s.manual ? 'Phases are held in Experiments' : s.current?.type === 'close' ? 'Waiting for the marked joint to lock' : 'Waiting for traffic to reach the next flag') + '</div>' : ''}
+    ${s.stalled && s.current?.type !== 'quake' ? '<div class="dock stalled">' + (s.manual ? 'Phases are held in Experiments' : s.current?.type === 'close' ? 'Waiting for the marked joint to lock' : 'Waiting for traffic to reach the next flag') + '</div>' : ''}
     ${g.mode === 'sandbox' && g.lab ? lab(g) : ''}`
 }
 function lab(g: Game) {

@@ -282,8 +282,8 @@ export class Overlay {
       this.label({ x: (left.x + right.x) / 2, y }, l.span + ' m', light, 0, 0, '#1a333d', 12)
       ctx.restore()
     }
-    if (l.groups.some((g) => g.type === 'ship')) {
-      const ship = l.groups.find((g) => g.type === 'ship')!
+    for (const ship of l.groups) {
+      if (ship.type !== 'ship' || !ship.points.length) continue
       const start = ship.points[0]
       const a = project(point(start.x - 8, l.water + 9, b.z)),
         c = project(point(start.x + 8, l.water - 6, b.z))

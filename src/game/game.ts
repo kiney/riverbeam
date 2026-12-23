@@ -1,4 +1,4 @@
-import { campaign } from '../core/levels'
+import { campaign, chapterSize } from '../core/levels'
 import { allowance, defaultPen } from '../core/build'
 import { bill, materials, type Level } from '../core/model'
 import { inspect, exportLevel, newLevel, Workshop } from '../core/author'
@@ -39,6 +39,7 @@ export class Game {
   ui: UI
   screen: Screen = 'home'
   mode: Mode = 'campaign'
+  chapter = 0
   modal?: Modal
   level: Level = campaign[0]
   builder!: Blueprint
@@ -310,6 +311,11 @@ export class Game {
     this.leave('home')
   }
   levels(mode: Mode) {
+    if (this.screen !== 'levels') {
+      const current = this.isPlaying && this.mode !== 'custom' ? campaign.indexOf(this.level) : -1
+      const start = current >= 0 ? current : mode === 'campaign' ? this.library.data.last : 0
+      this.chapter = campaign[start] ? Math.floor(start / chapterSize) : 0
+    }
     this.mode = mode
     this.leave(mode === 'custom' ? 'library' : 'levels')
   }

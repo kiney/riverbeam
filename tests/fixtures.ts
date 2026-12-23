@@ -1,3 +1,4 @@
+import { routeDesign } from './route-fixtures'
 import { Builder, defaultPen, draw, findNode, toggleSplit } from '../src/core/build'
 import { baseLevel, campaign, land } from '../src/core/levels'
 import { point, unlimited, type Level, type Material, type Point } from '../src/core/model'
@@ -33,7 +34,9 @@ export function rig(l: Level) {
 export function reference(i: number, variation = '') {
   const l = structuredClone(campaign[i])
   if (i === 5 && variation === 'broken') for (const a of l.anchors) if (a.y === 30) a.y = 35
-  const { b, pen, line, road, truss } = rig(l)
+  const tools = rig(l)
+  const { b, pen, line, road, truss } = tools
+  if (i >= 6) routeDesign(l, tools)
   switch (i) {
     case 0:
       road(10)

@@ -1,33 +1,10 @@
-import { point, type Group, type Level, type Phase, type VehicleType, unlimited } from './model'
+import { point, type Group, type Level, unlimited } from './model'
+import { baseLevel, freight, land, pair, traffic } from './site'
+import { newCrossings } from './routes'
+export { baseLevel, land, pair, traffic } from './site'
 
-export const pair = (x: number, y = 0) => [point(x, y, 5), point(x, y, -5)]
-export function land(type: VehicleType, start: number, end: number, z = 0, wagons: number[] = []): Group {
-  return { type, points: [point(start, 0, z), point(end, 0, z)], wagons, heading: start < end ? 0 : 2 }
-}
-export const traffic = (...groups: number[]): Phase => ({ type: 'traffic', groups })
-const freight = (a: number, b: number, z = 0) => land('train', a, b, z, [250000, 250000])
-export function baseLevel(span: number): Level {
-  return {
-    id: 'custom',
-    version: 1,
-    name: 'New crossing',
-    author: '',
-    span,
-    biome: 'Evergreen',
-    water: -44,
-    wind: 5,
-    current: 2,
-    budget: 4200,
-    stock: { iron: unlimited },
-    anchors: [...pair(0), ...pair(span)],
-    groups: [land('sport', -45, span + 45)],
-    phases: [traffic(0)],
-    heights: {},
-    decor: [],
-    brief: 'Get every vehicle to its destination.',
-    tips: [],
-  }
-}
+export const chapters = ['First Bridges', 'Branch Lines', 'Mountain Division', 'Grand Traverse'] as const
+export const chapterSize = 6
 
 export const campaign: Level[] = [
   {
@@ -137,6 +114,7 @@ export const campaign: Level[] = [
       'Hang each inner deck joint from a point on the curve using ordinary cables. Check peak loads during the crossing.',
     ],
   },
+  ...newCrossings,
 ]
 export function routeName(g: Group) {
   return (

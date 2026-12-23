@@ -170,7 +170,7 @@ test('all numerical bridge cases in chapter 06, including the machine-readable s
   }
 })
 
-test('all campaign solutions pass at all three start times, independent of edge winding', () => {
+test('the six original campaign solutions pass at all three start times, independent of edge winding', () => {
   const goals = [
     [535, 635, 785],
     [822, 922, 1072],

@@ -22,7 +22,7 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
     trees = ''
   for (let i = 0; i < 3; i++) {
     let path = 'M-10 140'
-    const y = 18 + i * 24
+    const y = 15 + i * 24
     for (let x = -10; x < 332; x += 19) {
       const height = Math.round(r(y, y + 40))
       path += 'L' + x + ' ' + height
@@ -35,8 +35,10 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
     trees += `<path fill="${hex(r() < 0.7 ? pal.forest : pal.birch)}" d="M${x - 12} 89l12 -${h}L${x + 12} 89Z"/>`
   }
   const x = (p: Point) => Math.round(60 + (p.x * 200) / l.span)
-  const scale = Math.min(200 / l.span, 52 / Math.max(1, ...(draft?.nodes ?? l.anchors).map((n) => n.y)))
-  const y = (p: Point) => Math.round(85 - p.y * scale)
+  const nodes = draft?.nodes ?? l.anchors
+  const scale = Math.min(200 / l.span, 52 / Math.max(1, ...nodes.map((n) => n.y)))
+  const below = Math.min(scale, 25 / Math.max(1, ...nodes.map((n) => -n.y)))
+  const y = (p: Point) => Math.round(85 - p.y * (p.y < 0 ? below : scale))
   let geometry = '',
     anchors = ''
   if (draft?.edges.length) {
@@ -51,13 +53,17 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   }
   for (const a of l.anchors) {
     if (a.z <= 0) continue
-    if (a.y > 0) anchors += `<path d="M${x(a)} 85V${y(a)}" stroke="#e3d8bd" stroke-width="5"/>`
+    if ((a.x > 0 && a.x < l.span) || a.y > 0) {
+      const base = a.x > 0 && a.x < l.span ? 120 : 85
+      anchors += `<path d="M${x(a)} ${base}V${y(a)}" stroke="#d4c3a9" stroke-width="5"/><path d="M${x(a) - 3} ${base}V${y(a)}" stroke="#5d5153" stroke-width="2"/>`
+    }
     anchors += `<rect x="${x(a) - 3.5}" y="${y(a) - 3.5}" width="7" height="7" rx="1" stroke="#14272c" stroke-width="2" fill="#ffb951"/>`
   }
   const traffic = l.groups
+    .filter((g, i) => g.type === 'ship' || l.groups.findIndex((h) => g.heading === h.heading) === i)
     .map((g) =>
       g.type === 'ship'
-        ? '<path d="M128 99h62l-8 9h-47Z" fill="#192c3a"/><path fill="#efe9d4" d="M146 99V90h25v9ZM154 90v-8h8v8Z"/><path d="M141 95h17" stroke="#285362" stroke-width="3"/>'
+        ? `<g transform="translate(${x(g.points[0]) - 160} 0)"><path d="M128 99h62l-8 9h-47Z" fill="#192c3a"/><path fill="#efe9d4" d="M146 99V90h25v9ZM154 90v-8h8v8Z"/><path d="M141 95h17" stroke="#285362" stroke-width="3"/></g>`
         : engine(g),
     )
     .join('')

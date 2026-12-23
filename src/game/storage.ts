@@ -1,5 +1,5 @@
 import { bill, dist, emptyDesign, materials, type Design, type Level } from '../core/model'
-import { campaign } from '../core/levels'
+import { campaign, chapterSize } from '../core/levels'
 import { allowance, type Rules } from '../core/build'
 import { buried } from '../core/terrain'
 import { SOLVER_VERSION } from '../physics/simulation'
@@ -58,7 +58,7 @@ export class Library {
       const raw = localStorage.getItem(KEY)
       if (raw) {
         const parsed = JSON.parse(raw)
-        if (parsed.records && Array.isArray(parsed.levels) && parsed.settings)
+        if (parsed.records && Array.isArray(parsed.levels) && parsed.settings) {
           this.data = {
             ...this.data,
             ...parsed,
@@ -68,6 +68,16 @@ export class Library {
               shortcuts: { ...defaultKeys(), ...parsed.settings.shortcuts },
             },
           }
+          // A profile created before Branch Lines has no record for the
+          // first new site. Check before the map populates empty records.
+          const next = campaign[chapterSize]
+          if (
+            this.data.last === chapterSize - 1 &&
+            !this.data.records['campaign/' + next.id + '/' + next.version] &&
+            this.completed(this.data.last)
+          )
+            this.data.last = chapterSize
+        }
       }
     } catch {
       this.saved = false
@@ -143,7 +153,7 @@ export class Library {
     return emptyDesign(l)
   }
   unlocked(i: number) {
-    return i === 0 || this.completed(i - 1) || this.completed(i)
+    return !!campaign[i] && (i === 0 || this.completed(i - 1) || this.completed(i))
   }
   completed(i: number) {
     return !!this.record(campaign[i], 'campaign').best

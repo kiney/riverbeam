@@ -38,7 +38,7 @@ export function library(g: Game) {
     <div class="level-intro">${heading('Level editor', 'My crossings')}<p>Create a river valley, set its traffic and test your own challenge.</p></div>
     ${
       !g.library.levels.length
-        ? `<div class="empty dock">${icon('PencilRuler', 44)}<h3>Build a new crossing</h3><p>Start with a blank valley or remix any of the six campaign levels.</p>${button('new', 'Create level', 'Plus', 'primary')}</div>`
+        ? `<div class="empty dock">${icon('PencilRuler', 44)}<h3>Build a new crossing</h3><p>Start with a blank valley or remix any campaign crossing.</p>${button('new', 'Create level', 'Plus', 'primary')}</div>`
         : '<div class="local-list">' +
           g.library.levels
             .map((l, i) => {

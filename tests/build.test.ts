@@ -5,7 +5,7 @@ import { Builder, copy, defaultPen, draw, erase, findNode, paste } from '../src/
 import { bill, emptyDesign, point, unlimited, type Material } from '../src/core/model'
 import { reference, rig, trussCase } from './fixtures'
 
-test('all six campaign fixtures go through the ordinary construction rules', () => {
+test('the original six campaign fixtures go through the ordinary construction rules', () => {
   const sizes = [
     [2770, 14, 41, 3],
     [5619, 18, 56, 4],
