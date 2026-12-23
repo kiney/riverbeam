@@ -32,6 +32,66 @@ test.beforeEach(async ({ page }) => {
     g.library.save()
   })
 })
+test('a browser denying storage and audio still allows building, testing and temporary designs', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        throw new DOMException('Storage disabled', 'SecurityError')
+      },
+    })
+    Object.defineProperty(window, 'AudioContext', {
+      value: class {
+        constructor() {
+          throw new DOMException('No audio device', 'NotSupportedError')
+        }
+      },
+    })
+  })
+  await page.reload()
+  await cmd(page, 'continue')
+  await chain(page, [
+    [0, 0],
+    [10, 0],
+    [20, 0],
+    [30, 0],
+  ])
+  await cmd(page, 'files')
+  await expect(page.locator('.dialog')).toContainText('this tab only')
+  await cmd(page, 'variant')
+  await expect(page.locator('.versions')).toContainText('$900')
+  await cmd(page, 'close')
+  await cmd(page, 'test')
+  await expect(page.locator('.failure')).toContainText('0.46 s')
+  await press(page, 'Escape')
+  await expect(page.locator('.money')).toContainText('$900')
+})
+test('a full browser store reports an unsaved draft and recovers when space is available', async ({
+  page,
+}) => {
+  await cmd(page, 'continue')
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('No space', 'QuotaExceededError')
+    }
+  })
+  await chain(page, [
+    [0, 0],
+    [10, 0],
+  ])
+  await expect(page.locator('#toast')).toContainText('Storage is full')
+  await page.reload()
+  await cmd(page, 'continue')
+  await expect(page.locator('.money')).toContainText('$0')
+  await chain(page, [
+    [0, 0],
+    [10, 0],
+  ])
+  await page.reload()
+  await cmd(page, 'continue')
+  await expect(page.locator('.money')).toContainText('$300')
+})
 test('new player follows the tutorial, sees a crack, repairs, passes and reloads a best design', async ({
   page,
 }) => {

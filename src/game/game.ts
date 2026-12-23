@@ -493,8 +493,8 @@ export class Game {
     b.curveEnd = undefined
     this.penChanged()
   }
-  limits() {
-    const { used, cost } = bill(this.builder.value)
+  limits(design = this.builder.value) {
+    const { used, cost } = bill(design)
     return (
       materials.some((m) => (used[m] ?? 0) > allowance(this.level, m, this.builder.rules)) ||
       (!this.builder.rules.freeBudget && cost > this.level.budget)

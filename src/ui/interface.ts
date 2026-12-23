@@ -228,6 +228,10 @@ export class UI {
         g.open(id as Modal)
         return
       case 'fullscreen':
+        if (!document.fullscreenEnabled) {
+          this.notice('Fullscreen is unavailable here.')
+          return
+        }
         void (
           document.fullscreenElement
             ? document.exitFullscreen()
@@ -291,7 +295,7 @@ export class UI {
       case 'variant': {
         ;(g.record.variants ??= []).push({ name: input('variant') || 'Design', design: b.value })
         g.store()
-        this.notice('Design saved')
+        this.notice(g.library.saved ? 'Design saved' : 'Design kept for this tab only.')
         break
       }
       case 'drop':
@@ -307,15 +311,13 @@ export class UI {
         return
       case 'load':
       case 'restore': {
-        const old = b.value,
-          design = id === 'load' ? g.record.variants![i].design : g.record.best!.design
-        if (g.screen === 'test') g.build()
-        b.commit(design)
-        if (old !== design && g.limits()) {
-          b.undo()
+        const design = id === 'load' ? g.record.variants![i].design : g.record.best!.design
+        if (g.limits(design)) {
           this.notice('Enable matching sandbox rules first.')
           return
         }
+        if (g.screen === 'test') g.build()
+        b.commit(design)
         g.modal = undefined
         g.changed()
         return

@@ -98,7 +98,7 @@ function content(g: Game): [string, string, string] {
       return [
         'Designs',
         l.name,
-        `<p>Changes are saved automatically on this device. Restore a design to continue working on it.</p>
+        `<p>${lib.saved ? 'Changes are saved automatically on this device.' : 'Browser storage is unavailable or full. Changes will last for this tab only.'} Restore a design to continue working on it.</p>
         <div class="versions">
         ${best ? `<div class="row"><span class="grow">${icon('Trophy', 16)} ${best.solver === SOLVER_VERSION ? 'Personal best' : 'Earlier solver'} · ${money(best.cost)}</span>${best.solver === SOLVER_VERSION && best.requestTick !== undefined ? button('replay-best', 'Replay', 'Play', 'soft') : ''}${button('restore', 'Load', 'RotateCcw', 'soft')}</div>` : ''}
         ${variants.map((v, i) => `<div class="row"><span class="grow">${escape(v.name)} · ${money(bill(v.design).cost)}</span>${button('load:' + i, 'Load', 'RotateCcw', 'soft')}${tool('drop:' + i, 'Trash2', 'Delete design')}</div>`).join('')}
@@ -185,6 +185,7 @@ function content(g: Game): [string, string, string] {
         <div class="row metrics"><div>Cost<b>${money(cost)}</b></div><div>Left<b>${b.rules.freeBudget ? '∞' : money(l.budget - cost)}</b></div><div>Peak<b>${(s.bridge.peak * 100).toFixed(1)}%</b></div><div>Time<b>${(s.won / 50).toFixed(2)} s</b></div></div>
         ${!g.experiment && s.bridge.peakLink ? button('review', 'Inspect peak at ' + (s.bridge.peakLink.peakTick / 50).toFixed(2) + ' s', 'Activity', 'text') : ''}
         ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
+        ${official && !lib.saved ? '<p>Browser storage is unavailable or full. Progress will last for this tab only.</p>' : ''}
         ${official && l.target ? '<p class="mint">' + (cost <= l.target ? 'Savings goal met' : 'Optional goal') + ' · ' + money(l.target) + '</p>' : ''}
         <div class="row">${button('build', g.replayBest ? 'Back to my draft' : official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,
       ]
@@ -193,7 +194,7 @@ function content(g: Game): [string, string, string] {
       return [
         'Campaign',
         'All six crossings',
-        `<p>Every route is open. Your best designs are saved in the campaign.</p>
+        `<p>Every route is open. ${lib.saved ? 'Your best designs are saved in the campaign.' : 'Progress will last for this tab only.'}</p>
       <div class="versions">${campaign.map((v) => '<div class="row"><span class="grow">' + escape(v.name) + '</span>' + money(lib.record(v, 'campaign').best?.cost ?? 0) + '</div>').join('')}</div>
       <div class="row">${button('campaign', 'Campaign', 'Trophy', 'soft')}${button('sandbox', 'Try sandbox', 'Blocks', 'primary')}</div>`,
       ]

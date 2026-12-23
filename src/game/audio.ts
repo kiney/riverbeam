@@ -14,14 +14,28 @@ export class Sound {
   air?: GainNode
   private lastTie = -1
   private lastCrack = -1
+  private unavailable = false
   constructor(public settings: Settings) {}
   start() {
-    if (!window.AudioContext) return
+    if (this.unavailable || !window.AudioContext) return
     if (this.context) {
-      if (this.context.state === 'suspended') void this.context.resume()
+      if (this.context.state === 'suspended') void this.context.resume().catch(() => {})
       return
     }
-    const a = (this.context = new AudioContext())
+    let audio: AudioContext | undefined
+    try {
+      audio = new AudioContext()
+      this.initialize(audio)
+    } catch {
+      // Some browser profiles refuse access to the audio device. Keep
+      // construction, simulation and all visual feedback available.
+      this.unavailable = true
+      void audio?.close().catch(() => {})
+      this.context = undefined
+    }
+  }
+  private initialize(a: AudioContext) {
+    this.context = a
     this.master = a.createGain()
     this.master.connect(a.destination)
     const len = a.sampleRate * 3
