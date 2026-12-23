@@ -5,6 +5,7 @@ import { Shape, group, mix, random, tint, vec } from './geometry'
 import { birch, pine, prop, tracks } from './props'
 import { distantValley } from './valley'
 import { palettes } from './sky'
+import { abutment, bankX, escarpment } from './banks'
 
 function laneEntries(l: Level) {
   const lanes = new Map<number, boolean>()
@@ -50,8 +51,12 @@ export class Landscape {
       const p = geo.getAttribute('position')
       let changed = false
       for (let i = 0; i < p.count; i++) {
-        const y = sample(l, p.getX(i), p.getZ(i))
-        if (p.getY(i) !== y) {
+        const gx = Math.round(p.getX(i) / 5) * 5,
+          z = p.getZ(i)
+        const y = sample(l, gx, z),
+          x = bankX(l, gx, z)
+        if (p.getY(i) !== y || p.getX(i) !== x) {
+          p.setX(i, x)
           p.setY(i, y)
           changed = true
         }
@@ -65,12 +70,14 @@ export class Landscape {
   }
   backdrop: Group
   section: Group
+  foreground: Group
   near: Group
   far: Group
   props: Group
   constructor(parent: Group, l: Level, menu = false) {
     this.section = group(parent)
     this.near = group(parent)
+    this.foreground = group(this.near)
     this.far = group(parent)
     this.props = group(parent)
     const r = random(403 + l.span),
@@ -80,6 +87,7 @@ export class Landscape {
     const width = Math.max(10, ...Array.from(lanes.keys()).map((v) => Math.abs(v) + 6))
     const left = new Shape(),
       front = new Shape(),
+      trees = new Shape(),
       back = new Shape()
     const edited = Object.keys(l.heights).map((k) => k.split(',').map(Number))
     const locations = [
@@ -100,7 +108,7 @@ export class Landscape {
       let y = sample(l, x, z)
       if (menu && y === 0 && z < -10)
         y += Math.max(0, -z - 10) * 0.16 * (0.55 + 0.45 * Math.sin(x * 0.06 + z * 0.09))
-      return vec(x + bank(z), y, z)
+      return vec(menu ? x + bank(z) : bankX(l, x, z), y, z)
     }
     const minZ = menu ? -250 : Math.floor(Math.min(-110, ...locations.map((p) => p.z - 30)) / 5) * 5,
       maxZ = menu ? 130 : Math.ceil(Math.max(100, ...locations.map((p) => p.z + 30)) / 5) * 5
@@ -176,6 +184,10 @@ export class Landscape {
         if (sample(l, x, z) !== 0 || sample(l, x - sign * 5, z) > -40) continue
         const near = z >= width,
           shape = near ? front : z < -width ? back : left
+        if (!menu) {
+          escarpment(l, pal, x, sign, z, width, shape)
+          continue
+        }
         const dx = bank(z)
         const base = ground(x, z).y
         for (let y = base - 3; y > l.water - 6; y -= r(5, 8)) {
@@ -232,7 +244,7 @@ export class Landscape {
         const xx = x + bank(z),
           y = menu ? ground(x, z).y : elevation(l, x, z)
         if (y < l.water || r() < 0.04) continue
-        const shape = z >= width ? front : back
+        const shape = z >= width ? trees : back
         const detail = Math.abs(z) < 44 && d < 50 ? 2 : Math.abs(z) < 85 ? 1 : 0
         const h = r(4, 17) * (l.biome === 'Canyon' ? 0.53 : 1)
         if (detail && r() < (l.biome === 'Autumn' ? 0.5 : 0.08))
@@ -240,7 +252,7 @@ export class Landscape {
         else pine(shape, r, xx, y - 0.35, z, h, pal, detail, snow)
       }
       for (let i = 0; i < 220; i++) {
-        const x = (sign === 1 ? l.span : 0) + sign * r(0.8, 80),
+        const x = (sign === 1 ? l.span : 0) + sign * r(menu ? 0.8 : 2.4, 80),
           z = r(-36, 35)
         if ([...lanes.keys()].some((center) => Math.abs(z - center) < 5.4)) continue
         const shape = z >= width ? front : z < -width ? back : left
@@ -270,8 +282,10 @@ export class Landscape {
           const flat = elevation(l, x, z) === 0 && elevation(l, x + 5, z) === 0
           if (!flat || x === end) {
             if (x > run) {
-              hardware.box((x + run) / 2, -0.25, z, x - run, 0.57, 9.98, isRail ? 0x7d7771 : 0x495660)
-              tracks(hardware, run, x, 0.04, z, isRail)
+              const a = run === l.span ? run + 0.62 : run,
+                b = x === 0 ? x - 0.62 : x
+              hardware.box((a + b) / 2, -0.25, z, b - a, 0.57, 9.98, isRail ? 0x7d7771 : 0x495660)
+              tracks(hardware, a, b, 0.04, z, isRail)
             }
             run = x + 5
           }
@@ -279,10 +293,13 @@ export class Landscape {
         const x = right ? l.span : 0,
           m = right ? 1 : -1
         if (elevation(l, x, z) === 0) {
-          hardware.box(x + 1.1 * m, -1.34, z, 2.45, 2.55, 11.4, 0x939287)
-          hardware.box(x + 0.65 * m, -0.36, z, 1.55, 0.76, 11.65, 0xcac1ae)
+          if (!lanes.has(z - 10)) {
+            let outer = z
+            while (lanes.has(outer + 10)) outer += 10
+            abutment(hardware, x, m, z - 5, outer + 5)
+          }
           for (const sign of [-1, 1]) {
-            hardware.box(x + m * 0.32, -0.05, z + sign * 5, 0.95, 0.6, 1.15, 0x525963)
+            if (lanes.has(z + sign * 10)) continue
             for (let offset = 4; offset < 63; offset += 5) {
               const px = x + m * offset,
                 pz = z + sign * 5.45
@@ -321,7 +338,9 @@ export class Landscape {
         const y = sample(l, x, z)
         let last
         for (const [i, dy] of strata.entries()) {
-          const p = i === 0 ? vec(x, y, z) : vec(x + r(-1.3, 1.3), y + dy * r(0.87, 1.11), z + r(0, 1.8))
+          const rim = bankX(l, x, z)
+          const p =
+            i === 0 ? vec(rim, y, z) : vec(rim + r(-1.3, 1.3), y + dy * r(0.87, 1.11), z + r(0, 1.8))
           const shade = tint(
             i === 1 ? pal.grass : i === 2 ? pal.stone : mix(pal.rock, pal.stone, clamp(-dy / 20, 0, 1)),
             r(0.67, 1.12),
@@ -332,7 +351,7 @@ export class Landscape {
           last = p
         }
         prev[strata.length - 1] = last!
-        if (y === 0 && x % 10 === 0) {
+        if (y === 0 && x % 10 === 0 && (x < -10 || x > l.span + 10)) {
           cut.rock(x, -6, z + 1, r(6, 14), r(6, 10), r(2, 5), tint(pal.rock, r(0.62, 0.85)), r, 6)
           cut.rock(x + 3, -19, z + 1, r(6, 14), r(12, 21), r(2, 6), tint(pal.stone, r(0.6, 0.95)), r, 6)
         }
@@ -341,6 +360,7 @@ export class Landscape {
     }
     left.mesh(parent)
     front.mesh(this.near)
+    trees.mesh(this.foreground)
     back.mesh(this.far)
     hardware.mesh(this.props)
   }

@@ -91,12 +91,15 @@ interface Span {
 class Pavement {
   mesh: Mesh
   rest: Float32Array
+  private flip: boolean
   constructor(
     parent: Group,
     public span: Span,
   ) {
     const s = new Shape(),
       l = span.length
+    // Keep the original top face when a falling deck rotates past vertical.
+    this.flip = span.corners[0].x > span.corners[1].x
     s.box(l / 2, -0.25, 0, l, 0.53, 9.96, span.rail ? 0x887567 : 0x4c5961)
     tracks(s, 0, l, 0.02, 0, span.rail)
     for (const z of [-4.8, 4.8]) s.box(l / 2, 0.08, z, l, 0.22, 0.33, 0xd6c9ae)
@@ -109,7 +112,7 @@ class Pavement {
     const position = this.mesh.geometry.getAttribute('position')
     const [a, b, c, d] = pts
     const n = vec().subVectors(b, a).cross(vec().subVectors(d, a)).normalize()
-    if (n.y < 0) n.negate()
+    if (this.flip) n.negate()
     const l = this.span.length
     const top = vec(),
       back = vec()
