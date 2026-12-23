@@ -51,6 +51,8 @@ Each win unlocks the next crossing. Profiles that completed *The Catenary* in th
 
 ## Controls
 
+Riverbeam uses a mouse and keyboard. The menus, tutorial and field guide are in English.
+
 | Action | Default control |
 | --- | --- |
 | Extend a chain, keep the same starting joint | Left-click, Shift + left-click |
@@ -83,6 +85,8 @@ The drawing grid stands in a vertical plane. One stroke normally creates the mir
 On two-track crossings, **Both** builds the two spans together. Each shared edge is billed once. Choose **Front** or **Back** to edit a single track. The bars show deck coverage and a dashed outline shows the other track in side view. If one track is empty, the copy button shows the price of filling it from the other track. You can undo the copy in one step.
 
 Red solid lines indicate compression, blue dashed lines indicate tension. Hover over a member to read its current and peak utilization. **Peak** includes the empty bridge and every traffic phase. A marked split shows both attachment groups before testing. During closing, the gap in centimetres identifies joints that have yet to lock.
+
+The game synthesizes sounds as you play. Engine pitch follows vehicle speed, and a snapping cable sounds different from a breaking steel beam.
 
 In **Sandbox**, the sliders open build rules or test experiments. Allow more materials or remove the budget limit independently. In the experiment panel, Shift-drag a free joint, trigger an earthquake with K, drive with U and WASD, hold phases with M, operate hydraulics with 8 / 9 or advance with 0. A forced advance is marked as a skipped test. Sandbox keeps its own drafts and rules separate from the campaign.
 

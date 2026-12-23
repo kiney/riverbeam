@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
@@ -28,6 +28,13 @@ test('portable file plays through the first crossing offline with no server or d
   await page.goto(pathToFileURL(file).href)
   await expect(page.locator('.logo')).toBeVisible()
   expect(await page.evaluate(() => typeof window.riverbeam)).toBe('undefined')
+  const license = readFileSync('LICENSE', 'utf8')
+  expect(readFileSync('dist/LICENSE', 'utf8')).toBe(license)
+  const notices = await page
+    .locator('#third-party-notices')
+    .evaluate((element) => (element as HTMLTemplateElement).content.textContent)
+  expect(notices).toContain(license)
+  expect(notices).toContain(readFileSync('public/THIRD_PARTY_NOTICES.txt', 'utf8'))
   expect(
     await page.evaluate(() =>
       document.fonts.ready.then(() => document.fonts.check('italic 800 72px "Barlow Condensed"')),
