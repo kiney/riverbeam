@@ -156,6 +156,13 @@ function content(g: Game): [string, string, string] {
         g.confirm!.title,
         `<p>${escape(g.confirm!.text)}</p><div class="row">${button('close', 'Cancel', undefined, 'soft')}${button('confirm', g.confirm!.accept, undefined, 'primary')}</div>`,
       ]
+    case 'seeking':
+      return [
+        'Replay',
+        'Rebuilding the crossing',
+        '<progress id="seek-progress" aria-label="Replay progress" max="1"></progress>' +
+          button('close', 'Cancel', undefined, 'soft'),
+      ]
     case 'won': {
       const s = g.sim!,
         cost = bill(s.design).cost,
@@ -176,6 +183,7 @@ function content(g: Game): [string, string, string] {
         <div class="win-icon">${icon(s.skipped ? 'Flag' : 'Trophy', 40)}</div>
         <p>${s.skipped ? 'You advanced a phase manually.' : s.breaks ? 'Traffic made it despite ' + s.breaks + ' broken connections.' : 'Every vehicle reached its destination without a crack.'}</p>
         <div class="row metrics"><div>Cost<b>${money(cost)}</b></div><div>Left<b>${b.rules.freeBudget ? '∞' : money(l.budget - cost)}</b></div><div>Peak<b>${(s.bridge.peak * 100).toFixed(1)}%</b></div><div>Time<b>${(s.won / 50).toFixed(2)} s</b></div></div>
+        ${!g.experiment && s.bridge.peakLink ? button('review', 'Inspect peak at ' + (s.bridge.peakLink.peakTick / 50).toFixed(2) + ' s', 'Activity', 'text') : ''}
         ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
         ${official && l.target ? '<p class="mint">' + (cost <= l.target ? 'Savings goal met' : 'Optional goal') + ' · ' + money(l.target) + '</p>' : ''}
         <div class="row">${button('build', g.replayBest ? 'Back to my draft' : official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,

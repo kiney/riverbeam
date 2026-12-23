@@ -28,6 +28,7 @@ export type Modal =
   | 'overview'
   | 'rebind'
   | 'new'
+  | 'seeking'
   | 'finish'
 export class Game {
   library = new Library()
@@ -54,6 +55,7 @@ export class Game {
   formerBest?: number
   experiment = false
   replayBest = false
+  reviewedRun?: Simulation
   damage?: Diagnosis
   private countedDamage = false
   lab = false
@@ -213,7 +215,8 @@ export class Game {
       this.autoPause = true
       redraw = true
     }
-    if (s.won > this.lastTick) this.finishRun()
+    if (s.won && this.reviewedRun) this.showResult()
+    else if (s.won > this.lastTick) this.finishRun()
     else if (s.stalled !== wasStalled || redraw) this.ui.render()
   }
   private finishRun() {
@@ -261,6 +264,7 @@ export class Game {
   private leave(screen: Screen) {
     this.modal = undefined
     this.sim = undefined
+    this.reviewedRun = undefined
     this.damage = undefined
     this.lens.offset = 0
     this.lens.slide = undefined
@@ -295,6 +299,7 @@ export class Game {
     this.replayBest = false
     this.screen = 'build'
     this.sim = undefined
+    this.reviewedRun = undefined
     this.modal = undefined
     this.experiment = false
     this.lab = false
@@ -389,6 +394,7 @@ export class Game {
       this.lens.go(this.lens.setup(this.level, 'test'), this.settingsData.motion)
     } else if (!reset) return
     this.replayBest = !!best
+    this.reviewedRun = undefined
     this.lastTick = 0
     this.autoPause = false
     this.countedDamage = false
@@ -413,22 +419,57 @@ export class Game {
     this.sound.cue('start')
     this.ui.render()
   }
-  rewind() {
-    if (!this.sim?.firstBreak || this.experiment) return
-    this.sim = this.sim.replay(Math.max(0, this.sim.firstBreak.tick - 50))
-    this.lastTick = 0
+  async rewind(peak = false) {
+    const source = this.sim
+    if (!source || this.experiment) return
+    const target = peak ? source.bridge.peakLink?.peakTick : source.firstBreak?.tick
+    if (!target || (peak && !source.won)) return
+    const until = peak ? target : Math.max(0, target - 50)
+    const copy = source.replay(0)
+    // Let long pre-rolls yield to the browser. The original, untouched run
+    // remains visible and usable if the player cancels before the seek ends.
+    while (copy.tick < until) {
+      const end = performance.now() + 24
+      do {
+        copy.step()
+      } while (copy.tick < until && performance.now() < end)
+      if (copy.tick < until) {
+        if (this.modal !== 'seeking') this.open('seeking')
+        const progress = document.querySelector<HTMLProgressElement>('#seek-progress')
+        if (progress) progress.value = copy.tick / until
+        await new Promise(requestAnimationFrame)
+        if (this.modal !== 'seeking' || this.sim !== source) return
+      }
+    }
+    this.sim = copy
+    if (peak) this.reviewedRun = source
+    if (!this.reviewedRun) this.lastTick = 0
     this.clock = new Timeline()
-    this.clock.rate = 0.25
-    this.damage = undefined
-    this.load = 'live'
+    this.clock.rate = peak ? 1 : 0.25
+    this.clock.paused = peak
+    this.lab = false
+    this.damage = diagnose(copy.design, copy.firstBreak)
+    this.load = peak ? 'peak' : 'live'
     this.modal = undefined
-    if (this.lens.follow !== -1) this.lens.go(this.lens.setup(this.level, 'test'))
+    if (peak || this.lens.follow !== -1) this.lens.go(this.lens.setup(this.level, 'test'))
     this.world.setDesign(this.sim.design, this.sim)
     this.ui.render()
+  }
+  showResult() {
+    if (this.reviewedRun) {
+      this.sim = this.reviewedRun
+      this.reviewedRun = undefined
+      this.damage = diagnose(this.sim.design, this.sim.firstBreak)
+      this.clock.paused = true
+      this.world.setDesign(this.sim.design, this.sim)
+      this.ui.render()
+    }
+    if (this.sim?.won) this.open('won')
   }
   build() {
     if (this.replayBest) this.damage = undefined
     this.replayBest = false
+    this.reviewedRun = undefined
     this.screen = 'build'
     this.modal = undefined
     this.sim = undefined

@@ -1080,6 +1080,15 @@ button.start {
 .dialog.won {
   text-align: center;
 }
+#seek-progress {
+  display: block;
+  accent-color: var(--mint);
+  width: 100%;
+  margin: 16px 0;
+}
+.won > button.text {
+  margin-bottom: 12px;
+}
 .dialog.won header {
   text-align: left;
 }

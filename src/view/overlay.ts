@@ -32,6 +32,15 @@ const dot = (p: Pixel, r: number, c: CanvasRenderingContext2D) => {
 }
 const font = (size = 13) => '800 ' + size + 'px Manrope Variable, system-ui, sans-serif'
 const hex = (n: number) => '#' + n.toString(16).padStart(6, '0')
+const strain = (value: number) =>
+  (Math.abs(value) * 100).toFixed(1) + '% ' + (value > 0 ? 'tension' : value < 0 ? 'compression' : 'idle')
+const peakLabel = (link: Link) =>
+  'Peak ' +
+  strain(link.peak) +
+  ' · ' +
+  (link.peakTick / 50).toFixed(2) +
+  ' s · ' +
+  (link.peakPhase ? 'phase ' + link.peakPhase : 'self-weight')
 
 export class Overlay {
   canvas = document.querySelector<HTMLCanvasElement>('#overlay')!
@@ -397,29 +406,30 @@ export class Overlay {
       }
       const s = load === 'live' ? link.stress : link.peak
       if (load !== 'off') {
+        if (s > 0) this.line(a, b, '#112e3c', 3)
         this.line(a, b, '#' + stressColor(s).getHexString(), 3, s > 0 ? [10, 3] : [])
       }
     }
+    const peak = sim.bridge.peakLink
     if (this.hovered && mouse) {
-      const { a, b, stress, peak, peakTick, peakPhase } = this.hovered
+      const { a, b, stress } = this.hovered
       this.line(project(a), project(b), light, 3)
-      const strain = (value: number) =>
-        (Math.abs(value) * 100).toFixed(1) +
-        '% ' +
-        (value > 0 ? 'tension' : value < 0 ? 'compression' : 'idle')
       this.label(mouse, strain(stress), light, 0, -36)
-      this.label(
-        mouse,
-        'Peak ' +
-          strain(peak) +
-          ' · ' +
-          (peakTick / 50).toFixed(2) +
-          ' s · ' +
-          (peakPhase ? 'phase ' + peakPhase : 'self-weight'),
-        aqua,
-        0,
-        -64,
-      )
+      this.label(mouse, peakLabel(this.hovered), aqua, 0, -64)
+    } else if (load === 'peak' && peak && !sim.firstBreak && l.follow < 0) {
+      // Some peaks are carried by an internal deck diagonal. Show its
+      // actual endpoints even though the road is sold as one panel.
+      const a = project(peak.a),
+        b = project(peak.b)
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      if (a.visible && b.visible && mid.x > 0 && mid.x < innerWidth && mid.y > 0 && mid.y < innerHeight) {
+        const dy = mid.y < 148 ? 40 : -40
+        this.line(a, b, dark, 6)
+        this.line(a, b, gold, 3, peak.peak > 0 ? [10, 3] : [])
+        this.line(mid, { x: mid.x, y: mid.y + dy }, dark, 2)
+        this.ring(mid, gold, 8)
+        this.label(mid, peakLabel(peak), light, 0, dy)
+      }
     }
     if (sim.firstBreak?.point) {
       const p = project(sim.firstBreak.point)

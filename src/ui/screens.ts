@@ -85,15 +85,16 @@ function top(g: Game) {
   const { level: l, builder: b, mode } = g
   const idx = campaign.indexOf(l)
   const { cost } = bill(g.sim?.design ?? b.value)
-  const label = g.replayBest
-    ? 'Replay'
-    : mode === 'sandbox'
-      ? 'Sandbox'
-      : g.playtest
-        ? 'Playtest'
-        : mode === 'custom'
-          ? 'My levels'
-          : 'Crossing ' + number(idx + 1)
+  const label =
+    g.replayBest || g.reviewedRun
+      ? 'Replay'
+      : mode === 'sandbox'
+        ? 'Sandbox'
+        : g.playtest
+          ? 'Playtest'
+          : mode === 'custom'
+            ? 'My levels'
+            : 'Crossing ' + number(idx + 1)
   const limit = b.rules.freeBudget ? '∞' : money(l.budget)
   const test = g.screen === 'test'
   return `<header class="hud-top row">
@@ -106,8 +107,8 @@ function top(g: Game) {
     </button>
     <div class="row dock run-actions">
       ${test ? button('build', 'Build', 'Hammer', g.lesson?.focus === 'build' ? 'soft pulse' : 'soft') : tool('files', 'FolderOpen', 'Designs · ' + g.key('files')) + tool('help', 'CircleHelp', 'Controls · ' + g.key('help'))}
-      ${mode === 'sandbox' ? tool(test ? 'lab' : 'rules', 'SlidersHorizontal', test ? 'Experiment tools' : 'Sandbox rules', test && (g.lab || !!g.sim?.driver || !!g.sim?.manual)) : ''}
-      ${test ? (g.sim!.phase || g.sim!.waiting ? button('reset', 'Restart', 'RotateCcw', 'soft') : button('traffic', 'Start traffic', 'Play', 'primary ' + (g.lesson?.focus === 'traffic' ? 'pulse' : ''))) : button('test', 'Simulate', 'Play', 'primary ' + (g.lesson?.focus === 'test' ? 'pulse' : ''))}
+      ${mode === 'sandbox' && !g.reviewedRun ? tool(test ? 'lab' : 'rules', 'SlidersHorizontal', test ? 'Experiment tools' : 'Sandbox rules', test && (g.lab || !!g.sim?.driver || !!g.sim?.manual)) : ''}
+      ${g.reviewedRun || g.sim?.won ? button('result', 'Results', 'Flag', 'primary') : test ? (g.sim!.phase || g.sim!.waiting ? button('reset', 'Restart', 'RotateCcw', 'soft') : button('traffic', 'Start traffic', 'Play', 'primary ' + (g.lesson?.focus === 'traffic' ? 'pulse' : ''))) : button('test', 'Simulate', 'Play', 'primary ' + (g.lesson?.focus === 'test' ? 'pulse' : ''))}
     </div></header>`
 }
 function hint(g: Game) {

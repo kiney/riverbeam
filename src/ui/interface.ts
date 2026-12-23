@@ -398,7 +398,11 @@ export class UI {
         g.next()
         return
       case 'rewind':
-        g.rewind()
+      case 'review':
+        void g.rewind(id === 'review')
+        return
+      case 'result':
+        g.showResult()
         return
       case 'live':
       case 'peak':
@@ -430,6 +434,7 @@ export class UI {
         break
       }
       case 'lab':
+        if (g.reviewedRun) return
         g.lab = !g.lab
         break
       case 'skip':
