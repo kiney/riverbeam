@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-**Keep the current collision rules for the campaign.** In 11 of the 18 reference bridges that use cross braces, a sampled point on a diagonal passes through a visible vehicle surface. Removing every X leaves 14 of those 18 bridges unfinished. Even removing just the affected pairs leaves 8 of 11 unfinished. The cost, mass, stiffness and failure sequence all depend on the layout.
+**Keep the current collision rules for the campaign.** In 11 of the 18 reference bridges that use cross braces, a sampled line on a diagonal intersects a visible vehicle surface. Removing every X leaves 14 of those 18 bridges unfinished. Even removing just the affected pairs leaves 8 of 11 unfinished. Changing the geometry can work within the existing rules. Raising the truss on *Passing Trains* by one fine grid square eliminates every sampled overlap and costs $382 more.
 
 A useful first experiment would be an optional clearance overlay in the builder. A separate driver-camera fade could help when the camera itself approaches a girder. Both can preserve the original loads, costs, saved designs and timed replays. Neither can make an obstructed lane physically clear. True collisions would warrant a separate ruleset and a new campaign balance pass.
 
@@ -17,7 +17,7 @@ This is an offline analysis. The game retains its existing visibility, construct
 
 ## Observations
 
-Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) replays each [reference design](../tests/fixtures.ts) with traffic requested at tick zero. All 24 designs finish intact. Six use no cross braces and are excluded from the following counts. A second design for *Short Gorge* illustrates the effect of geometry and is excluded from all totals.
+Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) replays each [reference design](../tests/fixtures.ts) with traffic requested at tick zero. All 24 designs finish intact. Six use no cross braces and are excluded from the following counts. The second table in the report gives alternate designs for *Short Gorge* and *Passing Trains*. Both are excluded from all totals.
 
 The first three measurements count **distinct diagonals** over the whole run. *Hull* uses the member axis against the six deforming simulation faces. *Mesh* uses the axis against rendered vehicle triangles. *Profile* adds the four longitudinal edges of the two outer flanges to that sample. *Eye* is the closest approach from a driver-camera position to a member axis in metres, considering all road and rail bodies.
 
@@ -37,6 +37,19 @@ The first *Passing Trains* hit lies on the outer edge of the express roof, 4.00 
 Across the 18 designs, the probe finds **124 of 350** diagonals touching the visible geometry. Sampling at fixed 20 ms ticks with five lines per girder can miss a contact between ticks or between lines. The test ignores decorative shadows, fragments, ships and cables. It measures the specific reference designs. A different truss height, spacing or dispatch time can change a result.
 
 ## Changing the design
+
+### Raise the truss
+
+The two *Passing Trains* designs use three 15 m sections per track and all 32 diagonals. The second raises the upper joints by 2.5 m, one step on the fine grid. Both trains reach the far bank with zero breaks.
+
+| Height | Cost | Peak load | Arrival tick | Diagonals with a sampled hit | Nearest camera approach |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 15 m | $6,507 | 57.12% | 822 | 24 | 1.36 m |
+| 17.5 m | $6,889 | 47.26% | 821 | 0 | 1.85 m |
+
+The extra height steepens each diagonal as it leaves the edge of the track. That gives the roof more room. The higher design clears the sampled vehicle geometry and stays within the $8,000 budget, but misses the optional $6,600 savings target by $289. The peak and arrival time change as well. Raising members automatically would change the player's design and invalidate its recorded run.
+
+### Remove cross braces
 
 For comparison the script simulates two fresh copies of each affected blueprint. One omits every cross brace. The other omits both members of an X if either touched a sampled vehicle surface in the baseline. This models switching off cross bracing for selected strokes. All ordinary lateral ties, deck edges and other members stay in place. The original solver runs for up to 6,000 ticks (120 seconds) per copy.
 

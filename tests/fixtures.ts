@@ -75,14 +75,16 @@ export function reference(i: number, variation = '') {
         line(55, -15, 45, 0)
       }
       break
-    case 4:
+    case 4: {
+      const height = variation === 'tall' ? 17.5 : 15
       road(15)
-      truss(15, 15)
+      truss(15, height)
       pen.front = 0
       pen.back = -10
       road(15)
-      if (variation !== 'bare') truss(15, 15)
+      if (variation !== 'bare') truss(15, height)
       break
+    }
     case 5: {
       road(20)
       const h = l.anchors.at(-1)!.y

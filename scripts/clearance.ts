@@ -148,6 +148,8 @@ function survey(index: number, variant = '') {
       surface,
       eye: +clearance.toFixed(2),
       cost: bill(d).cost,
+      peak: (s.bridge.peak * 100).toFixed(2) + '%',
+      arrival: s.won,
       withoutX: all.cost,
       cracks: all.breaks,
       result: all.status,
@@ -157,5 +159,7 @@ function survey(index: number, variant = '') {
     },
   ]
 }
-const rows = [...campaign.flatMap((_, i) => survey(i)), ...survey(0, 'fan')]
+const rows = campaign.flatMap((_, i) => survey(i))
 console.table(rows)
+console.log('Alternate designs, excluded from the campaign totals')
+console.table([...survey(0, 'fan'), ...survey(4, 'tall')])
