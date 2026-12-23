@@ -56,8 +56,16 @@ export class SceneryCache {
   matches(cam: Camera) {
     return this.valid && this.view.equals(cam.matrixWorld) && this.projection.equals(cam.projectionMatrix)
   }
-  capture(r: WebGLRenderer, cam: Camera, render: () => void) {
-    this.target.setSize(r.domElement.width, r.domElement.height)
+  capture(r: WebGLRenderer, cam: Camera, render: () => void, smooth: boolean) {
+    const { width, height } = r.domElement
+    // A cached view can amortize multisampling over many frames. Bound
+    // the extra color/depth storage to roughly one full-HD buffer at 4x.
+    const samples = smooth && width * height <= 2_100_000 ? Math.min(4, r.capabilities.maxSamples) : 0
+    if (this.target.samples !== samples) {
+      this.target.dispose()
+      this.target.samples = samples
+    }
+    this.target.setSize(width, height)
     this.view.copy(cam.matrixWorld)
     this.projection.copy(cam.projectionMatrix)
     r.setRenderTarget(this.target)

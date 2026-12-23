@@ -1,4 +1,12 @@
-import { Fog, PCFSoftShadowMap, Scene, WebGLRenderer, type DirectionalLight, type Group } from 'three'
+import {
+  BasicShadowMap,
+  Fog,
+  PCFSoftShadowMap,
+  Scene,
+  WebGLRenderer,
+  type DirectionalLight,
+  type Group,
+} from 'three'
 import { type Design, type Level } from '../core/model'
 import { Convoy } from '../physics/vehicles'
 import { VehicleModel } from './vehicles'
@@ -39,6 +47,7 @@ export class World {
   land!: Group
   dynamic!: Group
   private cache?: SceneryCache
+  private shadowLayers = ''
   line?: ValleyLine
   bridge?: BridgeView
   level?: Level
@@ -63,7 +72,7 @@ export class World {
     )
       this.cache = new SceneryCache()
     this.renderer.domElement.addEventListener('webglcontextrestored', () => this.resize())
-    this.renderer.shadowMap.type = PCFSoftShadowMap
+    this.renderer.shadowMap.type = this.cache ? BasicShadowMap : PCFSoftShadowMap
     this.renderer.autoClear = false
     this.resize()
   }
@@ -215,6 +224,7 @@ export class World {
     }
     const reflect =
       this.quality === 'high' &&
+      !(cache && !menu && l.inside) &&
       (menu || !!s) &&
       cam.position.y > this.river.height + 0.5 &&
       this.river.surface.visible
@@ -233,8 +243,15 @@ export class World {
     if (!cache.matches(cam) || this.showWater !== this.river.surface.visible) {
       this.showWater = this.river.surface.visible
       this.dynamic.visible = false
+      // Only fixed objects contribute to the cached sun map. Following
+      // a moving train changes the eye but keeps the sun in the same place.
+      const { near, foreground, far, backdrop } = this.landscape
+      const layers = [near, foreground, far, backdrop].map((group) => +group.visible).join('')
+      r.shadowMap.autoUpdate = !cache.valid || this.shadowLayers !== layers
+      this.shadowLayers = layers
       this.river.update(r, this.sky, this.scene, cam, t, reflect, menu)
-      cache.capture(r, cam, scenery)
+      const smooth = this.quality === 'high' && (menu || (l.follow < 0 && !l.slide))
+      cache.capture(r, cam, scenery, smooth)
       this.dynamic.visible = true
     }
     r.shadowMap.autoUpdate = false
