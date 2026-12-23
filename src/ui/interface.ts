@@ -8,7 +8,7 @@ import { icon, metric } from './bits'
 import { matchTrack } from '../game/tracks'
 import { patchFields } from './fields'
 import { dialogs } from './dialogs'
-import { home, levels, phaseLabel, play } from './screens'
+import { home, levels, phaseLabel, play, soundButton } from './screens'
 import { authorAction, authorChange, editor, library, section } from './workshop'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)
@@ -172,6 +172,16 @@ export class UI {
       g.settingsData.quality = el.value as 'high' | 'low' | 'medium'
       g.settings()
       g.library.save()
+    } else if (name === 'sound') {
+      const { value } = el
+      if (value === 'river' || value === 'music' || value === 'none') g.settingsData.background = value
+      g.settingsData.muted = value === 'mute'
+      g.sound.start()
+      g.sound.apply()
+      g.library.save()
+      const toggle = this.root.querySelector('[data-action="sound"]')
+      if (toggle) toggle.outerHTML = soundButton(g)
+      if (value === 'none') g.sound.cue('select')
     } else if (name === 'volume') {
       g.library.save()
       g.sound.cue('select')
@@ -291,7 +301,6 @@ export class UI {
         g.library.save()
         g.modal = undefined
         break
-      case 'ambient':
       case 'fps':
       case 'contrast':
       case 'sound':

@@ -30,8 +30,12 @@ import {
   type Icon,
 } from './bits'
 
+export function soundButton(g: Game) {
+  const { muted } = g.settingsData
+  return tool('sound', muted ? 'VolumeX' : 'Volume2', muted ? 'Turn sound on' : 'Mute sound')
+}
 function utility(g: Game) {
-  return `<div class="utility row">${modeButton(g)}${tool('sound', g.settingsData.muted ? 'VolumeX' : 'Volume2', g.settingsData.muted ? 'Turn sound on' : 'Mute sound')}${tool('fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'Toggle fullscreen')}</div>`
+  return `<div class="utility row">${modeButton(g)}${soundButton(g)}${tool('fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'Toggle fullscreen')}</div>`
 }
 function campaignButton(g: Game, rules: Ruleset) {
   const active = rules === g.library.ruleset

@@ -22,6 +22,19 @@ import {
 function menuRow(action: string, name: string, i: Icon) {
   return `<button class="menu-action row" data-action="${action}">${icon(i)}<span class="grow">${name}</span>${icon('ChevronRight', 16)}</button>`
 }
+function soundModes(g: Game) {
+  const { background, muted } = g.settingsData
+  const selected = muted ? 'mute' : background
+  const option = (value: typeof selected, label: string, symbol: Icon) =>
+    `<label><input type="radio" name="sound" data-field="sound" value="${value}" ${selected === value ? 'checked' : ''}>
+    ${icon(symbol, 18)}${label}${icon('Check', 16)}</label>`
+  return `<fieldset class="sound-modes"><legend>Sound</legend>
+    ${option('river', 'Game + river', 'Waves')}
+    ${option('music', 'Game + music', 'Music')}
+    ${option('none', 'Game only', 'AudioLines')}
+    ${option('mute', 'Mute', 'VolumeX')}
+  </fieldset>`
+}
 function help(g: Game) {
   const key = (name: ActionKey) => escape(g.key(name))
   return `<div class="help-list">
@@ -67,9 +80,8 @@ function content(g: Game): [string, string, string] {
         'Settings',
         `
       <div class="dialog-body">
-      ${toggle('sound', 'Sound', !config.muted)}
+      ${soundModes(g)}
       ${field('volume', 'Volume', config.volume, 'range', 'min="0" max="1" step=".01"')}
-      ${toggle('ambient', 'River ambience', config.ambient)}
       ${select('quality', 'Graphics', config.quality, [
         ['low', 'Performance · no shadows'],
         ['medium', 'Balanced · soft shadows'],

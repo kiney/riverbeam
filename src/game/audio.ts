@@ -1,6 +1,7 @@
 import type { Link } from '../physics/network'
 import type { Settings } from './storage'
 import type { Simulation } from '../physics/simulation'
+import { Music } from './music'
 
 // Every sound is synthesized at runtime. Short tuned impacts share a noise
 // buffer with the filtered water, wheel, engine and hydraulic sounds.
@@ -13,6 +14,7 @@ export class Sound {
   motor?: OscillatorNode
   air?: GainNode
   rumble?: GainNode
+  private music?: Music
   private lastTie = -1
   private lastCrack = -1
   private unavailable = false
@@ -38,6 +40,7 @@ export class Sound {
   private initialize(a: AudioContext) {
     this.context = a
     this.master = a.createGain()
+    this.master.gain.value = 0
     this.master.connect(a.destination)
     const len = a.sampleRate * 3
     this.buffer = a.createBuffer(1, len, a.sampleRate)
@@ -58,12 +61,13 @@ export class Sound {
   apply() {
     if (!this.context) return
     const t = this.context.currentTime
-    this.master!.gain.setTargetAtTime(
-      this.settings.muted || document.hidden ? 0 : this.settings.volume,
-      t,
-      0.04,
-    )
-    this.ambience!.gain.setTargetAtTime(this.settings.ambient ? 0.086 : 0, t, 0.1)
+    const { background, muted, volume } = this.settings
+    const audible = !muted && !document.hidden && volume > 0
+    this.master!.gain.setTargetAtTime(audible ? volume : 0, t, 0.04)
+    this.ambience!.gain.setTargetAtTime(background === 'river' ? 0.086 : 0, t, 0.08)
+    const playMusic = audible && background === 'music'
+    if (playMusic) this.music ??= new Music(this.context, this.master!)
+    this.music?.play(playMusic)
   }
   private noise(hz: number, type: BiquadFilterType, volume = 0, duration = 0) {
     const a = this.context!
@@ -189,6 +193,7 @@ export class Sound {
   }
   update(sim: Simulation | undefined, paused: boolean) {
     if (!this.context) return
+    this.music?.update()
     const t = this.context.currentTime
     const body = sim?.traffic[0]?.lead
     const speed = body ? body.points[0].v.length() : 0

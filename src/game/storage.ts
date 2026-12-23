@@ -12,7 +12,7 @@ export interface Settings {
   quality: Quality
   motion: boolean
   volume: number
-  ambient: boolean
+  background: 'river' | 'music' | 'none'
   muted: boolean
   contrast: boolean
   fps: boolean
@@ -47,7 +47,7 @@ function defaults(): Account {
       motion: typeof matchMedia === 'undefined' || !matchMedia('(prefers-reduced-motion: reduce)').matches,
       muted: false,
       volume: 0.55,
-      ambient: true,
+      background: 'river',
       contrast: false,
       fps: true,
       shortcuts: defaultKeys(),
@@ -71,13 +71,16 @@ export class Library {
       if (raw) {
         const parsed = JSON.parse(raw)
         if (parsed.records && Array.isArray(parsed.levels) && parsed.settings) {
+          // Older saves used a separate river ambience switch.
+          const { ambient, ...settings } = parsed.settings
           this.data = {
             ...this.data,
             ...parsed,
             settings: {
               ...this.data.settings,
-              ...parsed.settings,
-              shortcuts: restoreKeys(parsed.settings.shortcuts),
+              ...settings,
+              background: settings.background ?? (ambient === false ? 'none' : 'river'),
+              shortcuts: restoreKeys(settings.shortcuts),
             },
           }
           // A profile created before Branch Lines has no record for the

@@ -1497,6 +1497,57 @@ button.start {
   min-height: 40px;
   padding-block: 9px;
 }
+.sound-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 0 0 4px;
+  padding: 0;
+  border: 0;
+}
+.sound-modes legend {
+  color: #c5d5da;
+  font-size: 13px;
+  font-weight: 750;
+  padding: 0 0 6px;
+}
+.sound-modes label {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0d212b;
+}
+.sound-modes input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sound-modes label:hover {
+  background: var(--hover);
+}
+.sound-modes label:has(:checked) {
+  color: var(--mint);
+  background: #63ffd715;
+  border-color: #63ffd799;
+}
+.sound-modes label:has(:focus-visible) {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+.sound-modes svg:last-child {
+  margin-left: auto;
+}
+.sound-modes input:not(:checked) ~ svg:last-child {
+  visibility: hidden;
+}
 .toggle {
   display: flex;
   align-items: center;
@@ -1732,6 +1783,20 @@ summary {
 @media (max-height: 740px) {
   :root {
     --gap: 10px;
+  }
+  .settings header {
+    margin-bottom: 10px;
+  }
+  .settings .dialog-body {
+    gap: 6px;
+  }
+  .settings .toggle {
+    padding-block: 4px;
+    min-height: 36px;
+  }
+  .settings details,
+  .settings .primary {
+    margin: 0;
   }
   .camera {
     gap: 0;

@@ -104,7 +104,9 @@ On two-track crossings, **Both** builds the two spans together. Each shared edge
 
 Red solid lines indicate compression, blue dashed lines indicate tension. Hover over a member to read its current and peak utilization. **Peak** includes the empty bridge and every traffic phase. A marked split shows both attachment groups before testing. During closing, the gap in centimetres identifies joints that have yet to lock.
 
-The game synthesizes sounds as you play. Engine pitch follows vehicle speed, and a snapping cable sounds different from a breaking steel beam.
+Under **Settings → Sound**, choose **Game + river** (default), **Game + music**, **Game only** or **Mute**. The speaker on the main menu mutes and restores your last mix.
+
+Riverbeam synthesizes its own sounds as you play. Engine pitch follows vehicle speed, and a snapping cable sounds different from a breaking steel beam. The optional music pairs a gentle piano melody with sustained chords. Its tempo stays steady even during fast-forward.
 
 In **Sandbox**, the sliders open build rules or test experiments. Allow more materials or remove the budget limit independently. In the experiment panel, Shift-drag a free joint, trigger an earthquake with K, drive with U and WASD, hold phases with M, operate hydraulics with 8 / 9 or advance with 0. A forced advance is marked as a skipped test. Sandbox keeps its own drafts and rules separate from the campaign.
 
