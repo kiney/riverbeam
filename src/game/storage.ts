@@ -86,7 +86,7 @@ export class Library {
           if (
             this.data.last === chapterSize - 1 &&
             !this.data.records['campaign/' + next.id + '/' + next.version] &&
-            this.completed(this.data.last)
+            this.completed(this.data.last, 'classic')
           )
             this.data.last = chapterSize
         }
@@ -118,7 +118,7 @@ export class Library {
   }
   bookmark(rules: Ruleset) {
     const index = rules === 'classic' ? this.data.last : this.data.clearanceLast
-    if (index === undefined || !this.unlocked(index, rules)) return
+    if (index === undefined || !this.unlocked(index)) return
     // The map creates empty records. Only entering a crossing stores a draft,
     // and that draft still marks the crossing after clearing the bridge.
     const record = this.data.records[recordKey(campaign[index], 'campaign', rules)]
@@ -192,7 +192,8 @@ export class Library {
   }
   draft(l: Level, mode: Mode) {
     const record = this.record(l, mode)
-    const source = this.ruleset === 'clearance' && !record.draft ? this.alternate(l, mode) : undefined
+    const copyFirst = mode === 'campaign' || this.ruleset === 'clearance'
+    const source = copyFirst && !record.draft ? this.alternate(l, mode) : undefined
     const d = record.draft ?? source?.draft
     if (d) {
       const anchored = d.nodes.filter((n) => n.fixed)
@@ -207,18 +208,12 @@ export class Library {
     }
     return emptyDesign(l)
   }
-  unlocked(i: number, rules = this.ruleset) {
-    // Let returning players revisit their open crossings with the new
-    // challenge. Only a Classic win can change Classic progress.
-    return (
-      !!campaign[i] &&
-      (i === 0 ||
-        this.completed(i - 1, rules) ||
-        this.completed(i, rules) ||
-        (rules === 'clearance' && (this.completed(i - 1, 'classic') || this.completed(i, 'classic'))))
-    )
+  unlocked(i: number) {
+    return !!campaign[i] && (i === 0 || this.completed(i - 1) || this.completed(i))
   }
-  completed(i: number, rules = this.ruleset) {
+  completed(i: number, rules?: Ruleset): boolean {
+    // Derive progress from both sets of records so existing saves work as-is.
+    if (!rules) return this.completed(i, 'classic') || this.completed(i, 'clearance')
     return !!this.data.records[recordKey(campaign[i], 'campaign', rules)]?.best
   }
   get count() {

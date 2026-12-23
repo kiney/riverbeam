@@ -116,7 +116,8 @@ test('clearance starts from a copy, with separate records, bookmarks, tutorial a
   const snapshot = JSON.stringify(lib.data.records)
   lib.ruleset = 'clearance'
   assert.equal(lib.last, 0)
-  assert.equal(lib.count, 0)
+  assert.equal(lib.count, 1)
+  assert.equal(lib.completed(0, 'clearance'), false)
   assert.equal(lib.unlocked(1), true)
   assert.equal(lib.unlocked(2), false)
   const copy = lib.draft(l, 'campaign')
@@ -140,10 +141,11 @@ test('clearance starts from a copy, with separate records, bookmarks, tutorial a
   reloaded.data = JSON.parse(JSON.stringify(lib.data))
   assert.equal(reloaded.ruleset, 'classic')
   assert.equal(reloaded.bookmark('clearance'), 2)
-  assert.equal(reloaded.count, 1)
+  assert.equal(reloaded.count, 2)
   assert.equal(reloaded.last, 1)
   assert.equal(reloaded.tutorial, false)
-  assert.equal(reloaded.unlocked(2), false)
+  assert.equal(reloaded.unlocked(2), true)
+  assert.equal(reloaded.completed(1, 'classic'), false)
   for (const [k, v] of Object.entries(JSON.parse(snapshot))) assert.deepEqual(reloaded.data.records[k], v)
   reloaded.ruleset = 'clearance'
   assert.equal(reloaded.count, 2)
@@ -151,6 +153,24 @@ test('clearance starts from a copy, with separate records, bookmarks, tutorial a
   assert.equal(reloaded.tutorial, true)
   assert.deepEqual(reloaded.draft(l, 'campaign'), repaired)
 })
+test('campaign wins unlock both modes and only the draft crosses over on first visit', () => {
+  const lib = new Library()
+  lib.ruleset = 'clearance'
+  const { l, d } = reference(0, 'clearance')
+  lib.record(l, 'campaign').draft = d
+  lib.win(l, d, 'campaign', 0.6, 600)
+  lib.ruleset = 'classic'
+  assert.ok(lib.unlocked(1))
+  assert.ok(!lib.unlocked(2))
+  const classic = lib.draft(l, 'campaign')
+  assert.deepEqual(classic, d)
+  assert.notEqual(classic.nodes, d.nodes)
+  assert.equal(lib.record(l, 'campaign').best, undefined)
+  lib.win(l, classic, 'campaign', 0.4, 600)
+  assert.equal(lib.count, 1)
+  assert.equal(lib.alternate(l, 'campaign')?.best?.solver, 2)
+})
+
 test('custom revisions carry both drafts but verify, branch and delete in the correct namespace', () => {
   const lib = new Library(),
     l = newLevel(30)

@@ -145,6 +145,53 @@ test('reload offers both campaign bookmarks even after clearing the Clearance br
   expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(reference(0, 'fan').d)
 })
 
+test('a Clearance player can keep the bridge on Crossing 07 and unlock 08 in Classic', async ({ page }) => {
+  await enable(page)
+  await page.evaluate(
+    (wins) => {
+      const { library } = window.riverbeam
+      for (const { level, design } of wins) library.win(level, design, 'campaign', 0.6, 600)
+    },
+    campaign.slice(0, 6).map((level, i) => ({ level, design: reference(i, 'clearance').d })),
+  )
+  await click(page, 'campaign')
+  await click(page, 'chapter:1')
+  await click(page, 'level:6')
+  await click(page, 'dismiss')
+  await draft(page, 6)
+  const switchMode = page.getByRole('button', { name: 'Switch to Classic' })
+  await switchMode.click()
+  await expect(page.getByRole('dialog')).toContainText('Needle Run')
+  await click(page, 'use-classic')
+  await expect(page.locator('.title-button')).toContainText('Needle Run')
+  await expect(page.locator('.mode-button')).toContainText('Off')
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(reference(6).d)
+  await quick(page)
+  await expect(page.locator('.won')).toContainText('Personal best')
+  await click(page, 'next')
+  await expect(page.locator('.title-button')).toContainText(campaign[7].name)
+  await page.reload()
+  await click(page, 'campaign')
+  await expect(page.locator('.level-intro')).toContainText('7 / 24 complete')
+  await expect(page.locator('[data-action="level:7"]')).toBeEnabled()
+  await expect(page.locator('[data-action="level:8"]')).toBeDisabled()
+  await enable(page)
+  await expect(page.locator('[data-action="level:7"]')).toBeEnabled()
+  await click(page, 'level:6')
+  expect(await page.evaluate(() => window.riverbeam.record.best)).toBeUndefined()
+  await draft(page, 6, 'clearance')
+  await switchMode.click()
+  await page.getByRole('button', { name: 'Keep this bridge' }).click()
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(reference(6, 'clearance').d)
+  await click(page, 'undo')
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(reference(6).d)
+  await page.reload()
+  await click(page, 'continue')
+  expect(await page.evaluate(() => window.riverbeam.record.variants?.[0].design)).toEqual(reference(6).d)
+  await enable(page)
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(reference(6, 'clearance').d)
+})
+
 test('paired rail inspection isolates one brace and hiding the guide leaves physical impacts enabled', async ({
   page,
 }) => {
@@ -313,6 +360,37 @@ test('a custom wind load can turn a clear forecast into an inspectable strike', 
   await expect(page.locator('[data-action=export]')).toBeEnabled()
 })
 
+test('mixed campaign results count each crossing once and show the source of each score', async ({
+  page,
+}) => {
+  await page.evaluate(
+    (wins) => {
+      const { library } = window.riverbeam
+      for (const { level, design, clearance } of wins) {
+        library.ruleset = clearance ? 'clearance' : 'classic'
+        library.win(level, design, 'campaign', 0.6, 600)
+      }
+      library.ruleset = 'classic'
+    },
+    campaign.slice(1).map((level, i) => ({
+      level,
+      clearance: i % 2 === 0,
+      design: reference(i + 1, i % 2 === 0 ? 'clearance' : 'classic').d,
+    })),
+  )
+  await click(page, 'continue')
+  await click(page, 'skip-guide')
+  await draft(page, 0, 'fan')
+  await quick(page)
+  await expect(page.locator('.won [data-action="next"]')).toHaveText('Finish campaign')
+  await click(page, 'next')
+  await expect(page.locator('.finish')).toContainText('All 24 crossings')
+  await expect(page.locator('.chapter-results .versions .row')).toHaveCount(24)
+  await expect(page.locator('.chapter-results')).toContainText('Short Gorge · Classic')
+  await expect(page.locator('.chapter-results')).toContainText('Extra Freight · Clearance')
+  await expect(page.locator('.chapter-results')).not.toContainText('$0')
+})
+
 test('open Classic crossings allow out-of-order challenges without an early campaign finish', async ({
   page,
 }) => {
@@ -330,7 +408,8 @@ test('open Classic crossings allow out-of-order challenges without an early camp
   await enable(page)
   await click(page, 'campaign')
   await click(page, 'chapter:3')
-  await expect(page.locator('.level-grid .passed')).toHaveCount(0)
+  await expect(page.locator('.level-grid .passed')).toHaveCount(1)
+  await expect(page.locator('.level-card').last()).toContainText('Classic')
   await click(page, 'level:' + last)
   await draft(page, last, 'clearance')
   await quick(page)

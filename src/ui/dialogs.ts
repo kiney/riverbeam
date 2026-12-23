@@ -33,6 +33,7 @@ function help(g: Game) {
     <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. ${key('test')} starts each step. Shift + ${key('test')} starts both. Press ${key('pause')} to pause or ${key('step')} to advance by 0.02 s. Esc returns to your intact design.</p>
     <p>Watch for the first crack. Red shows compression and blue shows tension. Peak holds each beam’s highest stress. A crack alone does not end a run. Every powered vehicle must reach its final flag.</p>
     <h3>Optional clearance mode</h3>
+    <p>Win in either mode to unlock the next crossing. To make a crossing easier, choose Switch to Classic in the top right of the build screen. You can keep your current bridge and try Clearance again later.</p>
     <p>Choose Clearance on the menu, map, build screen or in the editor and select Enable clearance. The cyan guide shows where vehicles travel. Open Clearance or click a red diamond to inspect a risk end-on. Click again to cycle through overlapping braces. The eye hides the guide while collisions stay active.</p>
     <p>Keep diagonals below the deck, raise the truss, or turn off X braces in Advanced tools. Remove cuts just the highlighted member. Allow room for sway. A strike by a road vehicle, locomotive or wagon fails the test. Replay the impact, then use Repair to find the member in your draft.</p>
     <h3>Space and materials</h3>
@@ -54,7 +55,7 @@ function content(g: Game): [string, string, string] {
         l.name,
         `<div class="nav-list">${menuRow('close', 'Resume', 'Play')}${menuRow('overview', 'Level briefing', 'Flag')}
       ${g.mode === 'sandbox' ? menuRow('rules', 'Sandbox rules', 'SlidersHorizontal') : ''}
-      ${g.screen === 'build' ? menuRow('clearance', 'Clearance mode · ' + (g.clearance ? 'On' : 'Off'), 'ScanLine') : ''}
+      ${g.screen === 'build' ? menuRow('clearance', g.clearance ? 'Switch to Classic' : 'Enable clearance', 'ScanLine') : ''}
       ${g.mode === 'campaign' && l === campaign[0] ? menuRow('guide', g.tutorial ? 'End tutorial' : 'Show tutorial', 'GraduationCap') : ''}
       ${g.mode === 'campaign' && l === campaign[0] ? menuRow('restart-guide', 'Restart tutorial', 'RotateCcw') : ''}
       ${menuRow('files', 'Saved designs', 'FolderOpen')}${menuRow('settings', 'Settings', 'Settings')}${menuRow('help', 'How to play', 'CircleHelp')}
@@ -214,7 +215,11 @@ function content(g: Game): [string, string, string] {
       ]
     }
     case 'finish': {
-      const best = campaign.map((level) => lib.record(level, 'campaign').best?.cost ?? 0)
+      const modes = campaign.map((_, i) =>
+        lib.completed(i, lib.ruleset) ? lib.ruleset : g.clearance ? 'classic' : 'clearance',
+      )
+      const mixed = modes.some((mode) => mode !== lib.ruleset)
+      const best = campaign.map((level, i) => lib.record(level, 'campaign', modes[i]).best!.cost)
       const total = (prices: number[]) => money(prices.reduce((a, b) => a + b, 0))
       const goals = campaign.filter(
         (level, i) => level.target && best[i] > 0 && best[i] <= level.target,
@@ -230,6 +235,7 @@ function content(g: Game): [string, string, string] {
               return (
                 '<div class="row"><span class="grow">' +
                 escape(level.name) +
+                (mixed ? (modes[start + j] === 'classic' ? ' · Classic' : ' · Clearance') : '') +
                 '</span>' +
                 award +
                 money(price) +
@@ -241,7 +247,7 @@ function content(g: Game): [string, string, string] {
         })
         .join('')
       return [
-        prefix + 'Campaign',
+        mixed ? 'Classic + Clearance' : prefix + 'Campaign',
         'All ' + campaign.length + ' crossings',
         `<p>Your best bridges cost <b>${total(best)}</b> in total. You met ${goals} of ${campaign.length} savings goals.</p>
         <div class="chapter-results">${records}</div>

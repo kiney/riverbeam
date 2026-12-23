@@ -3,7 +3,7 @@ import type { Game } from '../game/game'
 import { bodyEnvelope, type Conflict, type Passage } from '../game/clearance'
 import { partName } from '../game/diagnosis'
 import { trackLabel } from '../game/tracks'
-import { button, icon, metric, tool } from './bits'
+import { button, escape, icon, metric, tool } from './bits'
 
 // Keep the progressive hints aligned with designs that fit both the
 // vehicle envelope and the original budget at each crossing.
@@ -75,14 +75,31 @@ function example(blocked: boolean) {
 
 export function modeDialog(g: Game): [string, string, string] {
   const active = g.clearance
+  if (active && g.screen === 'build' && g.mode === 'campaign') {
+    const classic = g.library.alternate(g.level, 'campaign')?.draft
+    const different = classic && JSON.stringify(classic) !== JSON.stringify(g.builder.value)
+    const choose = different && classic.edges.length > 0
+    return [
+      'Campaign',
+      'Switch to Classic?',
+      `<p>Stay on <b>${escape(g.level.name)}</b>. In Classic, road and rail vehicles pass through beams and cables. Your Clearance bridge stays saved.</p>
+      ${
+        choose
+          ? `<p>Choose a bridge for Classic. If you keep this bridge, your previous Classic draft goes into Saved designs.</p>
+          <div class="row">${button('use-classic', 'Load Classic draft', 'FolderOpen', 'soft')}${button('copy-to-classic', 'Keep this bridge', 'Copy', 'primary')}</div>`
+          : `<p>Continue building this bridge in Classic. A win in either mode unlocks the next crossing.</p>
+          <div class="row">${button('close', 'Stay in Clearance', undefined, 'soft')}${button(different ? 'copy-to-classic' : 'use-classic', 'Use Classic', 'Check', 'primary')}</div>`
+      }`,
+    ]
+  }
   return [
     active ? 'Clearance on' : 'Optional challenge',
     active ? 'Return to Classic?' : 'Clearance mode',
     `<div class="clearance-example">${example(true)}${example(false)}</div>
     ${
       active
-        ? '<p>Classic lets road and rail traffic pass through structural members. Your Classic draft and records will return.</p><p>Your Clearance bridges stay saved. Enable the challenge again to continue them.</p>'
-        : '<p>Keep the cyan space free. Red marks potential obstructions. Cars, trucks and trains can hit beams, cables and hydraulic arms. An impact fails the test and can break the bridge.</p><p>Each crossing starts with a copy of your Classic draft. Clearance saves designs and scores separately. Reloading starts in Classic.</p>'
+        ? '<p>Classic lets road and rail traffic pass through structural members. Your Clearance bridges stay saved.</p><p>Crossings unlocked in either mode stay open in both.</p>'
+        : '<p>Keep the cyan space free. Red marks potential obstructions. Cars, trucks and trains can hit beams, cables and hydraulic arms. An impact fails the test and can break the bridge.</p><p>Both modes unlock the same crossings. Clearance saves designs and scores separately. Reloading starts in Classic.</p>'
     }
     <div class="row">${button('close', active ? 'Stay in Clearance' : 'Keep Classic', undefined, 'soft')}
     ${active ? button('use-classic', 'Use Classic', 'RotateCcw', 'primary') : button('enable-clearance', 'Enable clearance', 'ScanLine', 'primary')}</div>`,
@@ -115,6 +132,8 @@ function section(path: Passage, profile: Passage['profile'], risk?: Conflict) {
     </svg>`
 }
 
+const switchToClassic = button('clearance', 'Switch to Classic', undefined, 'text')
+
 function inspector(g: Game) {
   const paths = g.plan!.paths
   const hits = g.conflicts
@@ -123,7 +142,7 @@ function inspector(g: Game) {
   const hit = hits[i]
   const path = hit?.path ?? paths[i]
   if (!path)
-    return `<div class="profile-body"><p>Only ships are scheduled. Use the channel guide to plan your opening.</p>${button('clearance', 'Change mode', 'Settings2', 'text')}</div>`
+    return `<div class="profile-body"><p>Only ships are scheduled. Use the channel guide to plan your opening.</p>${switchToClassic}</div>`
   const name = vehicleSpecs[hit?.vehicle ?? path.type].name
   const profile = hit?.observed ? bodyEnvelope(hit.vehicle) : path.profile
   const p = hit?.at ?? path.world((path.start + path.end) / 2, 0, 0)
@@ -139,7 +158,7 @@ function inspector(g: Game) {
     ${hit ? `<b class="risk-name">${icon('TriangleAlert', 15)} ${partName(g.builder.value, hit.edge)} · Z ${metric(p.z)}</b>` : '<b class="mint">No static obstructions</b>'}
     <p>${hit?.observed ? 'End view at impact · ' + (hit.observed.tick / 50).toFixed(2) + ' s. The marker shows where contact began.' : 'End view at rest. Test for sag and sway under load.'}</p>
     <div class="row profile-actions">${hit ? button('remove-risk:' + hit.edge.id, 'Remove', 'Trash2', 'soft', false, 'Remove only this member · Undo to restore') : ''}
-    ${button('clearance', 'Change mode', 'Settings2', 'text')}</div>
+    ${switchToClassic}</div>
     </div>`
 }
 
@@ -154,6 +173,6 @@ export function clearanceTools(g: Game) {
     ${icon(count ? 'TriangleAlert' : 'ScanLine', 17)} Clearance <span>${status}</span>${icon(g.inspecting ? 'ChevronLeft' : 'ChevronDown', 14)}</button>
     ${tool('profile-visible', g.showProfile ? 'Eye' : 'EyeOff', g.showProfile ? 'Hide guide · Collisions stay on' : 'Show clearance guide')}
   </div>
-  ${g.inspecting ? inspector(g) : ''}
+  ${g.inspecting ? inspector(g) : `<div class="row profile-actions">${switchToClassic}</div>`}
   </aside>`
 }

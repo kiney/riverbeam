@@ -8,7 +8,11 @@ Eleven original reference bridges have conflicts. All 24 crossings have a tested
 
 ## Build and inspect
 
-Enable **Clearance** from the main menu, level list, build view or editor. The first visit brings over a copy of the Classic draft, including sandbox limits. **Saved designs → Copy here** lets you copy the other mode’s latest draft at any time. Undo restores the previous bridge. Clearance can revisit every crossing already open in Classic. Each mode tracks its own completions, costs, variants, custom level verifications and dispatch times.
+Enable **Clearance** from the main menu, level list, build view or editor. A campaign win in either mode unlocks the next crossing for both. The map counts each crossing once. The map and final results use the active mode’s best score where available and label scores from the other mode.
+
+In the campaign, **Switch to Classic** keeps you on the same crossing. The first visit in either mode copies the other mode’s draft. If both drafts exist and differ, **Keep this bridge** saves the previous Classic bridge in **Saved designs** before copying the Clearance bridge. **Load Classic draft** opens your previous Classic bridge instead.
+
+Each mode tracks its own costs, variants, custom level verifications and dispatch times. **Saved designs → Copy here** copies the other mode’s latest draft. Undo restores the previous bridge. In Sandbox, enabling Clearance for the first time also copies Classic limits.
 
 The [guide](../src/game/clearance.ts) sweeps a vehicle profile along the waypoints for each scheduled route. It accounts for lane offsets, direction of travel, track height, equipment on the roof and trailing wagons. The cyan band shows the route in side view. Rotate the camera to see the profile on each track. Red diamonds mark potential strikes. A preview includes the diagonals that a mirrored stroke will add.
 

@@ -297,7 +297,8 @@ for (const rules of ['classic', 'clearance'] as const)
       await page.reload()
       await expect(page.locator('.mode-button')).toContainText('Off')
       if (rules === 'clearance') {
-        expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+        expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(campaign.length)
+        expect(await page.evaluate(() => window.riverbeam.library.completed(0, 'classic'))).toBe(false)
         await cmd(page, 'clearance')
         await cmd(page, 'enable-clearance')
       }

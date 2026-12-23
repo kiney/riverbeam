@@ -86,9 +86,7 @@ export function levels(g: Game) {
       ? 'Complete ' + campaign[start - 1].name + ' to start this chapter, or try any crossing in Sandbox.'
       : g.library.count === campaign.length
         ? 'Every crossing is complete. Revisit a bridge to improve your best cost.'
-        : g.clearance
-          ? 'Classic crossings stay open. Earn a separate score by keeping every vehicle clear.'
-          : 'Finish a crossing to unlock the next. Revisit any bridge to beat your best cost.'
+        : 'Win in Classic or Clearance to unlock the next crossing in both modes. Each mode keeps its own best scores.'
   const tabs = chapters
     .map((title, i) => {
       const first = i * chapterSize
@@ -118,13 +116,16 @@ export function levels(g: Game) {
       .map((l, offset) => {
         const i = start + offset
         const locked = !sandbox && !g.library.unlocked(i),
-          record = g.library.record(l, g.mode)
+          record = g.library.record(l, g.mode),
+          other = sandbox ? undefined : g.library.alternate(l, 'campaign'),
+          best = record.best ?? other?.best
+        const score = record.best ? 'Best' : g.clearance ? 'Classic' : 'Clearance'
         return `<button data-action="level:${i}" class="level-card" ${locked ? 'disabled' : ''}>
-        ${landscapeCard(l, i, record.draft)}
+        ${landscapeCard(l, i, record.draft ?? other?.draft)}
         <div class="card-badge">${number(i + 1)}</div>
-        ${locked ? '<span class="lock">' + icon('LockKeyhole') + '</span>' : record.best ? '<span class="lock passed">' + icon('Check') + '</span>' : ''}
+        ${locked ? '<span class="lock">' + icon('LockKeyhole') + '</span>' : best ? '<span class="lock passed">' + icon('Check') + '</span>' : ''}
         <div class="details"><div class="row"><strong class="grow">${escape(l.name)}</strong>${l.span} m</div>
-        <div class="row small">${siteLabel(l)}<span class="grow"></span>${record.best ? '<span class="mint">Best ' + money(record.best.cost) + '</span>' : money(l.budget)}</div></div></button>`
+        <div class="row small">${siteLabel(l)}<span class="grow"></span>${best ? '<span class="mint">' + score + ' ' + money(best.cost) + '</span>' : money(l.budget)}</div></div></button>`
       })
       .join('')}</div>
   </div></div>`

@@ -49,19 +49,21 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Mountain Division | 13–18 | Brace against tremors, carry five ore wagons and lift a bridge from overhead towers. |
 | Grand Traverse | 19–24 | Open two channels at once, span 200 m and combine freight, shipping and an earthquake in the final crossing. |
 
-Each win unlocks the next crossing. Profiles that completed *The Catenary* in the original campaign have access to *Needle Run* in **Branch Lines**. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
+Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
 ## Clearance challenge
 
 Select **Clearance** on the main menu, level list, build screen or in the editor and choose **Enable clearance**. The challenge applies to campaign, sandbox and custom levels until you switch back or reload.
 
-After a reload, the main menu opens in Classic. Each saved campaign shows its last crossing. Choose **Resume Clearance** to return to your Clearance bridge with collisions enabled or **Resume Classic** to open your Classic bridge.
+After a reload, the main menu opens in Classic. Each mode shows its last crossing. Choose **Resume Clearance** to return to your Clearance bridge with collisions enabled or **Resume Classic** to open your Classic bridge.
 
 1. Follow the cyan guide along each lane. Red diamonds mark members that could catch a vehicle. You can see risks before placing a stroke.
 2. Click a diamond or open **Clearance** to inspect a risk end-on. Click the same diamond again to cycle through overlapping members. **Remove** cuts only the selected member. **Undo** restores it. The eye hides the guide while collisions stay active.
 3. Allow space for the bridge to bend. A car, truck, locomotive or wagon striking a beam, cable or hydraulic arm transfers load to the structure and fails the run. Use **Replay impact** to pause at contact and **Repair** to find that member in your intact design.
 
-Classic crossings you have unlocked are also available in Clearance. The first visit copies your Classic draft. After that, each mode keeps its own drafts, named designs, progress and records. **Saved designs → Copy here** brings a copy across. To switch back, use **Clearance → Use Classic** on the map or **Clearance → Change mode → Use Classic** while building.
+To make a campaign crossing easier, select **Switch to Classic** in the top right of the build screen. You stay on the same crossing and keep a copy of your bridge. If you already have a different Classic bridge, choose **Load Classic draft** or **Keep this bridge**. Keeping the current bridge saves your previous Classic draft under **Saved designs**.
+
+Each mode keeps its own drafts, named designs, best scores and replays. **Saved designs → Copy here** brings a copy across at any time.
 
 [![A red brace crossing the cyan train profile on Passing Trains](docs/clearance.jpg)](docs/clearance.md)
 

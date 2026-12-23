@@ -138,10 +138,13 @@ export class Game {
     return this.strike?.risks ?? this.plan?.inspect(this.builder.value) ?? []
   }
   get finishAvailable() {
+    if (this.mode !== 'campaign' || this.library.count !== campaign.length) return false
+    if (this.level === campaign.at(-1)) return true
+    if (this.formerBest !== undefined) return false
+    // The final missing win can complete a mixed campaign or a full run in one mode.
     return (
-      this.mode === 'campaign' &&
-      this.library.count === campaign.length &&
-      (this.level === campaign.at(-1) || (this.clearance && this.formerBest === undefined))
+      !this.library.alternate(this.level, 'campaign')?.best ||
+      campaign.every((_, i) => this.library.completed(i, this.library.ruleset))
     )
   }
   get tutorial() {
@@ -455,7 +458,7 @@ export class Game {
     this.intro = !this.tutorial && !this.record.intro && !this.record.best
     if (mode === 'campaign') this.library.last = campaign.indexOf(level)
   }
-  chooseRuleset(rules: Ruleset) {
+  chooseRuleset(rules: Ruleset, keepBridge = false) {
     if (this.sim || this.modal !== 'clearance' || this.library.ruleset === rules) return
     const initial =
       this.screen === 'build' && this.lens.side
@@ -466,15 +469,23 @@ export class Game {
     this.library.ruleset = rules
     this.showProfile = true
     if (this.screen === 'build') {
-      if (this.mode === 'campaign' && !this.library.unlocked(campaign.indexOf(this.level))) {
-        this.levels('campaign')
-        this.ui.notice('That crossing is still locked in Classic. Your Clearance draft is saved.')
-        return
-      }
       const current = this.builder
       current.clear()
       this.loadDraft(this.alternate)
       this.alternate = current
+      if (this.mode === 'campaign') {
+        if (keepBridge && rules === 'classic') {
+          const previous = this.builder.value
+          if (previous.edges.length) {
+            const variants = (this.record.variants ??= [])
+            const snapshot = JSON.stringify(previous)
+            if (!variants.some((v) => JSON.stringify(v.design) === snapshot))
+              variants.push({ name: 'Previous Classic draft', design: previous })
+          }
+          this.builder.commit(structuredClone(current.value))
+        }
+        this.intro = false
+      }
       if (initial && this.lens.view.height === initial.height && this.lens.view.focus.equals(initial.focus))
         this.lens.go(this.lens.setup(this.level, 'build', this.clearance))
       this.world.setDesign(this.builder.value)

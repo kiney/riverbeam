@@ -207,7 +207,8 @@ export class UI {
         return
       case 'enable-clearance':
       case 'use-classic':
-        g.chooseRuleset(id === 'enable-clearance' ? 'clearance' : 'classic')
+      case 'copy-to-classic':
+        g.chooseRuleset(id === 'enable-clearance' ? 'clearance' : 'classic', id === 'copy-to-classic')
         return
       case 'profile':
         g.inspectProfile(i || 0)
