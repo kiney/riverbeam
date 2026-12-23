@@ -1,0 +1,80 @@
+import { Box3, Vector3 as V } from 'three'
+import { rail, vehicleSpecs, type Group, type Material, type VehicleType } from './model'
+
+export type LandVehicle = Exclude<VehicleType, 'ship'> | 'wagon'
+export type Ruleset = 'classic' | 'clearance'
+
+// Vehicle model space: +X points towards the nose, Y = 0 is the bottom
+// of the tyres. A low chassis, a narrower roof and equipment have their
+// own bounds, so a mirror does not enlarge the whole roof.
+function band(back: number, front: number, bottom: number, top: number, halfWidth: number) {
+  return new Box3(new V(back, bottom, -halfWidth), new V(front, top, halfWidth))
+}
+const car = (rear: number, front: number, height: number) => [
+  band(-2.57, 2.58, 0, 1.15, 1.03),
+  band(-2.03, 2.03, 0, 0.9, 1.16),
+  band(0.82, 1.06, 1.1, 1.26, 1.17),
+  band(rear, front, 1.1, height, 0.86),
+]
+const engine = [
+  band(-5.95, 5.95, 0, 1.47, 2.21),
+  band(-5.5, 5.6, 1.42, 3.64, 2.1),
+  band(-5.47, 4.92, 3.64, 4, 2.025),
+  band(-4.9, 3.75, 4, 4.14, 1.06),
+  band(-2.78, -1.62, 4.13, 4.47, 0.66),
+]
+export const profiles: Record<LandVehicle, Box3[]> = {
+  car: car(-2.05, 1.26, 1.96),
+  sport: [...car(-1.48, 1.2, 1.76), band(-2.41, -2, 1.1, 1.42, 1.05)],
+  suv: car(-2.05, 1.26, 1.96),
+  van: car(-2.05, 1.74, 1.96),
+  truck: [
+    band(-5.1, 5.1, 0, 1.9, 1.21),
+    band(-5.08, 1.49, 1.9, 3.23, 1.21),
+    band(1.48, 4.55, 1.9, 2.91, 1.22),
+    band(4, 4.42, 2, 2.55, 1.44),
+  ],
+  train: engine,
+  express: engine,
+  freight: engine,
+  wagon: [band(-5.45, 5.45, 0, 1.47, 2.21), band(-5, 5, 1.34, 3.95, 2.08), band(-5, 5, 3.95, 4.24, 1.94)],
+}
+
+export const modelOffset = (type: VehicleType | 'wagon') =>
+  -vehicleSpecs[type].height / 2 + (rail(type) ? 0.08 : -0.15)
+
+export function routeOffset(group: Group) {
+  if (rail(group.type) || group.type === 'ship') return new V()
+  const yaw = (group.heading * Math.PI) / 2
+  return new V(-Math.round(Math.sin(yaw)), 0, Math.round(Math.cos(yaw))).multiplyScalar(2)
+}
+
+export function girderWidth(mat: Material, thin: boolean) {
+  return (thin ? 0.38 : 0.63) * (mat === 'heavy' ? 1.5 : 1)
+}
+// Enclose the web and flange corners in a rotation-independent tube.
+// Include the collar on a hydraulic ram, with a narrower exposed rod.
+type Section = { start: number; end: number; radius: number }
+const whole = (radius: number): Section[] => [{ start: 0, end: 1, radius }]
+const section = {
+  hydraulic: [
+    { start: 0, end: 0.55, radius: 0.48 },
+    { start: 0.55, end: 1, radius: 0.205 },
+  ],
+  main: whole(0.29),
+  cable: whole(0.135),
+}
+const steel = (heavy: boolean) =>
+  [false, true].map((thin) => whole(girderWidth(heavy ? 'heavy' : 'iron', thin) * Math.hypot(0.5, 0.455)))
+const plain = steel(false),
+  heavy = steel(true)
+export function memberSections(mat: Material, thin = false): readonly Section[] {
+  switch (mat) {
+    case 'cable':
+    case 'main':
+    case 'hydraulic':
+      return section[mat]
+    default:
+      return (mat === 'heavy' ? heavy : plain)[+thin]
+  }
+}

@@ -22,6 +22,7 @@ import {
   type Point,
 } from '../core/model'
 import type { Link, Structure } from '../physics/network'
+import { girderWidth } from '../core/profiles'
 import type { Simulation } from '../physics/simulation'
 import { disposeTree, group, Shape, vec } from './geometry'
 import { tracks } from './props'
@@ -226,7 +227,7 @@ export class BridgeView {
       }
     } else if (mat === 'main' || mat === 'cable')
       this.cables.line(a, b, mat === 'main' ? 0.58 : 0.27, color)
-    else this.beams.line(a, b, deck ? 0.85 : (thin ? 0.38 : 0.63) * (mat === 'heavy' ? 1.5 : 1), color)
+    else this.beams.line(a, b, deck ? 0.85 : girderWidth(mat, thin), color)
   }
   showDesign(showGhost = true) {
     for (const b of this.batches) b.mesh.count = 0

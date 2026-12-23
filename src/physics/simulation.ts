@@ -2,8 +2,11 @@ import { Vector3 as V } from 'three'
 import { clamp, type Design, type Level, type Point } from '../core/model'
 import { type Link, type Particle, STEP, Structure } from './network'
 import { Convoy, type Driver, type Impact, vehicleStep } from './vehicles'
+import type { Ruleset } from '../core/profiles'
+import { MemberContacts } from './clearance'
 
 export const SOLVER_VERSION = 1
+export const solverVersion = (rules: Ruleset) => (rules === 'clearance' ? 2 : SOLVER_VERSION)
 export type EventKind =
   | 'break'
   | 'collision'
@@ -43,12 +46,15 @@ export class Simulation {
   manualDrive?: 'open' | 'close'
   quake?: { start: number; strength: number; value: number }
   private bestDistance = Infinity
+  private members?: MemberContacts
   lastProgress = 0
   constructor(
     readonly level: Level,
     readonly design: Design,
+    readonly ruleset: Ruleset = 'classic',
   ) {
     this.bridge = new Structure(design)
+    if (ruleset === 'clearance') this.members = new MemberContacts(design)
   }
   get time() {
     return this.tick * STEP
@@ -60,7 +66,10 @@ export class Simulation {
     return !this.phase && this.requestTick >= 0
   }
   get stalled() {
-    return this.phase > 0 && !this.won && this.tick - this.lastProgress > 250
+    return this.phase > 0 && !this.won && !this.blocked && this.tick - this.lastProgress > 250
+  }
+  get blocked() {
+    return !!this.collision?.vehicle && !this.skipped
   }
   private record(kind: EventKind, link?: Link, extra?: Partial<SimEvent>) {
     const point = link ? new V().lerpVectors(link.a, link.b, 0.5) : undefined
@@ -76,7 +85,7 @@ export class Simulation {
     this.record('quake')
   }
   advance(skip = false) {
-    if (this.won) return
+    if (this.won || (this.blocked && !skip)) return
     if (skip) {
       this.skipped = true
       this.record('skip')
@@ -149,9 +158,10 @@ export class Simulation {
       this.phase,
       quake,
       this.driver,
-      !this.collision,
+      this.collision,
+      this.members,
     )
-    if (result.collision && !this.collision) {
+    if (result.collision) {
       const impact = result.collision
       this.collision = Object.assign(this.record('collision', impact.link), impact)
     }
@@ -168,7 +178,7 @@ export class Simulation {
       if (this.mechanism(this.manualDrive === 'open', this.bridge.splits.length === 0))
         this.manualDrive = undefined
     }
-    if (this.won) return
+    if (this.won || this.blocked) return
     if (this.waiting && this.tick > this.requestTick && this.tick % 50 === 0) {
       this.advance()
       return
@@ -193,7 +203,7 @@ export class Simulation {
   // An ordinary test has exactly one input. Replay from the immutable draft so the damaged
   // state and previous event list cannot leak into a new attempt.
   replay(until: number) {
-    const copy = new Simulation(this.level, this.design)
+    const copy = new Simulation(this.level, this.design, this.ruleset)
     copy.requestTick = this.requestTick
     for (let i = 0; i < until; i++) copy.step()
     return copy

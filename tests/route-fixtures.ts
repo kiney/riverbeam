@@ -3,8 +3,10 @@ import type { rig } from './fixtures'
 
 // Each reference uses the same paid, mirrored strokes as a player. These
 // blueprints help to tune the contracts and are excluded from the game.
-export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
+export function routeDesign(l: Level, tools: ReturnType<typeof rig>, clearance = false) {
   const { b, pen, line, road, truss, split } = tools
+  const wing = clearance ? -10 : 10
+  const chord = clearance ? -15 : 15
   function fan(mid: number, width: number, height: number) {
     pen.mat = 'iron'
     for (const x of [mid - width, mid, mid + width]) line(x, 0, mid, height)
@@ -37,7 +39,7 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
   }
   function gate(start: number) {
     split(start + 30)
-    for (const x of [start + 15, start + 45]) fan(x, 15, 10)
+    for (const x of [start + 15, start + 45]) fan(x, 15, wing)
     pen.mat = 'hydraulic'
     line(start + 5, -15, start + 15, 0)
     line(start + 55, -15, start + 45, 0)
@@ -45,17 +47,17 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
   switch (l.id) {
     case 'needle':
       road(20)
-      fan(20, 20, 10)
+      fan(20, 20, wing)
       break
     case 'millstone':
       deck(0, 30, 15)
       deck(30, 70, 20)
-      bays(0, 30, 15, 15)
-      bays(30, 70, 20, 15)
+      bays(0, 30, 15, chord)
+      bays(30, 70, 20, chord)
       break
     case 'downwind':
       deck(0, 45, 15, 'steel')
-      truss(15, 15, 'steel')
+      truss(15, chord, 'steel')
       break
     case 'kingfisher':
       road(20)
@@ -64,7 +66,7 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
     case 'slipway':
       road(15)
       split(30)
-      fan(15, 15, 10)
+      fan(15, 15, wing)
       pen.mat = 'hydraulic'
       line(5, -15, 15, 0)
       line(40, -15, 30, 0)
@@ -72,7 +74,7 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
     case 'junction':
       pen.both = true
       road(15)
-      truss(15, 17.5)
+      truss(15, clearance ? -15 : 17.5)
       break
     case 'shale':
       road(15)
@@ -86,23 +88,25 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>) {
       stays(0, 40, [20, 40])
       stays(100, 20, [60, 80])
       break
-    case 'box':
+    case 'box': {
+      const top = clearance ? 17.5 : 15
       road(15)
       pen.mat = 'heavy'
       for (const x of [0, 15, 30]) {
-        line(x, 0, 20, 15)
-        line(75 - x, 0, 55, 15)
+        line(x, 0, 20, top)
+        line(75 - x, 0, 55, top)
       }
-      line(20, 15, 37.5, 15)
-      line(37.5, 15, 55, 15)
-      line(30, 0, 37.5, 15)
-      line(45, 0, 37.5, 15)
+      line(20, top, 37.5, top)
+      line(37.5, top, 55, top)
+      line(30, 0, 37.5, top)
+      line(45, 0, 37.5, top)
       break
+    }
     case 'beacon':
       road(15)
       split(30)
-      fan(15, 15, 10)
-      fan(45, 15, 10)
+      fan(15, 15, wing)
+      fan(45, 15, wing)
       pen.mat = 'hydraulic'
       pen.push = false
       line(5, 15, 15, 0)

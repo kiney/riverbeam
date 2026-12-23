@@ -44,15 +44,16 @@ export function rig(l: Level) {
 
 export function reference(i: number, variation = '') {
   const l = structuredClone(campaign[i])
+  const clearance = variation === 'clearance'
   if (i === 5 && variation === 'broken') for (const a of l.anchors) if (a.y === 30) a.y = 35
   const tools = rig(l)
   const { b, pen, line, road, truss } = tools
-  if (i >= 6) routeDesign(l, tools)
+  if (i >= 6) routeDesign(l, tools, clearance)
   switch (i) {
     case 0:
       road(10)
-      if (variation === 'fan') {
-        for (let x = 0; x <= 30; x += 10) line(x, 0, 15, 5)
+      if (variation === 'fan' || clearance) {
+        for (let x = 0; x <= 30; x += 10) line(x, 0, 15, clearance ? -5 : 5)
       } else if (variation !== 'bare') truss(10, variation === 'low' ? 5 : 10)
       break
     case 1:
@@ -67,7 +68,8 @@ export function reference(i: number, variation = '') {
     case 3:
       road(15)
       if (variation !== 'solid') tools.split(30)
-      for (const x of [15, 45]) for (const offset of [-15, 0, 15]) line(x + offset, 0, x, 10)
+      for (const x of [15, 45])
+        for (const offset of [-15, 0, 15]) line(x + offset, 0, x, clearance ? -10 : 10)
       if (variation !== 'no drive') {
         pen.mat = 'hydraulic'
         pen.push = variation !== 'pull'
@@ -76,6 +78,12 @@ export function reference(i: number, variation = '') {
       }
       break
     case 4: {
+      if (clearance) {
+        pen.both = true
+        road(15)
+        truss(15, -12.5)
+        break
+      }
       const height = variation === 'tall' ? 17.5 : 15
       road(15)
       truss(15, height)

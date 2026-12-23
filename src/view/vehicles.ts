@@ -1,5 +1,6 @@
 import { Group, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V } from 'three'
-import { rail, vehicleSpecs, type VehicleType } from '../core/model'
+import { rail, type VehicleType } from '../core/model'
+import { modelOffset } from '../core/profiles'
 import { Wake } from './wake'
 import type { Vehicle } from '../physics/vehicles'
 import { Shape, random, tint, vec, TAU } from './geometry'
@@ -565,7 +566,7 @@ export class VehicleModel {
     if (this.shade) this.shade.visible = body.contacts >= 2 && body.up.y > 0.72
     const pos = this.group.position.set(0, 0, 0)
     for (const p of body.points) pos.addScaledVector(p.prev, (1 - alpha) / 8).addScaledVector(p, alpha / 8)
-    pos.addScaledVector(body.up, -vehicleSpecs[body.type].height / 2 - (body.onRail ? -0.08 : 0.15))
+    pos.addScaledVector(body.up, modelOffset(body.type))
     this.matrix.makeBasis(new V().copy(body.rear).negate(), body.up, body.side)
     this.group.quaternion.setFromRotationMatrix(this.matrix)
     this.spin(body.travel)

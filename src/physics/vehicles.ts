@@ -1,6 +1,8 @@
 import { Vector3 as V } from 'three'
 import { clamp, rail, vehicleSpecs, type VehicleType, type Group, type Level } from '../core/model'
 import { terrainHit } from '../core/terrain'
+import { routeOffset, type LandVehicle } from '../core/profiles'
+import type { MemberContacts } from './clearance'
 import {
   integrate,
   Link,
@@ -175,7 +177,7 @@ export class Convoy extends Network {
       0,
       -Math.round(Math.sin((heading * Math.PI) / 2)),
     )
-    const offset = new V(rear.z, 0, -rear.x).multiplyScalar(rail(type) || type === 'ship' ? 0 : 2)
+    const offset = routeOffset(group)
     this.targets = points.map((p) => new V().copy(p).add(offset))
     const start = this.targets[0].clone()
     const center = start.clone()
@@ -233,6 +235,7 @@ export class Convoy extends Network {
 }
 
 export interface Impact {
+  vehicle?: LandVehicle
   link: Link
   point: V
   hull: V[]
@@ -273,7 +276,8 @@ export function vehicleStep(
   phase: number,
   quake = 0,
   driver?: Driver,
-  captureImpact = true,
+  previousImpact?: Impact,
+  members?: MemberContacts,
 ) {
   if (!traffic.length) return {}
   bridge.snapshot()
@@ -291,8 +295,9 @@ export function vehicleStep(
     }
     bodyContact(body.center, body.points, bridge.decks)
     if (body.type === 'ship')
-      collision = shipContact(body, bridge, captureImpact && !collision) ?? collision
+      collision = shipContact(body, bridge, !previousImpact && !collision) ?? collision
   }
+  if (members) collision = members.resolve(bodies, bridge, !previousImpact?.vehicle) ?? collision
   bridge.snapshot()
   for (const g of traffic) g.snapshot()
   for (const g of traffic) g.respond(l, bridge, g === traffic[0] ? driver : undefined)
