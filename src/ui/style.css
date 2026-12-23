@@ -773,10 +773,30 @@ button.start {
   width: 27px;
   color: var(--muted);
 }
-.lane {
+#ui > .build-side {
   position: absolute;
   top: 92px;
+  bottom: 150px;
   left: var(--gap);
+  width: 244px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  pointer-events: none;
+}
+.build-side > * {
+  pointer-events: auto;
+  flex: none;
+}
+.build-side .advanced {
+  position: static;
+  transform: none;
+  flex-shrink: 1;
+  min-height: 0;
+  max-height: none;
+}
+.lane {
   gap: 1px;
 }
 .lane button {
@@ -876,9 +896,6 @@ button.start {
   transform: translateX(-50%);
 }
 .return-editor {
-  position: absolute;
-  left: var(--gap);
-  top: 95px;
   padding: 12px;
 }
 .return-editor:hover:not(:disabled) {
@@ -1396,6 +1413,10 @@ summary {
     font-size: 12px;
     padding: 5px;
   }
+  #ui:has(.build-side) > .lesson {
+    left: calc(50% + 92px);
+    max-width: calc(100vw - 380px);
+  }
 }
 @media (max-height: 740px) {
   :root {
@@ -1409,6 +1430,19 @@ summary {
   }
   .build-tools {
     bottom: 42px;
+  }
+  #ui > .build-side {
+    top: 77px;
+    bottom: 134px;
+    gap: 7px;
+  }
+  .build-side .advanced {
+    padding: 9px;
+    gap: 5px;
+  }
+  .build-side .advanced button {
+    min-height: 28px;
+    padding-block: 4px;
   }
   .statusbar {
     height: 30px;
@@ -1505,8 +1539,8 @@ summary {
   .test-tools .stats {
     min-width: 115px;
   }
-  .lane {
-    flex-direction: column;
+  #ui > .build-side {
+    bottom: 202px;
   }
 }
 #ui > .lesson {

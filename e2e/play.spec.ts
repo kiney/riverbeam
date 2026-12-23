@@ -278,6 +278,33 @@ async function sandbox(page: Page, i: number) {
   await cmd(page, 'level:' + i)
   await cmd(page, 'dismiss')
 }
+test('compact desktops keep both tracks and the left anchor usable with build planes open', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 })
+  await sandbox(page, 4)
+  const anchorX = () => page.evaluate(() => window.riverbeam.lens.project({ x: 0, y: 0, z: 10 }).x)
+  const initial = await anchorX()
+  await cmd(page, 'rules')
+  await cmd(page, 'rule:allTools')
+  await cmd(page, 'close')
+  await cmd(page, 'detail')
+  await cmd(page, 'lane-back')
+  await chain(page, [
+    [0, 0],
+    [15, 0],
+  ])
+  await expect(page.locator('.money')).toContainText('$450')
+  await cmd(page, 'lane-front')
+  await chain(page, [
+    [0, 0],
+    [15, 0],
+  ])
+  await expect(page.locator('.money')).toContainText('$675')
+  await page.locator('.advanced [data-action="detail"]').click()
+  await expect(page.locator('.advanced')).toHaveCount(0)
+  expect(await anchorX()).toBeCloseTo(initial)
+})
 test('sandbox rules, paused single ticks and manual phase changes stay outside the campaign', async ({
   page,
 }) => {

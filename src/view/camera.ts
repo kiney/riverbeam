@@ -26,8 +26,9 @@ export class Lens {
   follow = -1
   inside = false
   offset = 0
+  drawingInset = 0
   get scale() {
-    return this.height / this.view.height
+    return (this.height * (1 - this.drawingInset)) / this.view.height
   }
   get side() {
     return this.view.pitch === 0 && this.view.yaw === 0
@@ -166,12 +167,12 @@ export class Lens {
     const z = -(2 * w + k * (near + far)) / (far - near),
       b = near * z - w - k * near
     c.projectionMatrix.set(
-      2 / (v.height * this.aspect),
+      (2 * (1 - this.drawingInset)) / (v.height * this.aspect),
       0,
       -k * this.offset,
       w * this.offset,
       0,
-      2 / v.height,
+      (2 * (1 - this.drawingInset)) / v.height,
       0,
       0,
       0,

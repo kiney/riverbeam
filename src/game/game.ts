@@ -169,7 +169,17 @@ export class Game {
   resize() {
     this.world.resize()
     this.overlay.resize()
-    this.lens.offset = this.screen === 'edit' ? Math.min(0.48, 346 / innerWidth) : 0
+    this.fitPanels()
+    if (this.screen === 'build') this.builder.move(this.builder.cursor, this.lens)
+  }
+  fitPanels() {
+    // Reserve drawing space without mutating the saved zoom or pan.
+    const inset = this.screen === 'build' && this.builder.advanced ? Math.min(0.4, 268 / innerWidth) : 0
+    const offset = this.screen === 'edit' ? Math.min(0.48, 346 / innerWidth) : inset
+    if (inset === this.lens.drawingInset && offset === this.lens.offset) return
+    this.lens.offset = offset
+    this.lens.drawingInset = inset
+    this.lens.sync()
     if (this.screen === 'build') this.builder.move(this.builder.cursor, this.lens)
   }
   private frame = (now: number) => {

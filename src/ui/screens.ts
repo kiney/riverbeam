@@ -176,8 +176,14 @@ function build(g: Game) {
       : p.road === 'on'
         ? 'Road mode'
         : 'Auto road'
-  return `${b.advanced ? detail(g) : ''}
+  return `${
+    g.playtest || lane || b.advanced
+      ? `<div class="build-side">
+    ${g.playtest ? button('return', 'Back to editor', 'ArrowLeft', 'dock return-editor') : ''}
     ${lane ? `<div class="row dock lane">${button('lane-front', 'Front track', 'Layers', b.z === 10 ? 'active' : '')}${button('lane-back', 'Back track', 'Layers', b.z === 0 ? 'active' : '')}</div>` : ''}
+    ${b.advanced ? detail(g) : ''}</div>`
+      : ''
+  }
     <div class="build-tools">
       <div class="row dock history">${tool('undo', 'Undo2', 'Undo · ' + g.key('undo'), false, !b.canUndo)}${tool('redo', 'Redo2', 'Redo · ' + g.key('redo'), false, !b.canRedo)}<i></i>${tool('clear', 'Trash2', 'Clear bridge', false, !b.value.edges.length)}</div>
       <div class="row dock materials">${order}${allowance(l, 'hydraulic', b.rules) ? button('split', 'Split', 'Split', 'material ' + (b.split ? 'chosen' : ''), false, 'Split joint · ' + g.key('split')) : ''}</div>
@@ -188,7 +194,7 @@ function build(g: Game) {
       <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.split ? 'Click a joint to split or join · Right-click to finish' : b.curveEnd ? 'Click to set sag · Right-click to cancel' : p.mat === 'main' ? (b.start ? 'Choose the other end' : 'Choose a starting joint') : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
       <span>Scroll to zoom</span></div>
     ${b.selection.length || b.pasting ? `<div class="row dock selection">${b.pasting ? button('flip', 'Flip', 'FlipHorizontal2', 'soft') : button('copy', 'Copy', 'Copy', 'soft') + button('delete', 'Delete', 'Trash2', 'soft')}${tool('cancel', 'X', 'Cancel')}</div>` : ''}
-    ${g.playtest ? button('return', 'Back to editor', 'ArrowLeft', 'dock return-editor') : ''}`
+    `
 }
 export function phaseLabel(g: Game) {
   const s = g.sim!,

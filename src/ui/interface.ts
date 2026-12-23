@@ -69,6 +69,7 @@ export class UI {
   }
   render() {
     const g = this.game
+    g.fitPanels()
     this.tooltip.hidden = true
     g.world.dirty = true
     const authorScroll = $('.author-body')?.scrollTop ?? 0
