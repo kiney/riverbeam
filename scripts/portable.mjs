@@ -17,7 +17,8 @@ const [output] = await build({
 const js = output.output.find((o) => o.type === 'chunk').code
 const css = output.output.find((o) => o.type === 'asset' && o.fileName.endsWith('.css')).source
 const icon = (await readFile('public/mark.svg')).toString('base64')
-const notices = await readFile('public/THIRD_PARTY_NOTICES.txt', 'utf8')
+const license = await readFile('LICENSE', 'utf8')
+const notices = 'Riverbeam\n' + license + '\n' + (await readFile('public/THIRD_PARTY_NOTICES.txt', 'utf8'))
 const source = await readFile('index.html', 'utf8')
 const page = source
   .replaceAll('/mark.svg', 'data:image/svg+xml;base64,' + icon)
@@ -34,6 +35,7 @@ const page = source
       '</pre></template></body>',
   )
 await mkdir('dist', { recursive: true })
+await writeFile('dist/LICENSE', license)
 await writeFile('dist/Riverbeam.html', page)
 console.log(
   'Portable build written to dist/Riverbeam.html (' + Math.round(Buffer.byteLength(page) / 1024) + ' KiB)',

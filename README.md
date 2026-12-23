@@ -2,9 +2,9 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with WebGL 2. Open **`dist/Riverbeam.html`** after building to play offline, or serve the whole `dist/` folder for a regular web installation. The game uses a mouse and keyboard, local saves, English text and synthesized sound effects. It has no music, account service or WebGPU dependency.
+Riverbeam is a single-player bridge builder for desktop browsers. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
-Choose **Start campaign** for a guided first crossing. **Sandbox** makes all six crossings available immediately and keeps experiments separate from campaign records. **Level editor** lets you create a valley, schedule traffic, prove a solution and share the challenge.
+Open **`dist/Riverbeam.html`** after building. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
 ![Riverbeam start screen with a steam train crossing the river on an iron arch bridge](docs/riverbeam.jpg)
 
@@ -24,8 +24,8 @@ npm run build
 npm run preview
 ```
 
-- **Standalone** — Open `dist/Riverbeam.html` directly. The document includes the game, styles, fonts, icon and dependency notices. It needs no server or network connection.
-- **Web** — Serve `dist/index.html` alongside `assets/`, `mark.svg` and `THIRD_PARTY_NOTICES.txt`. Relative URLs allow deployment in a subdirectory. A production server only has to serve static files.
+- **Standalone** — Open `dist/Riverbeam.html` directly to play offline. The file includes the game, fonts and licenses.
+- **Web** — Serve the static files in `dist/`. Relative URLs allow deployment in a subdirectory.
 
 The browser stores drafts, named variants, best runs, settings and custom levels under `riverbeam:1` in local storage. Use the same browser profile and address to resume. Browsers can isolate local files, different paths, ports and web origins. Moving the standalone file may change which saves are visible. If storage is blocked or full, new changes stay in the current tab.
 
@@ -62,7 +62,7 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Return to the draft during a test, open the menu while idle | Esc |
 | Field guide | H or ? |
 
-Under **Settings**, rebind shortcuts, increase grid contrast, reduce motion, adjust volume or choose a lighter graphics mode. Some desktop browsers reserve system shortcuts. The corresponding tools are also on screen. If the graphics context is interrupted, the game suspends the simulation and resumes after WebGL recovers.
+Under **Settings**, rebind shortcuts, increase grid contrast, reduce motion, adjust volume or choose a lighter graphics mode. On-screen controls give you access to tools when the browser reserves a shortcut.
 
 ### Space, traffic and loads
 
@@ -70,7 +70,7 @@ The drawing grid stands in a vertical plane. One stroke normally creates the mir
 
 Red solid lines indicate compression, blue dashed lines indicate tension. Hover over a member to read its current and peak utilization. **Peak** includes the empty bridge and every traffic phase. A marked split shows both attachment groups before testing. During closing, the gap in centimetres identifies joints that have yet to lock.
 
-In **Sandbox**, the sliders open build rules or test experiments. Allow more materials or remove the budget limit independently. In the experiment panel, Shift-drag a free joint, trigger an earthquake with K, drive with U and WASD, hold phases with M, operate hydraulics with 8 / 9 or advance with 0. A forced advance is marked as a skipped test. Sandbox runs never unlock campaign levels.
+In **Sandbox**, the sliders open build rules or test experiments. Allow more materials or remove the budget limit independently. In the experiment panel, Shift-drag a free joint, trigger an earthquake with K, drive with U and WASD, hold phases with M, operate hydraulics with 8 / 9 or advance with 0. A forced advance is marked as a skipped test. Sandbox keeps its own drafts and rules separate from the campaign.
 
 ### Level editor
 
@@ -94,10 +94,12 @@ See [validation and design choices](docs/validation.md) for measured differences
 
 ## Project layout
 
-- `src/core/` contains the six crossings, level format, terrain, construction limits, pricing and edit history.
+- `src/core/` contains the campaign, level format, terrain, construction limits, pricing and edit history.
 - `src/physics/` contains the fixed-step simulation, particle networks, contacts, vehicles, moving joints and phase rules.
-- `src/view/` contains procedural landscapes and models, WebGL rendering, camera controls and drawing overlays.
+- `src/view/` contains procedural landscapes and models, 3D rendering, camera controls and drawing overlays.
 - `src/game/` and `src/ui/` contain the tutorial, input, menus, editor, profiles, audio and replay handling.
 - `tests/`, `e2e/` and `scripts/` contain browser and solver tests, calibration tools and the portable build.
 
-The game generates its landscapes, bridge components, vehicles, illustrations and audio locally. [Third-party notices](public/THIRD_PARTY_NOTICES.txt) cover Three.js, Lucide, Manrope and Barlow Condensed.
+## License
+
+Riverbeam is distributed under the [Apache License 2.0](LICENSE). See the [third-party notices](public/THIRD_PARTY_NOTICES.txt) for Three.js, Lucide, Manrope and Barlow Condensed.
