@@ -108,6 +108,12 @@ On a central island, panels can rotate down from both sides of the same landing.
 | --- | --- |
 | [![Folded road in front of the left bank](riverbank.jpg)](riverbank.jpg) | [![Rails and sleepers on a folded span beside the central island](island.jpg)](island.jpg) |
 
+### Title train
+
+The [passenger cars](../src/view/vehicles.ts) have a single surface at each end, split into paint bands. The green and cream panels meet at 2.485 m above the model origin. A 43 cm overlap used to make the visible color alternate as the train moved. A [ray test](../tests/landscape.test.ts) checks ten heights at both ends of a coach and of the locomotive’s coal tender, including the seam with the underframe.
+
+For a motion check, Chromium rendered 96 frames of the same pass at 30 Hz. Sampling four heights at nine points across each of two moving coach ends gave 2,066 switches between green and cream before the repair and zero afterward. Both runs used software WebGL.
+
 ## Browser coverage
 
 The [browser tests](../e2e/play.spec.ts) build all 24 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level in both modes from a local file with networking disabled. Only the development server exposes the test handle.

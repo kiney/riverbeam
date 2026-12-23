@@ -198,13 +198,38 @@ function truck(s: Shape) {
     for (let i = 0; i < 8; i++) s.box(-4.4 + i * 0.77, 2.06, z, 0.06, 2.34, 0.04, 0xa9aea9)
   }
 }
+// The title train has two-tone coaches. Join the paint bands along a
+// shared row of vertices so the end walls have only one surface at any
+// height, even when viewed nearly edge-on between the moving cars.
+function carriageBody(s: Shape, length: number, coach: boolean) {
+  const x = length / 2
+  const ring = (y: number) => [vec(-x, y, -2), vec(x, y, -2), vec(x, y, 2), vec(-x, y, 2)]
+  let base = ring(1.05)
+  s.quad(base[0], base[1], base[2], base[3], 0x233640)
+  const band = (top: number, color: number) => {
+    const rim = ring(top)
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      s.quad(base[i], rim[i], rim[j], base[j], color)
+    }
+    base = rim
+  }
+  band(1.47, 0x233640)
+  if (coach) band(2.485, 0x175c5d)
+  const paint = coach ? cream : 0x242c32
+  band(coach ? 4.235 : 3.27, paint)
+  s.quad(base[0], base[3], base[2], base[1], paint)
+}
+
 function train(s: Shape, type: Type, index: number) {
   const isCoach = type === 'coach',
-    isWagon = type === 'wagon' || isCoach || type === 'tender'
+    titleCar = isCoach || type === 'tender',
+    isWagon = type === 'wagon' || titleCar
   const color = type === 'express' ? 0x178e9b : type === 'freight' ? 0xb54635 : 0xef9127
   const l = isWagon ? 10 : 11
-  s.box(0, 0.86, 0, l, 0.49, 2.95, 0x35343a)
-  s.box(0, 1.26, 0, l, 0.42, 4, 0x233640)
+  s.box(0, 0.86, 0, titleCar ? l - 0.2 : l, 0.49, 2.95, 0x35343a)
+  if (titleCar) carriageBody(s, l, isCoach)
+  else s.box(0, 1.26, 0, l, 0.42, 4, 0x233640)
   // Couplers, buffers and two axles per bogie.
   for (const end of [-1, 1]) {
     s.box(end * (l / 2 + 0.12), 0.92, 0, 0.66, 0.5, 0.61, 0x141d25)
@@ -329,8 +354,6 @@ function train(s: Shape, type: Type, index: number) {
     }
     s.box(3.35, 4.06, 0, 0.7, 0.145, 2.11, 0x596568)
   } else if (isCoach) {
-    s.box(0, 2.14, 0, 10, 1.55, 3.98, 0x175c5d)
-    s.box(0, 3.36, 0, 10, 1.75, 4, cream)
     for (const z of [-2, 2]) {
       for (let x = -4; x < 4.2; x += 1.36) {
         s.box(x, 3.3, z, 1.09, 1.26, 0.1, 0x4e3e39)
@@ -339,13 +362,13 @@ function train(s: Shape, type: Type, index: number) {
       }
       s.box(0, 2.17, z, 9.98, 0.14, 0.1, 0xe9a957)
       s.box(0, 1.63, z, 9.98, 0.06, 0.09, 0xefb85f)
-      s.box(4.01, 2, z, 1.03, 0.72, 0.11, 0x143a42)
+      // Bring the door panel clear of the two brass stripes.
+      s.box(4.01, 2, z * 1.02, 1.03, 0.72, 0.11, 0x143a42)
     }
     s.box(0, 4.3, 0, 10.36, 0.42, 4.35, rubber)
     s.box(0, 4.52, 0, 9.9, 0.25, 3.2, 0x434949)
     for (const x of [-3.6, 0, 3.6]) s.box(x, 4.71, 0, 0.51, 0.19, 1.53, 0x485459)
   } else if (type === 'tender') {
-    s.box(0, 2.27, 0, 10, 2, 4, 0x242c32)
     const r = random(65)
     for (let i = 0; i < 24; i++) s.rock(r(-4, 4), 3.12, r(-1.5, 1.5), 1.6, r(0.72, 2), 1.5, 0x262933, r, 5)
     for (const z of [-2, 2]) s.box(0, 2.25, z, 9, 0.09, 0.06, 0xf2bc62)

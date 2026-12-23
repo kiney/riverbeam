@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Group, Raycaster, Vector3 } from 'three'
+import { Group, Mesh, Raycaster, Vector3 } from 'three'
 import { exportLevel, readLevel, useTemplate } from '../src/core/author'
 import { campaign } from '../src/core/levels'
 import type { Level } from '../src/core/model'
@@ -8,7 +8,31 @@ import { Simulation } from '../src/physics/simulation'
 import { Landscape } from '../src/view/landscape'
 import { bankX, pylon } from '../src/view/banks'
 import { disposeTree, Shape } from '../src/view/geometry'
+import { VehicleModel } from '../src/view/vehicles'
 import { rig } from './fixtures'
+
+test('the title train has a single painted surface at both ends of each carriage', () => {
+  for (const type of ['coach', 'tender'] as const) {
+    const { group } = new VehicleModel(type)
+    group.updateMatrixWorld()
+    // Sample both sides of the sill and paint seam, off the triangle
+    // diagonals. Two end faces at the same depth flicker during motion.
+    for (const end of [-1, 1]) {
+      for (const y of [1.08, 1.36, 1.46, 1.48, 2.48, 2.49, 2.65, 2.8, 2.91, 3.02]) {
+        const ray = new Raycaster(new Vector3(6 * end, y, 0.73), new Vector3(-end, 0, 0), 0, 1.01)
+        const hits = ray.intersectObject(group)
+        assert.equal(hits.length, 1, `${type} at end ${end}, height ${y}`)
+        const { object, face, distance } = hits[0]
+        assert.ok(object instanceof Mesh && face && Math.abs(distance - 1) < 1e-5)
+        if (type === 'coach' && y > 1.47) {
+          const color = object.geometry.getAttribute('color')
+          assert.equal(color.getX(face.a) > color.getZ(face.a), y > 2.485)
+        }
+      }
+    }
+    disposeTree(group)
+  }
+})
 
 test('both cliff meshes leave space behind the folded road deck and rail sleepers', () => {
   for (const [index, section] of [
