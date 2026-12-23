@@ -103,7 +103,7 @@ function controls(g: Game) {
     case 'anchors':
       return `
       <h3>Fixed anchors</h3><p>Click a grid point to place an anchor. Right-click to remove it. Only anchors support new beams.</p>
-      ${numberField('w.mirrorZ', 'Drawing plane Z', w.mirrorZ, -100, 100, 5)}
+      ${numberField('w.mirrorZ', 'Drawing plane Z', w.mirrorZ, -500, 500, 5)}
       ${toggle('pair', 'Mirror across lane', w.mirror, 'Add a second anchor 10 m behind the first.')}
       ${
         l.anchors.length

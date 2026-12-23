@@ -85,6 +85,34 @@ test('personal records survive edits and are separate from practice', () => {
   assert.equal(lib.draft(l, 'campaign'), a)
   assert.equal(lib.draft(l, 'sandbox').edges.length, 0)
 })
+test('long picking rays traverse multiple grid diagonals in either direction', () => {
+  const l = newLevel()
+  for (const sign of [-1, 1]) {
+    const n = new Vector3()
+    const t = terrainHit(l, point(-400, 900, 600 * sign), point(100, -1000, -800 * sign), n)
+    assert.ok(Math.abs(t - 0.9) < 1e-8)
+    assert.equal(n.y, 1)
+  }
+})
+test('an offset lane and its anchors fit the drafting and test cameras at custom depths', () => {
+  const l = newLevel()
+  for (const a of l.anchors) a.z += 415
+  l.anchors.push(point(-40, 35, 420), point(80, 35, 420))
+  const lens = new Lens()
+  lens.width = 1280
+  lens.height = 720
+  for (const mode of ['build', 'test'] as const) {
+    lens.go(lens.setup(l, mode))
+    for (const a of l.anchors) {
+      const p = lens.project(a)
+      assert.ok(p.visible && p.x > 0 && p.x < lens.width && p.y > 0 && p.y < lens.height)
+      assert.ok(lens.plane(p.x, p.y, a.z).distanceTo(a) < 1e-5)
+    }
+  }
+  lens.go(lens.setup(l, 'build'))
+  lens.zoom(-3)
+  assert.ok(lens.project(point(30, 0, 500)).visible)
+})
 test('screen picking inverts side and orbit projection and zoom keeps the cursor fixed', () => {
   const l = new Lens()
   l.width = 1280

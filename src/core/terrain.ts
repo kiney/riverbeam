@@ -41,7 +41,11 @@ export function terrainHit(l: Level, start: Point, delta: Point, n: Vector3) {
   let tx = boundary(start.x, delta.x),
     tz = boundary(start.z, delta.z),
     td = boundary(start.x - start.z, delta.x - delta.z)
-  for (let i = 0; i < 100; i++) {
+  // Editor picking rays may cross hundreds of grid cells. For each family
+  // of lines the number of crossings is bounded by the projected length.
+  const crossings = 4 + (Math.abs(delta.x) + Math.abs(delta.z) + Math.abs(delta.x - delta.z)) / cellSize
+  const limit = Math.min(8192, crossings)
+  for (let i = 0; i < limit; i++) {
     const end = Math.min(1, tx, tz, td)
     const b = start.y + end * delta.y - elevation(l, start.x + end * delta.x, start.z + end * delta.z)
     if (b <= 0 && b < h) {

@@ -40,16 +40,23 @@ export class Lens {
   }
   setup(l: Level, mode: 'build' | 'test' | 'edit'): View {
     const top = Math.max(0, ...l.anchors.map((a) => a.y))
-    const bottom = Math.min(0, ...l.anchors.map((a) => Math.max(a.y, -70)))
-    const width = Math.max(l.span + 34, l.span * 1.35)
+    const bottom = Math.min(0, ...l.anchors.map((a) => a.y))
+    const left = Math.min(0, ...l.anchors.map((a) => a.x))
+    const right = Math.max(l.span, ...l.anchors.map((a) => a.x))
+    const near = l.anchors.length ? Math.max(...l.anchors.map((a) => a.z)) : 5
+    const far = l.anchors.length ? Math.min(...l.anchors.map((a) => a.z)) : -5
+    const depth = near - far
+    const width = Math.max(right - left + 34, (right - left) * 1.35)
     const h = Math.max(40, (top - bottom + 24) * 1.25, width / this.aspect)
-    const center = vec(l.span / 2, Math.max(3, top / 2) + bottom * 0.45, 0)
+    const center = vec((left + right) / 2, Math.max(3, top / 2) + bottom * 0.45, (near + far) / 2)
     const lift = l.phases.some((p) => p.type === 'open')
     if (mode === 'test' && lift) center.y = Math.max(center.y, l.span * 0.089)
     if (mode === 'test')
       return {
         focus: center,
-        height: Math.max(h, (l.span + 57) / this.aspect, lift ? l.span * 1.24 : 0),
+        height:
+          Math.max(h, (right - left + 57) / this.aspect, lift ? l.span * 1.24 : 0) +
+          Math.max(0, depth - 20) * 0.84,
         pitch: 0.33,
         yaw: 0.38,
         perspective: 1,
@@ -74,7 +81,7 @@ export class Lens {
         xb = Math.max(l.span, ...l.anchors.map((a) => a.x))
       const ya = Math.min(0, ...l.anchors.map((a) => a.y)),
         yb = Math.max(0, ...l.anchors.map((a) => a.y))
-      target.focus.set((xa + xb) / 2, (ya + yb) / 2, 0)
+      target.focus.set((xa + xb) / 2, (ya + yb) / 2, target.focus.z)
       target.height = Math.max(65, (yb - ya + 20) * 1.44, (xb - xa + 26) / aspect)
     } else if (section === 'vehicles' || section === 'phases') {
       const positions = l.groups.flatMap((g) => {
@@ -152,7 +159,9 @@ export class Lens {
     const w = 1 - blend,
       k = blend / radius
     c.far = Math.max(1400, radius * 2.7)
-    const near = c.near,
+    // The side drafting plane can pass behind the nominal camera when
+    // zooming in on a deep level. Orthographic rays have no eye singularity.
+    const near = !blend && this.side ? -1050 : c.near,
       far = c.far
     const z = -(2 * w + k * (near + far)) / (far - near),
       b = near * z - w - k * near
