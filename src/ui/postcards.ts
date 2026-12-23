@@ -6,34 +6,128 @@ import { random } from '../view/geometry'
 // a card comes from the current player's saved draft in this mode.
 const hex = (v: number) => '#' + v.toString(16).padStart(6, '0')
 function engine(g: Group) {
-  const shape = rail(g.type)
-    ? '<path d="M1 0v-12h14v2h18v2h5v8Z"/><path d="M-21 -10H-1V0H-21Z" fill="#584739"/><path d="M25 -10v-4h5v4" fill="#172f34"/>'
+  const train = rail(g.type)
+  const paint =
+    g.type === 'express'
+      ? '#3ccbc1'
+      : g.type === 'freight'
+        ? '#d34e35'
+        : g.type === 'sport'
+          ? '#ff7a24'
+          : g.type === 'suv'
+            ? '#8ebc58'
+            : '#f39234'
+  const shape = train
+    ? `<path fill="#675545" d="M-21 -10H-1V-1H-21Z"/><path d="M-4 -9v7M-9 -9v7M-14 -9v7" stroke-width=".8"/>
+       <path d="M1 -1V-12H38L43 -7V-1Z"/><path fill="#364451" d="M1 -11v-2h10v-1h5v1h23v2Z"/>
+       <path d="M1 -3H43M0 0H44" stroke-width="2"/><path d="M2 -5H42" stroke="#ffeabe" stroke-width="1.1"/>
+       <path fill="#183949" d="M31 -10H38L40 -7H31Z"/><path d="M35 -10v3" stroke="#edb85c" stroke-width=".8"/>
+       <path d="M5 -9H15M5 -7H15M19 -9H22M19 -7H22M26 -10V-6" fill="none" stroke="#623f34" stroke-width="1.1"/>
+       <path d="M42 -6v2" stroke="#fff9c9" stroke-width="2"/>`
     : g.type === 'truck'
-      ? '<path d="M1 -14h22V0H1Z" fill="#f3d9b3"/><path d="M24 -10h9l5 6v4H24Z"/>'
-      : '<path d="M2 0v-6l6 -1 5 -5h11l6 5 7 2v5z"/><path d="M11 -7l4 -4h8l5 4Z" fill="#132f38"/>'
-  return `<g transform="translate(${g.heading === 0 ? '10 80' : '310 80) scale(-1 1'})" fill="${g.type === 'express' ? '#65d8d1' : '#ee7532'}" stroke="#1c2a2e" stroke-width="1.5">${shape}
-    <circle cx="8" r="3" fill="#21323b"/><circle cx="30" r="3" fill="#21323b"/></g>`
+      ? `<path d="M0 -14h24V-1H0Z" fill="#efe9d4"/><path d="M25 -12h10l6 7v4H25Z"/>
+         <path d="M28 -10H34L37 -7H28Z" fill="#214358"/><path d="M1 -2H40" stroke-width="2.4"/>
+         <path d="M3 -12H21M3 -10H21M3 -8H21M3 -6H21" stroke="#bcae95" stroke-width=".85"/>`
+      : `<path d="M7 0v-6l5 -1 5 -5h11l6 5 7 2v5z"/>
+         <path d="M15 -7l4 -4h8l5 4Z" fill="#254353"/>
+         <path d="M23 -11v5M9 -3h30" stroke="#ffedd3" stroke-width="1.1"/>`
+  const wheels = train ? [-5, 6, 12, 32, 38] : g.type === 'truck' ? [5, 11, 34] : [14, 34]
+  const tires = wheels
+    .map(
+      (x) =>
+        `<circle cx="${x}" r="2.55" fill="#18252e"/><circle cx="${x}" r="1.2" fill="#a2aab0" stroke="none"/>`,
+    )
+    .join('')
+  return `<g transform="translate(${g.heading === 0 ? 8 : 312} 80) scale(${g.heading === 0 ? 1 : -1} 1)" fill="${paint}" stroke="#192e36" stroke-width="1.1" stroke-linejoin="round">${shape}${tires}</g>`
+}
+
+function ship(x: number, water: number) {
+  return `<g transform="translate(${x} ${water})">
+    <path d="M-32 1H32L21 5H-24Z" fill="#132f40" opacity=".34"/>
+    <path fill="#263544" d="M-25 -7H26L20 2H-20Z"/><path d="M-22 -1H22" stroke="#f46132" stroke-width="2"/>
+    <path fill="#fff5db" d="M-16 -7V-12H5V-17H16V-7ZM-9 -12V-18H-5V-12Z"/>
+    <path d="M-13 -10H-9M-7 -10H-3M-1 -10H3M7 -14H14" stroke="#173647" stroke-width="2"/>
+    <path d="M-9 -17h4" stroke="#e96232" stroke-width="3"/><path d="M9 -17v-6h5" stroke="#343544" stroke-width="1" fill="none"/>
+    <path d="M-31 2H-13M10 3H28" stroke="#e0fcff" stroke-width="1.3"/>
+  </g>`
+}
+
+function backdrop(l: Level, index: number, water: number) {
+  const pal = palettes[l.biome],
+    r = random(index * 9323 + 1769)
+  const dry = arid(l.biome),
+    snow = l.biome === 'Alpine' || l.biome === 'Fjord'
+  const sun = Math.round(r(84, 236))
+  const skyHeight = Math.round(r(17, 29))
+  const id = 'postcard-' + index
+  const rand = (a: number, b: number) => Math.round(r(a, b))
+  let hills = '',
+    trees = '',
+    ripples = '',
+    scree = ''
+  for (let layer = 0; layer < 3; layer++) {
+    const color = hex([pal.ridge, pal.forest, dry ? pal.stone : pal.pine][layer])
+    let silhouette = 'M-10 140',
+      shade = '',
+      cap = ''
+    const y = skyHeight + layer * 21
+    for (let x = -15; x < 342; x += rand(29, 55)) {
+      const h = rand(y, y + 21)
+      if (dry) {
+        silhouette += `L${x - 13} ${h + 29}l7 -29h18l6 23`
+        shade += `M${x + 5} ${h}h7l6 23 -10 8Z`
+      } else {
+        silhouette += `L${x - 15} ${h + 19}L${x} ${h}l9 8`
+        shade += `M${x} ${h}l9 8 8 19 -12 -8 3 10Z`
+        if (snow && layer === 0) cap += `M${x} ${h}l9 8 -6 -2 -1 4 -4 -4 -6 4Z`
+      }
+    }
+    hills += `<g opacity="${[0.52, 0.68, 0.85][layer]}"><path d="${silhouette}L350 140Z" fill="${color}"/>
+      <path d="${shade}" fill="#192637" opacity=".23"/><path d="${cap}" fill="${hex(pal.snow)}"/></g>`
+  }
+  for (const dir of [-1, 1]) {
+    let foliage = ''
+    for (let i = 0; i < 15; i++) {
+      const x = rand(-6, 61),
+        h = rand(16, 54),
+        px = rand(4, 8)
+      if (dry) {
+        foliage += `<path d="M${x} 85v-${Math.round(h / 2)}m0 9h5v-6m-5 10h-4v-5" fill="none" stroke="${hex(pal.pine)}" stroke-width="2.7" stroke-linecap="round"/>`
+        if (i > 2) break
+      } else {
+        const color = hex(r() < 0.7 ? pal.forest : pal.birch)
+        foliage += `<path fill="${color}" transform="translate(${x} 85) scale(${px} ${h})" d="M0 -1L.76 -.42 .46 -.46 1 -.21 .65 -.21 1.22 0H-1.22L-.65 -.21 -1 -.21 -.46 -.46 -.76 -.42Z"/>`
+      }
+    }
+    const transform = dir === 1 ? '' : 'translate(320) scale(-1 1)'
+    trees += `<g transform="${transform}">${foliage}</g>`
+    scree += `<g transform="${transform}">
+      <path fill="${hex(pal.stone)}" d="M0 85H62L67 97L66 104L79 112L86 140H0Z"/>
+      <path fill="${hex(pal.rock)}" d="M3 88L17 108L28 88ZM28 88L42 112L49 105L46 88ZM49 109L62 122L57 98ZM66 104L79 112L76 136Z"/>
+      <path fill="#132c35" opacity=".34" d="M0 88L17 108L26 142H0ZM21 111L28 88L42 112L43 138ZM46 88L52 108L62 88ZM59 122L66 105L71 134Z"/>
+      <path d="M0 86H60" stroke="${hex(pal.grass)}" stroke-width="6"/><path d="M0 84H62" stroke="#313d49" stroke-width="4"/>
+      <path d="M0 83H62" stroke="#f4dcac" stroke-width="1" stroke-dasharray="6 4"/></g>`
+  }
+  for (let i = 0; i < 39; i++) {
+    const x = rand(65, 250),
+      y = rand(water + 1, 136)
+    ripples += `M${x} ${y}h${rand(4, 23)}l-6 1.2Z`
+  }
+  return `<defs>
+    <linearGradient id="${id}-sky" x2="0" y2="1"><stop stop-color="${hex(pal.sky)}"/><stop offset=".63" stop-color="${hex(pal.haze)}"/></linearGradient>
+    <linearGradient id="${id}-river" x2="0" y2="1"><stop stop-color="${hex(pal.wave)}"/><stop offset=".86" stop-color="${hex(pal.water)}"/></linearGradient>
+    <radialGradient id="${id}-glow"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#ffbf7c" stop-opacity="0"/></radialGradient>
+    </defs><path d="M0 0H320V136H0Z" fill="url(#${id}-sky)"/>
+    <circle cx="${sun}" cy="38" r="67" fill="url(#${id}-glow)"/><circle cx="${sun}" cy="38" r="14" fill="#fff3c6"/>
+    <path transform="translate(${rand(-31, 32)} ${rand(-6, 8)})" d="M18 27H98L81 24H73L61 21L44 25ZM228 38H303L288 34H273L264 32Z" fill="#fff8eb" opacity=".46"/>
+    ${hills}
+    <path d="M0 ${water}H320V140H0Z" fill="url(#${id}-river)"/>
+    <path d="${ripples}" fill="#fffbe7" opacity=".48"/>
+    ${trees}${scree}`
 }
 
 export function landscapeCard(l: Level, index: number, draft?: Design) {
-  const pal = palettes[l.biome],
-    r = random(index * 14 + 61)
-  let hills = '',
-    trees = ''
-  for (let i = 0; i < 3; i++) {
-    let path = 'M-10 140'
-    const y = 15 + i * 24
-    for (let x = -10; x < 332; x += 19) {
-      const height = Math.round(r(y, y + 40))
-      path += 'L' + x + ' ' + height
-      if (arid(l.biome)) path += 'h15'
-    }
-    hills += `<path d="${path}L340 140Z" fill="${hex([pal.ridge, pal.forest, pal.pine][i])}" opacity="${[0.49, 0.6, 0.81][i]}"/>`
-  }
-  for (const x of [3, 20, 34, 48, 268, 283, 300, 318]) {
-    const h = Math.round(r(18, 55))
-    trees += `<path fill="${hex(r() < 0.7 ? pal.forest : pal.birch)}" d="M${x - 12} 89l12 -${h}L${x + 12} 89Z"/>`
-  }
+  const water = Math.round(98 + Math.min(11, -l.water * 0.38))
   const x = (p: Point) => Math.round(60 + (p.x * 200) / l.span)
   const nodes = draft?.nodes ?? l.anchors
   const scale = Math.min(200 / l.span, 52 / Math.max(1, ...nodes.map((n) => n.y)))
@@ -61,18 +155,10 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   }
   const traffic = l.groups
     .filter((g, i) => g.type === 'ship' || l.groups.findIndex((h) => g.heading === h.heading) === i)
-    .map((g) =>
-      g.type === 'ship'
-        ? `<g transform="translate(${x(g.points[0]) - 160} 0)"><path d="M128 99h62l-8 9h-47Z" fill="#192c3a"/><path fill="#efe9d4" d="M146 99V90h25v9ZM154 90v-8h8v8Z"/><path d="M141 95h17" stroke="#285362" stroke-width="3"/></g>`
-        : engine(g),
-    )
+    .map((g) => (g.type === 'ship' ? ship(x(g.points[0]), water) : engine(g)))
     .join('')
   return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="sky${index}" x2="0" y2="1"><stop stop-color="${hex(pal.sky)}"/><stop offset=".7" stop-color="${hex(pal.haze)}"/></linearGradient></defs>
-    <path d="M0 0H320V136H0Z" fill="url(#sky${index})"/><circle cx="${Math.round(r(98, 222))}" cy="38" r="15" fill="#ffefbb"/>
-    ${hills}<path d="M0 100H320V140H0Z" fill="${hex(pal.water)}"/><path fill="${hex(pal.wave)}" d="M55 108H188L99 111ZM120 125H212L187 128ZM169 115H265L215 118Z"/>
-    ${trees}<path fill="${hex(pal.stone)}" d="M0 85H62L84 136H0ZM320 85H258L243 136H320Z"/>
-    <path d="M0 85H64M256 85H320" stroke="#30414b" stroke-width="5"/>
+    ${backdrop(l, index, water)}
     <path d="M64 85H256" stroke="white" opacity=".6" stroke-width="1.5" stroke-dasharray="4 4"/>
     ${traffic}
     <g fill="none" stroke="#522f27" stroke-width="4" stroke-linejoin="round">${geometry}</g>
