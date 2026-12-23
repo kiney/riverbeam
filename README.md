@@ -6,6 +6,8 @@ Riverbeam is a single-player bridge builder for desktop browsers with **24 cross
 
 Open **`dist/Riverbeam.html`** after building. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
+Riverbeam starts in **Classic**. For a tougher engineering challenge, select **Clearance → Enable clearance**. You can inspect each vehicle’s path while building, then put the bridge through a test with physical impacts. Each mode saves its own designs and best runs.
+
 ![Riverbeam start screen with a steam train crossing the river on an iron arch bridge](docs/riverbeam.jpg)
 
 ## Run from source
@@ -49,6 +51,18 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 
 Each win unlocks the next crossing. Profiles that completed *The Catenary* in the original campaign have access to *Needle Run* in **Branch Lines**. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
+## Clearance challenge
+
+Select **Clearance** on the main menu, level list, build screen or in the editor and choose **Enable clearance**. The challenge applies to campaign, sandbox and custom levels until you switch back or reload.
+
+1. Follow the cyan guide along each lane. Red diamonds mark members that could catch a vehicle. You can see risks before placing a stroke.
+2. Click a diamond or open **Clearance** to inspect a risk end-on. Click the same diamond again to cycle through overlapping members. **Remove** cuts only the selected member. **Undo** restores it. The eye hides the guide while collisions stay active.
+3. Allow space for the bridge to bend. A car, truck, locomotive or wagon striking a beam, cable or hydraulic arm transfers load to the structure and fails the run. Use **Replay impact** to pause at contact and **Repair** to find that member in your intact design.
+
+Classic crossings you have unlocked are also available in Clearance. The first visit copies your Classic draft. After that, each mode keeps its own drafts, named designs, progress and records. **Saved designs → Copy here** brings a copy across. To switch back, use **Clearance → Use Classic** on the map or **Clearance → Change mode → Use Classic** while building.
+
+[![A red brace crossing the cyan train profile on Passing Trains](docs/clearance.jpg)](docs/clearance.md)
+
 ## Controls
 
 Riverbeam uses a mouse and keyboard. The menus, tutorial and field guide are in English.
@@ -76,7 +90,7 @@ Riverbeam uses a mouse and keyboard. The menus, tutorial and field guide are in 
 | Return to the draft during a test, open the menu while idle | Esc |
 | Field guide | H or ? |
 
-Under **Settings**, rebind shortcuts, increase grid contrast, reduce motion, adjust volume or choose a lighter graphics mode. On-screen controls give you access to tools when the browser reserves a shortcut.
+Under **Settings**, rebind shortcuts, increase grid contrast, reduce motion, adjust volume or choose a lighter graphics mode. **FPS counter** controls the small frame-rate display in the bottom right corner. On-screen controls give you access to tools when the browser reserves a shortcut.
 
 ### Space, traffic and loads
 
@@ -101,14 +115,15 @@ Create a level from a blank valley or a campaign template. Edit rules, sculpt te
 ```sh
 npm test
 npm run report
+npm run report -- --clearance
 npm run test:balance
 npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The portable test opens the file with networking disabled. `npm run report` prints dispatch, arrival, peak and break data for all 24 bridges at three start times each.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The portable test opens the file with networking disabled. `npm run report` prints dispatch, arrival, peak and break data for all 24 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
-See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance study](docs/clearance.md) measures where vehicles meet cross braces and how removing them affects stability. Calibration designs live under `tests/`.
+See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 
 ## Project layout
 

@@ -2,20 +2,44 @@
 
 ## Executive Summary
 
-**Keep the current collision rules for the campaign.** In 11 of the 18 reference bridges that use cross braces, a sampled line on a diagonal intersects a visible vehicle surface. Removing every X leaves 14 of those 18 bridges unfinished. Even removing just the affected pairs leaves 8 of 11 unfinished. Changing the geometry can work within the existing rules. Raising the truss on *Passing Trains* by one fine grid square eliminates every sampled overlap and costs $382 more.
+**Classic** preserves the original crossings, scores and timed replays. Select **Clearance → Enable clearance** to add physical collisions with bridge members. An impact by a road vehicle, locomotive or wagon fails the test. The mode keeps its own records. Reloading always starts in Classic.
 
-A useful first experiment would be an optional clearance overlay in the builder. A separate driver-camera fade could help when the camera itself approaches a girder. Both can preserve the original loads, costs, saved designs and timed replays. Neither can make an obstructed lane physically clear. True collisions would warrant a separate ruleset and a new campaign balance pass.
+Eleven original reference bridges have conflicts. All 24 crossings have a tested Clearance design that meets the original optional savings target. On *Passing Trains* a higher truss clears the roof within budget. A truss below the deck also meets the savings target. Removing every diagonal makes this bridge collapse.
 
-This is an offline analysis. The game retains its existing visibility, construction and collision rules for cross braces.
+## Build and inspect
 
-## Why the two systems disagree
+Enable **Clearance** from the main menu, level list, build view or editor. The first visit brings over a copy of the Classic draft, including sandbox limits. **Saved designs → Copy here** lets you copy the other mode’s latest draft at any time. Undo restores the previous bridge. Clearance can revisit every crossing already open in Classic. Each mode tracks its own completions, costs, variants, custom level verifications and dispatch times.
+
+The [guide](../src/game/clearance.ts) sweeps a vehicle profile along the waypoints for each scheduled route. It accounts for lane offsets, direction of travel, track height, equipment on the roof and trailing wagons. The cyan band shows the route in side view. Rotate the camera to see the profile on each track. Red diamonds mark potential strikes. A preview includes the diagonals that a mirrored stroke will add.
+
+![Cross-section and selected diagonal at the front track of Passing Trains](clearance.jpg)
+
+Click a red diamond to inspect that member. In side view, several braces can share a marker. Click it again to cycle through them. You can also open **Clearance** and use the arrows to step through every risk, including those hidden by joints. **Remove** cuts just the selected part. For a new stroke, you can toggle **X braces** in **Advanced tools**. The eye hides the guide while the challenge stays active.
+
+Static inspection counts each obstructing member once and shows the first affected route. It assumes an unloaded deck and straight travel between waypoints. The test follows the actual vehicle pose, steering, moving bridge and cable sag. A marked obstruction need not result in a hit. A flexible bridge can also move into a route that looked clear.
+
+## What happens at impact
+
+The [vehicle profiles](../src/core/profiles.ts) approximate the model using several boxes for bodywork, wheels, mirrors and roof equipment. A rounded tube surrounds each structural segment, including the flange corners on girders. Hydraulic cylinders have a wider barrel and a narrower rod. These conservative shapes can register very close passes before the visible surfaces overlap.
+
+On each 20 ms step the [contact solver](../src/physics/clearance.ts) checks moving members against the moving vehicle. It splits large changes in orientation into short arcs. A [sweep](../src/core/segment.ts) tests the two moving endpoints in the vehicle frame, including contacts between ticks. Each vehicle and link pair receives one response per step. The contact transfers impulse and sliding friction to the eight vehicle masses and the member endpoints. A position correction separates the bodies and respects fixed anchors. Broken links leave the contact set. Driving surfaces and ship contacts use their existing rules.
+
+The first strike blocks a successful result even if the member gives way. The simulation pauses after another half second so you can see the structural response. **Replay impact** rewinds one second, runs at quarter speed and stops at contact. **Repair** marks the member on the intact draft. Open **Clearance** there to inspect the recorded vehicle and member at impact, including strikes caused by movement. Editing the bridge recalculates the static forecast. Classic and Clearance use separate replay versions.
+
+![A rail impact and the following structural failure in the test view](impact.jpg)
+
+Run `npm run report -- --clearance` to simulate all 24 Clearance designs at three dispatch times. With immediate traffic on *Passing Trains*, the original $6,507 bridge registers 24 risks. The express strikes a brace at 6.48 s. The first member breaks at 6.50 s. The $6,889 version with 17.5 m peaks passes at tick 821. Putting the truss 12.5 m below the rails costs $6,143 and passes at tick 823 with a 71.05% peak load. The savings target is $6,600.
+
+## Classic geometry study
+
+The measurements below explain the reason for offering a separate challenge. They use Classic trajectories and sample the rendered geometry. The live Clearance solver uses the swept contact shapes described above.
 
 - The [builder](../src/core/build.ts) normally draws two thin diagonals across the width of a mirrored metal panel. Each diagonal is an individually priced member. The [network](../src/physics/network.ts) adds its mass at its endpoints, applies drag and solves a breakable length constraint. These members can keep the upper chords from slipping sideways.
-- Following [chapter 04](../spezifikation/04-verkehr-und-phasen.md), [road and rail vehicles](../src/physics/vehicles.ts) apply wheel loads to terrain and deck faces. Their other body contacts cover deck faces and vehicle hulls. Only ships test individual members against their six hull faces. On contact the ship transfers its drift velocity to the member's free ends. Reusing that response on a train would push the truss while letting the train continue through it.
+- Following [chapter 04](../spezifikation/04-verkehr-und-phasen.md), [road and rail vehicles](../src/physics/vehicles.ts) apply wheel loads to terrain and deck faces. In Classic their other body contacts cover deck faces and vehicle hulls. Ships test individual members against their six hull faces and transfer their drift velocity to each member's free ends.
 - A [rendered vehicle](../src/view/vehicles.ts) has a shaped roof, mirrors, buffers and wheels. Its simulation hull has eight moving corners. Likewise, a [rendered I-beam](../src/view/bridge.ts) has flanges on either side of the line between its endpoints. A test of beam axes against hulls misses some visible intersections and includes others where the bodywork is clear.
 - The [driver camera](../src/view/camera.ts) looks forward from above the vehicle centre and a little ahead of its front end. A brace near the eye can fill the screen even on a bridge that clears the entire visible car.
 
-## Observations
+### Observations
 
 Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) replays each [reference design](../tests/fixtures.ts) with traffic requested at tick zero. All 24 designs finish intact. Six use no cross braces and are excluded from the following counts. The second table in the report gives alternate designs for *Short Gorge* and *Passing Trains*. Both are excluded from all totals.
 
@@ -36,7 +60,7 @@ The first *Passing Trains* hit lies on the outer edge of the express roof, 4.00 
 
 Across the 18 designs, the probe finds **124 of 350** diagonals touching the visible geometry. Sampling at fixed 20 ms ticks with five lines per girder can miss a contact between ticks or between lines. The test ignores decorative shadows, fragments, ships and cables. It measures the specific reference designs. A different truss height, spacing or dispatch time can change a result.
 
-## Changing the design
+## Classic design comparisons
 
 ### Raise the truss
 
@@ -58,10 +82,4 @@ For comparison the script simulates two fresh copies of each affected blueprint.
 | All X pairs omitted | 18 | 3 | 1 | 14 |
 | Only affected X pairs omitted | 11 | 2 | 1 | 8 |
 
-On *Passing Trains*, omitting every X changes the bill from $6,507 to $4,209 and produces 35 breaks. Removing only the 24 affected diagonals also produces 35 breaks. *The Junction* survives a targeted removal and fails after a blanket removal. These comparisons measure structural dependence. They do not predict the number of failures under a new contact solver or rule out redesigning a bridge.
-
-## Options for a future change
-
-1. **Show clearance while building.** Sweep the planned vehicles' cross sections along each lane and highlight possible obstructions. Allow the player to keep building. Static estimates will need margins for sag, sway and moving wings. A replay could mark observed overlaps more accurately.
-2. **Reduce obstruction at the camera.** Fade only the small area around the eye in the driver view. Keep full members visible in overview and stress views. The *Short Gorge* camera would benefit. The truck passing through a diagonal in a side view would still be visible.
-3. **Introduce mechanical clearance as an opt-in challenge.** Test swept, finite-thickness members against vehicles, resolve one contact per feature and share impulses between vehicle masses and the member endpoints. Cover seams, locked joints, moving wings and high speeds. Recheck all budgets and timings, retain the original replay rules for saved runs and version the new solver separately.
+On *Passing Trains*, omitting every X changes the bill from $6,507 to $4,209 and produces 35 breaks. Removing only the 24 affected diagonals also produces 35 breaks. *The Junction* survives a targeted removal and fails after a blanket removal. These comparisons measure how much the original designs depend on their bracing.

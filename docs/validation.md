@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-All 24 development bridges finish without a crack at each of the three dispatch timings. Prices on the original six sites match the designs in [chapter 07](../spezifikation/07-eigene-aufgaben.md) exactly. Each of the 18 new bridges meets its savings target. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. They measure neither the time it takes a new player to find a solution nor the subjective difficulty.
+All 24 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](../spezifikation/07-eigene-aufgaben.md) exactly. All 24 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
 
 The largest change on an intact campaign bridge is the load immediately after the drawbridge locks. Conserving both halves of a joint raises peak utilization to **56.34%**. The design still passes at the specified time in both opening directions. Local coordinates, contact response and secondary damage account for other timing differences discussed below.
 
@@ -10,11 +10,11 @@ The largest change on an intact campaign bridge is the load immediately after th
 
 - `npm test` exercises the shared construction code, mass and load calculations, vehicle motion, failure modes, authoring, camera projection and persistence. It reads the 15 bridge rows and seven machine-readable cases directly from [chapter 06](../spezifikation/06-abnahme.md).
 - `npm run report` prints the cost, dispatch, arrival, peak, sign and tick for each reference run. [Fixtures](../tests/fixtures.ts) build through the same construction operations used for ordinary play.
-- `npm run report:clearance` measures [vehicle and cross-brace clearance](clearance.md) and compares the performance of separate blueprints with selected braces removed.
+- `npm run report -- --clearance` runs the 72 Clearance cases with vehicle collisions active. `npm run report:clearance` reproduces the [original geometry study](clearance.md#classic-geometry-study) on Classic trajectories.
 - `npm run test:balance` evaluates 48 designs of *Extra Freight* at three start times each.
 - `npm run test:all` builds the web and offline versions, runs the headless checks and budget sweep, and drives Chromium. See [the setup instructions](../README.md#verification) for the Playwright browser installation.
 
-## Campaign results
+## Classic campaign results
 
 Time starts when the bridge begins carrying its own weight. The command at tick 0, 100 or 250 dispatches traffic at the end of tick 50, 150 or 300. Each entry below gives the **arrival tick and peak utilization**. One tick is 0.02 seconds. Utilization includes internal deck links and the period before traffic.
 
@@ -49,11 +49,34 @@ With the two-second pre-roll, the unbraced three-panel road on *Short Gorge* fir
 
 The [budget sweep](../tests/balance.ts) finds 32 reliable trusses at the regular budget of 6,800. Twenty-six stay below 90% utilization at every start. The optional target of 5,700 leaves nine reliable designs, five of them below 90%. The cheapest reliable sample costs 5,352. This search covers a defined family of trusses and makes no claim of global optimality.
 
+## Clearance campaign results
+
+The [Clearance checks](../tests/clearance.test.ts) test each reference solution against the guide and the moving vehicle shapes. All 72 runs finish without impacts or breaks. Eleven Classic bridges need extra room. The table shows alternative designs for those crossings and a low-cost variation for *Short Gorge*. Results use the immediate dispatch request. The other twelve crossings keep their original bridges.
+
+| Crossing | Classic cost | Clearance cost | Arrival tick | Peak load |
+| --- | ---: | ---: | ---: | ---: |
+| Short Gorge | 2,770 | 1,859 | 535 | 32.62% |
+| Tidal Window | 5,068 | 5,068 | 2,717 | 60.68% |
+| Passing Trains | 6,507 | 6,143 | 823 | 71.05% |
+| Needle Run | 2,258 | 2,258 | 511 | 19.97% |
+| Millstone | 5,499 | 5,499 | 1,413 | 48.69% |
+| Downwind | 7,835 | 7,835 | 969 | 44.56% |
+| Slipway | 3,705 | 3,705 | 3,126 | 56.85% |
+| The Junction | 9,351 | 8,841 | 1,413 | 80.77% |
+| Box Canyon | 16,504 | 17,617 | 1,369 | 30.17% |
+| Storm Beacon | 5,068 | 5,068 | 2,877 | 58.20% |
+| Twin Locks | 10,137 | 10,137 | 3,705 | 61.28% |
+| Last Light | 7,981 | 7,981 | 4,429 | 82.58% |
+
+On *Short Gorge*, the tutorial truss passes at the original wind setting of 5. At wind 25 in the level editor, the stationary guide still shows a clear path. The car drifts into a diagonal on tick 337. The repair view retains the actual contact even though the unloaded bridge has no obstruction. The [clearance guide](clearance.md#what-happens-at-impact) explains the conservative geometry and shows the train impact on *Passing Trains*.
+
+An additional timing check requested traffic at ticks 50, 201, 467, 729 and 1,107 on every Clearance solution. All 120 runs passed intact. The highest load in that sample was 87.93% on *North Pass* after the longest wait. In a separate check, the eleven Classic designs with warnings all registered a strike with the immediate request. After another 750 ticks, all eleven still counted as failed tests, including seven bridges with no broken members. Each replay reproduced the original contact and repair profile.
+
 ## Implementation choices and differences
 
 ### Physics and replay
 
-Solver version 1 advances in fixed 20 ms steps. The 32 rounds read velocity snapshots. Each material participates only at its designated interval. The test clock checks the same damage sequence at 30, 60 and 144 render updates per second and at ¼×, 1× and 4×. Frames contribute at most 250 ms to the accumulator, so an overloaded machine may run behind wall time. Hidden tabs and paused tests consume no simulation ticks.
+Classic (solver version 1) and Clearance (version 2) advance in fixed 20 ms steps. The 32 rounds read velocity snapshots. Each material participates only at its designated interval. The test clock checks the same damage sequence at 30, 60 and 144 render updates per second and at ¼×, 1× and 4×. Frames contribute at most 250 ms to the accumulator, so an overloaded machine may run behind wall time. Hidden tabs and paused tests consume no simulation ticks. The optional FPS display uses real animation frame intervals over a window of at least 750 ms, independently of simulation speed.
 
 An ordinary test is deterministic from the level revision, draft and request tick. Replays rebuild from that input. The first crack and first hull impact retain a location even after parts move away. The result view can rewind to peak load without replacing the draft. Changing the solver version marks older best designs and disables timed playback of those runs. Interactive sandbox interventions are outside the scored replay format.
 
@@ -87,12 +110,14 @@ On a central island, panels can rotate down from both sides of the same landing.
 
 ## Browser coverage
 
-The [browser tests](../e2e/play.spec.ts) build all 24 reference bridges with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete the campaign in order. Other tests resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level from a local file with networking disabled. Only the development server exposes the test handle.
+The [browser tests](../e2e/play.spec.ts) build all 24 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level in both modes from a local file with networking disabled. Only the development server exposes the test handle.
+
+The [Clearance tests](../e2e/clearance.spec.ts) cover cancellation of the opt-in, the Classic default after a reload, independent undo histories, scores, replays and level verifications. They also check preview warnings, the two-track inspector, a strike with the guide hidden, the first crack one tick later and a wind-driven impact. The [FPS check](../e2e/fps.spec.ts) covers the position, click-through behavior and saved visibility setting.
 
 At 1024 × 640 the track controls and the expanded build panel leave the bank anchors accessible. The test lays a section of each track and checks the price of their shared edge. A camera test enters the driver view, returns to the overview, re-enters the driver view, switches to a wagon and zooms out of tracking.
 
 Separate Firefox 153.9 ESR checks used isolated Linux displays and temporary profiles. The production web build passed the initial collapse, repair, driver camera switches, peak review at 0.18 seconds and transition to *Extra Freight*. A second check opened the standalone file directly, played *Short Gorge* with mouse and keyboard, reloaded the page and confirmed that **Continue** restored the completed bridge.
 
-In the standalone sandbox, a fresh Firefox profile opened *Passing Trains* and built the reference truss with **Both** active. The trains crossed in 16.44 seconds of simulation time at a peak of 57.1% with zero breaks. After a reload, reopening the same sandbox level restored both tracks and the $6,507 price.
+In the standalone sandbox, a fresh Firefox profile opened *Passing Trains* and built the reference truss with **Both** active. The trains crossed in 16.44 seconds of simulation time at a peak of 57.1% with zero breaks. A second check enabled Clearance on that design, found the 24 risks and replayed the express impact at 6.48 seconds. Reloading the file returned to Classic, restored the $6,507 draft and allowed both trains to cross.
 
 Chromium and Firefox used software WebGL. Software rendering caches the landscape, depth and water surface while the camera is stationary. During tracking, it reuses the sun shadow map while the landscape layers stay visible. The driver view skips reflections on software renderers. In a short 1280 × 720 Chromium SwiftShader check at high quality, following a train on *Continental* still took roughly 200 ms per frame, including a synchronous pixel read. Hardware GPU performance remains unmeasured.
