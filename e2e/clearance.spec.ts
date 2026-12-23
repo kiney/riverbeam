@@ -171,10 +171,13 @@ test('paired rail inspection isolates one brace and hiding the guide leaves phys
   await expect(page.locator('.dialog [data-action="clearance"]')).toHaveCount(0)
   await click(page, 'close')
   await click(page, 'rewind')
+  // While seeking, the old paused run still shows both failure messages.
+  await expect(page.locator('.time-control')).toContainText('¼×')
   await expect(page.locator('.failure')).toContainText('First crack at 6.50 s')
   await expect(page.locator('.time-control')).toContainText('Paused')
   expect(await page.evaluate(() => window.riverbeam.sim!.tick)).toBe(325)
   await click(page, 'impact')
+  await expect(page.locator('.time-control')).toContainText('¼×')
   await expect(page.locator('.failure')).toContainText('6.48 s')
   await expect(page.locator('.time-control')).toContainText('Paused')
   expect(

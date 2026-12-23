@@ -601,6 +601,7 @@ test('split wings, ship and returning traffic', async ({ page }) => {
   await expect(page.locator('.failure')).toContainText('Hull impact')
   const impact = await page.evaluate(() => window.riverbeam.sim!.collision!.tick)
   await cmd(page, 'impact')
+  await expect(page.locator('.time-control')).toContainText('¼×')
   await expect(page.locator('.failure')).toContainText('Hull impact')
   expect(await page.evaluate(() => window.riverbeam.sim!.collision!.tick)).toBe(impact)
   expect(await page.evaluate(() => window.riverbeam.clock.rate)).toBe(0.25)
