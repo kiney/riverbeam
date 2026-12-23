@@ -78,9 +78,9 @@ export class SegmentQuery {
     return this.distance
   }
 
-  // Conservative advancement. The closest-point normal is a separating
-  // plane. No point of the member can approach it faster than its faster
-  // endpoint. A fast member can enter and leave in the same 20 ms tick.
+  // Conservative advancement. A fast member can enter and leave during
+  // one tick. The separating plane through the nearest point of the
+  // expanded box stays clear until at least one endpoint reaches it.
   sweep(a0: V, b0: V, a1: V, b1: V, box: Box3, radius: number) {
     for (const k of axes) {
       if (
@@ -97,12 +97,49 @@ export class SegmentQuery {
       this.b.lerpVectors(b0, b1, this.time)
       const gap = this.closest(this.a, this.b, box) - radius
       if (gap <= 1e-6) return true
-      const closing = -Math.min(da.dot(this.normal), db.dot(this.normal))
-      if (closing <= 0) return false
-      this.time += gap / closing
+      const n = this.normal
+      const va = -da.dot(n),
+        vb = -db.dot(n)
+      const plane = this.point.dot(n) + radius
+      this.time += Math.min(
+        va > 0 ? (this.a.dot(n) - plane) / va : Infinity,
+        vb > 0 ? (this.b.dot(n) - plane) / vb : Infinity,
+      )
       if (this.time > 1 + 1e-9) return false
       this.time = Math.min(1, this.time)
     }
-    return false
+    // Near a pivot, progress can be tiny even as the far end sweeps
+    // across the vehicle. Check the remaining interval, earliest first.
+    const speed = Math.max(da.length(), db.length())
+    return this.refine(a0, b0, a1, b1, box, radius, speed, this.time, 1)
+  }
+
+  private refine(
+    a0: V,
+    b0: V,
+    a1: V,
+    b1: V,
+    box: Box3,
+    radius: number,
+    speed: number,
+    lo: number,
+    hi: number,
+  ): boolean {
+    const t = (lo + hi) / 2
+    this.a.lerpVectors(a0, a1, t)
+    this.b.lerpVectors(b0, b1, t)
+    const gap = this.closest(this.a, this.b, box) - radius
+    // Distance cannot change faster than the faster endpoint. If even
+    // that travel cannot close the gap, the entire interval is clear.
+    const reach = (speed * (hi - lo)) / 2
+    if (gap > reach + 1e-10) return false
+    if (reach <= 1e-6 || t === lo || t === hi) {
+      this.time = t
+      return true
+    }
+    return (
+      this.refine(a0, b0, a1, b1, box, radius, speed, lo, t) ||
+      this.refine(a0, b0, a1, b1, box, radius, speed, t, hi)
+    )
   }
 }

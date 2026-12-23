@@ -28,6 +28,19 @@ test('the rounded profile detects a flange and a fast sweep, without square-corn
   assert.equal(q.sweep(new V(3, 0, -2), new V(3, 0, 2), new V(2, 0, -2), new V(2, 0, 2), box, 0.2), false)
 })
 
+test('a long member pivoting past a roof edge catches a glancing strike close to its fixed end', () => {
+  const box = new Box3(new V(-1, -1, -1), new V(1, 1, 1))
+  const pivot = new V(0, 1.3, 0)
+  const far = new V(40, 1.3, 0)
+  // At half travel the cross section touches the corner at (1, 1).
+  const radius = (0.3 - 0.5 / 40) / Math.hypot(1, 0.5 / 40)
+  const q = new SegmentQuery()
+  assert.equal(q.sweep(pivot, far, pivot, new V(40, 0.3, 0), box, radius), true)
+  assert.ok(Math.abs(q.time - 0.5) < 1e-4)
+  assert.ok(q.along < 0.03)
+  assert.equal(q.sweep(pivot, far, pivot, new V(40, 0.81, 0), box, radius), false)
+})
+
 function obstruction(fixed = false) {
   const convoy = new Convoy(land('sport', -7, 45))
   const road = new Structure(emptyDesign(baseLevel(45)))
