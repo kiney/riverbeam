@@ -174,14 +174,32 @@ export function prop(shape: Shape, r: Rand, decor: Decor, pal: Palette, snow = f
 }
 
 export function tracks(shape: Shape, x0: number, x1: number, y: number, z: number, train: boolean) {
+  const length = x1 - x0,
+    mid = (x0 + x1) / 2
   if (train) {
-    for (let x = x0 + 0.65; x < x1; x += 1.55) shape.box(x, y + 0.045, z, 0.48, 0.12, 5.6, 0x513c35)
+    const n = Math.max(1, Math.round(length / 1.48))
+    for (let j = 0; j < n; j++) {
+      const x = x0 + ((j + 0.5) * length) / n
+      shape.box(x, y + 0.045, z, 0.5, 0.12, 5.6, [0x614338, 0x523b34, 0x714e3d][j % 3])
+      for (const sign of [-1, 1]) {
+        shape.box(x, y + 0.126, z + sign * 2, 0.38, 0.055, 0.72, 0x2d353a)
+        shape.box(x, y + 0.182, z + sign * 2.26, 0.135, 0.085, 0.12, 0x838486)
+      }
+    }
     for (const i of [-2, 2]) {
-      shape.box((x0 + x1) / 2, y + 0.15, z + i, x1 - x0, 0.18, 0.23, 0x3e474b)
-      shape.box((x0 + x1) / 2, y + 0.25, z + i, x1 - x0, 0.06, 0.27, 0xa4a3a0)
+      shape.box(mid, y + 0.15, z + i, length, 0.06, 0.35, 0x443832)
+      shape.box(mid, y + 0.195, z + i, length, 0.12, 0.14, 0x69554b)
+      shape.box(mid, y + 0.26, z + i, length, 0.075, 0.27, 0xc0beb2)
     }
   } else {
-    for (const i of [-4.3, 4.3]) shape.box((x0 + x1) / 2, y + 0.018, z + i, x1 - x0, 0.03, 0.18, 0xf6ebc9)
-    for (let x = x0 + 2; x < x1 - 1; x += 6) shape.box(x, y + 0.02, z, 2.9, 0.04, 0.16, 0xffcd6b)
+    for (const i of [-4.3, 4.3]) shape.box(mid, y + 0.018, z + i, length, 0.03, 0.18, 0xf6ebc9)
+    const n = Math.max(1, Math.round(length / 6))
+    for (let i = 0; i < n; i++) {
+      const x = x0 + ((i + 0.5) * length) / n
+      shape.box(x, y + 0.02, z, Math.min(3, (length / n) * 0.52), 0.04, 0.16, 0xffcd6b)
+      for (const sign of [-1, 1]) {
+        shape.box(x, y + 0.022, z + sign * 4.51, 0.21, 0.06, 0.11, 0xf4ca6b)
+      }
+    }
   }
 }

@@ -134,7 +134,7 @@ export class Landscape {
       }
     }
     for (const [i, surface] of groundLayers.entries()) {
-      const mesh = surface.mesh([parent, this.near, this.far][i])
+      const mesh = surface.mesh([parent, this.near, this.far][i], { finish: 'meadow' })
       if (!menu) this.surfaces.push(mesh.geometry)
     }
     this.backdrop = group(parent)
@@ -356,12 +356,12 @@ export class Landscape {
           cut.rock(x + 3, -19, z + 1, r(6, 14), r(12, 21), r(2, 6), tint(pal.stone, r(0.6, 0.95)), r, 6)
         }
       }
-      cut.mesh(this.section, { cast: false })
+      cut.mesh(this.section, { cast: false, finish: 'rock' })
     }
-    left.mesh(parent)
-    front.mesh(this.near)
+    left.mesh(parent, { finish: 'rock' })
+    front.mesh(this.near, { finish: 'rock' })
     trees.mesh(this.foreground)
-    back.mesh(this.far)
-    hardware.mesh(this.props)
+    back.mesh(this.far, { finish: 'rock' })
+    hardware.mesh(this.props, { finish: 'grit' })
   }
 }

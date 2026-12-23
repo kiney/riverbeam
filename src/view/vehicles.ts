@@ -1,4 +1,4 @@
-import { Group, Matrix4, Vector3 as V } from 'three'
+import { Group, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector3 as V } from 'three'
 import { rail, vehicleSpecs, type VehicleType } from '../core/model'
 import { Wake } from './wake'
 import type { Vehicle } from '../physics/vehicles'
@@ -10,55 +10,190 @@ const rubber = 0x20232b,
   cream = 0xffecc0,
   white = 0xf5f3df
 type Type = VehicleType | 'wagon' | 'steam' | 'coach' | 'tender'
-function auto(s: Shape, type: Type) {
-  const orange = 0xff8a19
-  const paint = type === 'sport' ? orange : type === 'suv' ? 0x399c8b : type === 'van' ? 0xee6f49 : 0x5886bc
-  const h = type === 'sport' ? 0.58 : 0.83
-  s.box(0, 0.66, 0, 4.94, 0.69, 1.94, paint)
-  s.box(0, 0.38, 0, 5.08, 0.22, 1.99, rubber)
-  s.box(0, 1.01, 0, 4.6, 0.18, 1.8, paint)
-  const front = type === 'van' ? 1.76 : 1.04
-  const rear = type === 'sport' ? -1.41 : -1.97
-  s.box((front + rear) / 2, 1.04 + h / 2, 0, front - rear, h, 1.7, glass)
-  for (const z of [-0.855, 0.855]) {
-    s.box(-0.38, 1.04 + h / 2, z, 0.135, h, 0.07, paint)
-    s.box(rear, 1.04 + h / 2, z, 0.165, h, 0.09, paint)
-    s.box(0.96, 1.15, z * 1.24, 0.31, 0.16, 0.17, paint)
-    s.box(0.33, 0.9, z * 1.15, 0.28, 0.05, 0.05, rubber)
-    if (type === 'sport') s.box(0, 0.66, z * 1.15, 3, 0.14, 0.08, 0xffefd6)
-    s.tri(vec(front + 0.61, 1.05, z), vec(front, 1.05 + h, z), vec(front, 1.05, z), glass)
-    s.beam(vec(front + 0.62, 1.05, z), vec(front, 1.05 + h, z), 0.075, 0.075, paint)
-    s.box(2.49, 0.79, z * 0.83, 0.09, 0.26, 0.4, 0xfff8b5)
-    s.box(-2.49, 0.79, z * 0.83, 0.09, 0.24, 0.46, 0xff4930)
-  }
-  s.quad(
-    vec(front + 0.61, 1.05, 0.85),
-    vec(front, 1.05 + h, 0.85),
-    vec(front, 1.05 + h, -0.85),
-    vec(front + 0.61, 1.05, -0.85),
-    glass,
-  )
-  s.box((front + rear) / 2, 1.08 + h, 0, front - rear + 0.15, 0.14, 1.8, paint)
-  s.box(2.48, 0.67, 0, 0.13, 0.36, 0.95, rubber)
-  if (type === 'sport') {
-    for (const z of [-0.17, 0.17]) {
-      s.box(1.95, 1.11, z, 0.77, 0.03, 0.21, cream)
-      s.box(-0.2, 1.75, z, 2.4, 0.03, 0.21, cream)
+
+// Cross sections run from the rear to the nose. A narrow shoulder and a
+// bevel above the doors catch the light without rounding the whole model.
+type Section = [x: number, top: number, halfWidth: number]
+function shell(s: Shape, bottom: number, sections: Section[], paint: number, bevel = 0.105) {
+  const rings = sections.map(([x, roof, w]) => [
+    vec(x, bottom, -w + bevel),
+    vec(x, bottom + bevel, -w),
+    vec(x, roof - bevel, -w),
+    vec(x, roof, -w + bevel),
+    vec(x, roof, w - bevel),
+    vec(x, roof - bevel, w),
+    vec(x, bottom + bevel, w),
+    vec(x, bottom, w - bevel),
+  ])
+  const shades = [0.6, 1, 1.15, 0.98, 1.15, 1, 0.6, 0.52].map((k) => tint(paint, k))
+  for (let i = 1; i < rings.length; i++) {
+    const a = rings[i - 1],
+      b = rings[i]
+    for (let j = 0; j < a.length; j++) {
+      const k = (j + 1) % a.length
+      s.quad(a[j], a[k], b[k], b[j], shades[j])
     }
-    s.box(-2.25, 1.2, 0, 0.3, 0.15, 2, rubber)
+  }
+  for (const end of [rings[0], rings.at(-1)!]) {
+    for (let j = 2; j < end.length; j++) s.tri(end[0], end[j - 1], end[j], paint)
   }
 }
+
+function auto(s: Shape, type: Type) {
+  const sport = type === 'sport',
+    van = type === 'van'
+  const paint = sport ? 0xff8418 : type === 'suv' ? 0x399c8b : van ? 0xe75d40 : 0x5184bf
+  const roof = sport ? 1.69 : 1.9
+  const front = van ? 1.39 : 0.87,
+    rear = sport ? -1.31 : -1.96
+  shell(
+    s,
+    0.36,
+    [
+      [-2.48, 1.04, 0.83],
+      [-2.21, 1.15, 0.99],
+      [1.5, 1.13, 0.99],
+      [2.25, 1.01, 0.97],
+      [2.5, 0.91, 0.83],
+    ],
+    paint,
+  )
+  shell(
+    s,
+    0.285,
+    [
+      [-2.5, 0.5, 0.93],
+      [-2.22, 0.5, 1.005],
+      [2.1, 0.5, 1.005],
+      [2.51, 0.5, 0.88],
+    ],
+    rubber,
+    0.065,
+  )
+  const glassTop = 0x508090
+  for (const sign of [-1, 1]) {
+    const p = (x: number, y: number, w: number) => vec(x, y, sign * w)
+    const a = p(rear - (sport ? 0.57 : 0.15), 1.1, 0.91)
+    const b = p(rear, roof, 0.79)
+    const c = p(front, roof, 0.79)
+    const d = p(front + 0.69, 1.1, 0.91)
+    s.quad(a, b, c, d, glass, glassTop, glassTop, glass)
+    s.beam(a, b, 0.15, 0.1, paint)
+    s.beam(c, d, 0.09, 0.09, paint)
+    s.beam(p(-0.4, 1.12, 0.93), p(-0.49, roof, 0.82), 0.11, 0.08, rubber)
+    if (van) s.beam(p(-1.22, 1.12, 0.93), p(-1.22, roof, 0.82), 0.09, 0.075, paint)
+    s.box((front + rear) / 2, roof - 0.01, sign * 0.815, front - rear, 0.06, 0.07, paint)
+    s.box(-0.34, 0.99, sign * 0.999, 0.27, 0.054, 0.052, chrome)
+    s.box(0, 0.72, sign * 0.993, 2.38, 0.095, 0.038, sport ? cream : tint(paint, 0.67))
+    s.box(0.94, 1.18, sign * 1.03, 0.22, 0.15, 0.28, paint)
+    s.box(0.816, 1.18, sign * 1.06, 0.043, 0.1, 0.19, chrome)
+    for (const x of [-1.59, 1.59]) {
+      // Wheel arch trim follows the upper half of the tire.
+      for (let j = 0; j < 7; j++) {
+        const f = (t: number) => p(x + 0.465 * Math.cos(t), 0.414 + 0.465 * Math.sin(t), 0.999)
+        s.beam(f((Math.PI * j) / 7), f((Math.PI * (j + 1)) / 7), 0.084, 0.068, rubber)
+      }
+    }
+    s.box(2.49, 0.78, sign * 0.64, 0.091, 0.245, 0.45, 0x53504a)
+    s.box(2.54, 0.78, sign * 0.606, 0.04, 0.169, 0.317, 0xfff8cf)
+    s.box(2.54, 0.78, sign * 0.813, 0.037, 0.157, 0.09, 0xffae35)
+    s.box(2.53, 0.43, sign * 0.723, 0.04, 0.09, 0.14, cream)
+    s.box(-2.51, 0.82, sign * 0.62, 0.1, 0.22, 0.47, 0xce2c24)
+    s.box(-2.565, 0.79, sign * 0.67, 0.016, 0.051, 0.34, 0xff8e64)
+  }
+  for (const [bottom, top] of [
+    [front + 0.69, front],
+    [rear - (sport ? 0.57 : 0.15), rear],
+  ]) {
+    s.quad(
+      vec(bottom, 1.1, 0.91),
+      vec(top, roof, 0.79),
+      vec(top, roof, -0.79),
+      vec(bottom, 1.1, -0.91),
+      glass,
+      glassTop,
+      glassTop,
+      glass,
+    )
+  }
+  shell(
+    s,
+    roof - 0.04,
+    [
+      [rear - 0.075, roof + 0.056, 0.847],
+      [front + 0.05, roof + 0.056, 0.847],
+    ],
+    paint,
+    0.036,
+  )
+  s.box(2.5, 0.68, 0, 0.07, 0.39, 0.79, rubber)
+  for (const h of [0.575, 0.665, 0.755]) s.box(2.546, h, 0, 0.04, 0.023, 0.68, 0x797e80)
+  s.box(2.56, 0.73, 0, 0.04, 0.127, 0.127, chrome)
+  s.box(-2.51, 0.673, 0, 0.045, 0.193, 0.53, cream)
+  s.box(-2.49, 0.39, 0.53, 0.21, 0.12, 0.21, chrome)
+  if (sport) {
+    for (const z of [-0.17, 0.17]) {
+      s.quad(
+        vec(1.54, 1.136, z - 0.097),
+        vec(2.27, 1.015, z - 0.097),
+        vec(2.27, 1.015, z + 0.097),
+        vec(1.54, 1.136, z + 0.097),
+        cream,
+      )
+      s.box((front + rear) / 2, roof + 0.061, z, front - rear, 0.018, 0.194, cream)
+    }
+    for (const z of [-0.68, 0.68]) s.box(-2.21, 1.22, z, 0.099, 0.29, 0.072, rubber)
+    s.box(-2.23, 1.37, 0, 0.35, 0.095, 2.09, rubber)
+  }
+}
+
 function truck(s: Shape) {
+  const red = 0xc04538
   s.box(0, 0.68, 0, 9.95, 0.58, 2.24, 0x293744)
   s.box(-1.75, 2.06, 0, 6.45, 2.34, 2.35, 0xd1d2c7)
-  s.box(3.21, 1.28, 0, 3.4, 1.23, 2.36, 0xc04538)
+  shell(
+    s,
+    0.62,
+    [
+      [1.53, 1.9, 1.1],
+      [1.68, 1.9, 1.18],
+      [4.63, 1.88, 1.18],
+      [4.96, 1.8, 1.05],
+    ],
+    red,
+  )
   s.box(2.95, 2.19, 0, 2.82, 1, 2.32, glass)
-  s.box(2.94, 2.74, 0, 3, 0.22, 2.42, 0xc04538)
-  s.box(4.95, 1.24, 0, 0.12, 0.58, 1.32, chrome)
+  shell(
+    s,
+    2.62,
+    [
+      [1.48, 2.87, 1.15],
+      [4.48, 2.87, 1.15],
+    ],
+    red,
+    0.09,
+  )
+  s.box(4.96, 1.29, 0, 0.09, 0.79, 1.36, rubber)
+  s.box(4.96, 0.61, 0, 0.21, 0.21, 2.3, chrome)
+  for (let i = 0; i < 5; i++) s.box(5.022, 1.002 + i * 0.143, 0, 0.066, 0.054, 1.26, chrome)
+  s.box(5.07, 1.34, 0, 0.065, 0.201, 0.21, red)
+  s.box(4.39, 2.23, 0, 0.085, 0.83, 0.11, red)
+  s.box(-4.99, 2.04, 0, 0.05, 2.17, 0.08, 0x646669)
+  for (const z of [-0.8, -0.4, 0, 0.4, 0.8]) s.box(4.43, 2.83, z, 0.12, 0.114, 0.16, 0xffbb4e)
   for (const z of [-1.18, 1.18]) {
+    const side = Math.sign(z)
+    s.box(4.3, 2.24, z, 0.11, 0.9, 0.08, red)
+    s.box(4.14, 2.24, z * 1.115, 0.09, 0.45, 0.22, rubber)
+    s.box(4.26, 2.49, z * 1.09, 0.3, 0.066, 0.29, chrome)
+    s.box(2.59, 1.58, z, 0.29, 0.062, 0.07, chrome)
+    s.box(2.98, 0.69, z, 0.91, 0.16, 0.16, chrome)
+    s.box(-1.72, 3.151, z, 6.51, 0.116, 0.082, chrome)
+    s.box(-5.011, 2.04, side * 0.42, 0.072, 2.11, 0.084, 0x67696a)
+    s.box(-5.05, 1.85, side * 0.306, 0.08, 0.086, 0.26, 0x777a7b)
+    s.box(-5.02, 0.84, side * 0.87, 0.11, 0.22, 0.42, 0xec452c)
     s.box(1.92, 2.2, z, 0.73, 1, 0.1, 0xc04538)
     s.box(-1.75, 1.64, z, 6.37, 0.38, 0.08, 0x259c95)
-    s.box(4.9, 0.92, z * 0.8, 0.15, 0.35, 0.4, cream)
+    s.box(4.94, 0.92, z * 0.8, 0.15, 0.29, 0.4, cream)
     for (let i = 0; i < 8; i++) s.box(-4.4 + i * 0.77, 2.06, z, 0.06, 2.34, 0.04, 0xa9aea9)
   }
 }
@@ -67,30 +202,147 @@ function train(s: Shape, type: Type, index: number) {
     isWagon = type === 'wagon' || isCoach || type === 'tender'
   const color = type === 'express' ? 0x178e9b : type === 'freight' ? 0xb54635 : 0xef9127
   const l = isWagon ? 10 : 11
-  s.box(0, 0.86, 0, 12, 0.49, 2.95, 0x35343a)
+  s.box(0, 0.86, 0, l, 0.49, 2.95, 0x35343a)
   s.box(0, 1.26, 0, l, 0.42, 4, 0x233640)
-  if (!isWagon) {
-    s.box(0, 2, 0, 10.8, 1.4, 3.96, color)
-    s.box(-1.5, 2.98, 0, 7.8, 1.46, 3.94, color)
-    s.box(3.59, 3.04, 0, 2.65, 1.2, 3.89, glass)
-    s.box(0.1, 3.81, 0, 11, 0.36, 4.07, 0x26373e)
-    for (const sign of [-1, 1]) {
-      s.box(0, 1.98, sign * 1.991, 10.98, 0.37, 0.09, white)
-      s.box(4.7, 3.07, sign * 1.93, 0.19, 1.18, 0.09, color)
-      s.box(5.43, 2.04, sign * 1.38, 0.21, 0.56, 0.67, 0xffedb5)
-      for (let i = 0; i < 13; i++) s.box(-5 + i * 0.38, 3, sign * 2, 0.24, 0.76, 0.08, 0x3e4543)
-      s.box(1.36, 2.94, sign * 2, 0.97, 1.17, 0.11, glass)
+  // Couplers, buffers and two axles per bogie.
+  for (const end of [-1, 1]) {
+    s.box(end * (l / 2 + 0.12), 0.92, 0, 0.66, 0.5, 0.61, 0x141d25)
+    for (const side of [-1, 1]) {
+      s.box(end * 3.2, 0.8, side * 1.94, 2.1, 0.52, 0.47, 0x202c32)
+      s.box(end * 3.2, 0.65, side * 2.15, 0.58, 0.45, 0.11, 0x4c555a)
+      s.tube(
+        vec((end * l) / 2, 1.3, side * 1.37),
+        vec(end * (l / 2 + 0.31), 1.3, side * 1.37),
+        0.155,
+        0.28,
+        0x303b40,
+      )
     }
-    s.box(-2.2, 4.17, 0, 1, 0.72, 1.2, rubber)
+  }
+  if (!isWagon) {
+    const express = type === 'express'
+    shell(
+      s,
+      1.41,
+      [
+        [-5.48, 2.49, 1.77],
+        [-5.15, 2.59, 1.98],
+        [4.92, 2.59, 1.98],
+        [5.49, 2.41, 1.68],
+      ],
+      color,
+      0.14,
+    )
+    shell(
+      s,
+      2.26,
+      [
+        [-5.42, 3.8, 1.73],
+        [-5.15, 3.91, 1.96],
+        [2.43, 3.91, 1.96],
+      ],
+      color,
+      0.24,
+    )
+    s.box(3.17, 3.08, 0, 1.72, 1.18, 3.83, glass)
+    const nose = express ? 4.13 : 4.71
+    const upper = 0x5b8590
+    s.quad(
+      vec(5.24, 2.52, 1.73),
+      vec(nose, 3.68, 1.77),
+      vec(nose, 3.68, -1.77),
+      vec(5.24, 2.52, -1.73),
+      glass,
+      upper,
+      upper,
+      glass,
+    )
+    s.beam(vec(5.25, 2.52, 0), vec(nose, 3.7, 0), 0.1, 0.135, color)
+    shell(
+      s,
+      3.64,
+      [
+        [-5.47, 4, 1.85],
+        [-5.18, 4, 2.025],
+        [nose, 4, 2.025],
+        [nose + 0.21, 3.93, 1.8],
+      ],
+      0x313e43,
+      0.117,
+    )
+    for (const sign of [-1, 1]) {
+      const z = sign * 1.99
+      s.box(-0.1, 1.955, z, 10.11, 0.275, 0.052, white)
+      s.box(-0.1, 1.657, z, 10.11, 0.066, 0.05, white)
+      s.quad(
+        vec(4.03, 2.49, sign * 1.916),
+        vec(4.03, 3.68, sign * 1.916),
+        vec(nose, 3.68, sign * 1.77),
+        vec(5.24, 2.52, sign * 1.73),
+        glass,
+        upper,
+        upper,
+        glass,
+      )
+      s.beam(vec(nose, 3.67, sign * 1.77), vec(5.24, 2.48, sign * 1.73), 0.17, 0.21, color)
+      s.beam(
+        vec(5.25 - (5.24 - nose) * 0.11, 2.65, sign * 0.48),
+        vec(nose + (5.24 - nose) * 0.29, 3.37, sign * 1.15),
+        0.048,
+        0.059,
+        rubber,
+      )
+      s.box(2.42, 3, sign * 1.93, 0.229, 1.29, 0.12, color)
+      s.box(5.476, 2.002, sign * 1.25, 0.08, 0.48, 0.8, rubber)
+      for (const dz of [-0.18, 0.18]) {
+        const lamp = (x: number) => vec(x, 2, sign * 1.25 + dz)
+        s.tube(lamp(5.52), lamp(5.571), 0.177, 0.173, chrome, 10)
+        s.tube(lamp(5.57), lamp(5.6), 0.135, 0.11, 0xfff1b3, 10)
+      }
+      s.box(-2.39, 3.021, z, 5.27, 0.95, 0.084, 0x22343a)
+      for (let i = 0; i < 16; i++)
+        s.box(-4.84 + i * 0.329, 3.02, sign * 2.053, 0.108, 0.83, 0.082, 0x556163)
+      s.box(1.32, 2.52, z, 1.36, 2.09, 0.097, tint(color, 0.78))
+      s.box(1.32, 3.1, sign * 2.05, 0.99, 0.8, 0.085, glass)
+      for (const x of [0.59, 2.06]) {
+        s.box(x, 2.21, sign * 2.109, 0.054, 1.42, 0.057, cream)
+      }
+      for (const y of [0.79, 1.06, 1.33]) s.box(1.33, y, sign * 2, 1.165, 0.068, 0.245, 0x899093)
+      s.box(5.59, 0.82, sign * 1.36, 0.31, 0.5, 1.21, 0x233036)
+      for (let j = 0; j < 3; j++)
+        s.beam(
+          vec(5.76, 0.655, sign * (0.85 + 0.34 * j)),
+          vec(5.76, 0.999, sign * (1.12 + 0.34 * j)),
+          0.13,
+          0.05,
+          0xfabb55,
+        )
+      for (const x of [-4.6, -3.3, -2, -0.7]) s.box(x, 2.29, z, 0.059, 0.34, 0.053, tint(color, 0.64))
+    }
+    for (let i = 0; i < 4; i++) s.box(5.501, 1.746 + i * 0.162, 0, 0.04, 0.062, 1.16, 0x454947)
+    s.box(-2.2, 4.13, 0, 1.16, 0.41, 1.32, rubber)
+    for (const z of [-0.37, 0.37]) s.cylinder(-2.2, 4.355, z, 0.21, 0.22, 0x475157)
+    for (const x of [-4.01, 0.45]) {
+      s.cylinder(x, 4.02, 0, 0.87, 0.15, 0x222e32, 14)
+      for (const a of [-0.785, 0, 0.785, 1.57]) s.box(x, 4.11, 0, 1.55, 0.033, 0.098, 0x586165, a)
+    }
+    s.box(3.35, 4.06, 0, 0.7, 0.145, 2.11, 0x596568)
   } else if (isCoach) {
     s.box(0, 2.14, 0, 10, 1.55, 3.98, 0x175c5d)
     s.box(0, 3.36, 0, 10, 1.75, 4, cream)
     for (const z of [-2, 2]) {
-      for (let x = -4; x < 4.2; x += 1.36) s.box(x, 3.3, z, 0.94, 1.13, 0.09, glass)
+      for (let x = -4; x < 4.2; x += 1.36) {
+        s.box(x, 3.3, z, 1.09, 1.26, 0.1, 0x4e3e39)
+        s.box(x, 3.3, z * 1.024, 0.94, 1.13, 0.073, glass)
+        s.box(x, 3.61, z * 1.044, 0.94, 0.047, 0.038, cream)
+      }
       s.box(0, 2.17, z, 9.98, 0.14, 0.1, 0xe9a957)
+      s.box(0, 1.63, z, 9.98, 0.06, 0.09, 0xefb85f)
+      s.box(4.01, 2, z, 1.03, 0.72, 0.11, 0x143a42)
     }
     s.box(0, 4.3, 0, 10.36, 0.42, 4.35, rubber)
     s.box(0, 4.52, 0, 9.9, 0.25, 3.2, 0x434949)
+    for (const x of [-3.6, 0, 3.6]) s.box(x, 4.71, 0, 0.51, 0.19, 1.53, 0x485459)
   } else if (type === 'tender') {
     s.box(0, 2.27, 0, 10, 2, 4, 0x242c32)
     const r = random(65)
@@ -100,10 +352,20 @@ function train(s: Shape, type: Type, index: number) {
     const paint = [0x903d2b, 0x406c7b, 0x827152][index % 3]
     s.box(0, 2.7, 0, 9.77, 2.73, 3.7, paint)
     for (const z of [-1.88, 1.88]) {
-      for (let i = -4; i <= 4; i++) s.box(i * 1.12, 2.65, z, 0.22, 2.89, 0.12, paint)
+      for (let i = -4; i <= 4; i++) s.box(i * 1.12, 2.65, z, 0.16, 2.89, 0.12, tint(paint, 1.22))
+      for (const x of [-1.32, 1.32]) s.box(x, 2.77, z * 1.042, 0.097, 2.48, 0.09, 0x364247)
+      s.box(0, 2.76, z * 1.04, 2.55, 2.48, 0.085, tint(paint, 0.74))
+      s.box(0, 2.76, z * 1.078, 0.11, 2.48, 0.089, 0x364247)
+      for (const h of [1.55, 3.89]) s.box(0, h, z * 1.07, 9.81, 0.09, 0.06, 0x273b42)
       s.box(3, 2.83, z * 1.04, 1.45, 0.64, 0.04, cream)
+      s.box(3, 2.83, z * 1.055, 0.96, 0.117, 0.03, paint)
+      s.box(-3.9, 1.8, z * 1.045, 0.73, 0.15, 0.054, 0xf5c862)
+      const end = Math.sign(z)
+      for (let j = 0; j < 7; j++) s.box(4.929 * end, 1.74 + 0.32 * j, 1.23, 0.09, 0.06, 0.81, 0x233640)
+      for (const u of [0.81, 1.65]) s.box(4.925 * end, 2.72, u, 0.09, 2.45, 0.08, chrome)
     }
     s.box(0, 4.1, 0, 10, 0.16, 3.87, 0x383c3c)
+    for (let i = -4; i <= 4; i++) s.box(i * 1.1, 4.19, 0, 0.12, 0.085, 3.73, 0x555f63)
   }
 }
 function steam(s: Shape) {
@@ -199,11 +461,41 @@ function hull(s: Shape) {
     }
 }
 
+// A soft contact patch underneath the axles also grounds the car when
+// the background is cached and its shadow map only contains scenery.
+function axleShade(length: number, width: number, y: number) {
+  const patch = new Mesh(
+    new PlaneGeometry(length + 1.6, width + 1.15),
+    new ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 offset;
+        void main(){
+          offset=uv*2.-1.;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        varying vec2 offset;
+        void main(){
+          vec2 falloff=1.-smoothstep(vec2(.6,.47),vec2(1.),abs(offset));
+          gl_FragColor=vec4(.014,.019,.027,.41*falloff.x*falloff.y);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  )
+  patch.rotation.x = -Math.PI / 2
+  patch.position.y = y
+  patch.raycast = () => {}
+  return patch
+}
+
 export class VehicleModel {
   group = new Group()
   wheels = new Group()
   radius: number
   wake?: Wake
+  private shade?: Mesh
   private matrix = new Matrix4()
   constructor(
     public type: Type,
@@ -223,6 +515,15 @@ export class VehicleModel {
       this.group.add(this.wake)
       return
     }
+    const length = isRail
+      ? type === 'wagon' || type === 'coach' || type === 'tender'
+        ? 10
+        : 11
+      : type === 'truck'
+        ? 10
+        : 5
+    this.shade = axleShade(length, isRail ? 4 : 2.1, isRail ? -0.13 : 0.06)
+    this.group.add(this.shade)
     const wheels =
       type === 'steam'
         ? [-4.5, -2.5, -0.4, 1.7, 4.2]
@@ -233,15 +534,26 @@ export class VehicleModel {
             : [-1.59, 1.59]
     const axis = isRail ? 1.93 : type === 'truck' ? 1.06 : 0.91
     const r = this.radius
-    for (const x of wheels) {
-      const shape = new Shape()
-      for (const sign of [-1, 1]) {
-        const v = (d: number) => vec(0, 0, (axis + d) * sign)
-        shape.tube(v(-0.18), v(0.18), r, r, type === 'steam' ? 0xc6492a : rubber, 12)
-        shape.tube(v(0.18), v(0.23), r * 0.57, r * 0.57, chrome, 10)
-        shape.box(0, 0, (axis + 0.24) * sign, r * 0.89, r * 0.15, 0.06, rubber)
+    const shape = new Shape()
+    for (const sign of [-1, 1]) {
+      const v = (d: number) => vec(0, 0, (axis + d) * sign)
+      const red = type === 'steam'
+      shape.tube(v(-0.18), v(0.15), r, r, isRail ? 0x475159 : rubber, 16)
+      shape.tube(v(0.15), v(0.19), r, r * 0.92, red ? 0xe3663e : 0x31343b, 16)
+      shape.tube(v(0.19), v(0.21), r * 0.75, r * 0.7, red ? 0xb4371f : chrome, 12)
+      shape.tube(v(0.21), v(0.223), r * 0.57, r * 0.57, rubber, 12)
+      shape.tube(v(0.224), v(0.245), r * 0.24, r * 0.2, chrome, 8)
+      for (let j = 0; j < 6; j++) {
+        const a = (j * TAU) / 6
+        const spoke = (radius: number) =>
+          vec(Math.cos(a) * radius * r, Math.sin(a) * radius * r, sign * (axis + 0.228))
+        shape.beam(spoke(0.15), spoke(0.61), r * 0.108, r * 0.1, red ? 0xe3623f : chrome)
       }
-      const mesh = shape.mesh(this.wheels)
+    }
+    const axle = shape.mesh()
+    for (const x of wheels) {
+      const mesh = x === wheels[0] ? axle : axle.clone()
+      this.wheels.add(mesh)
       mesh.position.set(x, r, 0)
     }
     this.group.add(this.wheels)
@@ -250,6 +562,7 @@ export class VehicleModel {
     for (const mesh of this.wheels.children) mesh.rotation.z = -(distance / this.radius) % TAU
   }
   pose(body: Vehicle, alpha: number) {
+    if (this.shade) this.shade.visible = body.contacts >= 2 && body.up.y > 0.72
     const pos = this.group.position.set(0, 0, 0)
     for (const p of body.points) pos.addScaledVector(p.prev, (1 - alpha) / 8).addScaledVector(p, alpha / 8)
     pos.addScaledVector(body.up, -vehicleSpecs[body.type].height / 2 - (body.onRail ? -0.08 : 0.15))

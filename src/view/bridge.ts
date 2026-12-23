@@ -8,7 +8,6 @@ import {
   Mesh,
   MeshLambertMaterial,
   Quaternion,
-  SphereGeometry,
   Vector3 as V,
   type BufferGeometry,
 } from 'three'
@@ -40,10 +39,10 @@ const xAxis = vec(1, 0, 0),
   transform = new Matrix4()
 class Batch {
   mesh: InstancedMesh
-  constructor(parent: Group, geometry: BufferGeometry, capacity: number, shaded = true) {
+  constructor(parent: Group, geometry: BufferGeometry, capacity: number) {
     this.mesh = new InstancedMesh(
       geometry,
-      new MeshLambertMaterial({ vertexColors: shaded, side: DoubleSide }),
+      new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
       capacity,
     )
     this.mesh.castShadow = true
@@ -72,13 +71,36 @@ class Batch {
 
 function girder() {
   const s = new Shape()
-  s.box(0, 0, 0, 0.996, 0.82, 0.4, 0xd4cdd0)
-  for (const sign of [-1, 1]) s.box(0, sign * 0.42, 0, 1, 0.16, 0.91, 0xffffff)
+  // The batch stretches along X. Keep the flange profile constant and
+  // distribute the web stiffeners as fractions of the member length.
+  s.box(0, 0, 0, 0.996, 0.82, 0.36, 0xc3baba)
+  for (const sign of [-1, 1]) {
+    s.box(0, sign * 0.42, 0, 1, 0.16, 0.91, 0xffffff)
+    s.box(0, sign * 0.32, 0, 0.997, 0.065, 0.53, 0xa39c9b)
+    s.box(sign * 0.428, 0, 0, 0.076, 0.72, 0.53, 0xe3dede)
+    s.box(sign * 0.39, 0, 0, 0.008, 0.72, 0.85, 0xf5ebdf)
+    s.box(sign * 0.18, 0, 0, 0.007, 0.72, 0.75, 0xece7e1)
+  }
+  return s.build()
+}
+function pivot() {
+  const s = new Shape()
+  const disc = (from: number, to: number, r1: number, r2: number, c: number, sides = 16) =>
+    s.tube(vec(0, 0, from), vec(0, 0, to), r1, r2, c, sides)
+  disc(-0.82, 0.82, 0.94, 0.94, 0x263641)
+  for (const sign of [-1, 1]) {
+    disc(0.74 * sign, 0.9 * sign, 1, 1, 0x40525c)
+    disc(0.9 * sign, 0.99 * sign, 1, 0.9, 0x899397)
+    disc(0.99 * sign, 1.02 * sign, 0.9, 0.9, 0x233440)
+    disc(1.02 * sign, 1.08 * sign, 0.63, 0.58, 0xb4a690, 12)
+    disc(1.08 * sign, 1.2 * sign, 0.43, 0.43, 0x54636d, 6)
+    disc(1.2 * sign, 1.27 * sign, 0.43, 0.36, 0xd1d3c7, 6)
+  }
   return s.build()
 }
 function cord() {
   const s = new Shape()
-  s.tube(vec(-0.5, 0, 0), vec(0.5, 0, 0), 0.5, 0.5, 0xffffff, 8)
+  s.tube(vec(-0.5, 0, 0), vec(0.5, 0, 0), 0.5, 0.5, 0xffffff, 12)
   return s.build()
 }
 
@@ -102,9 +124,24 @@ class Pavement {
     this.flip = span.corners[0].x > span.corners[1].x
     s.box(l / 2, -0.25, 0, l, 0.53, 9.96, span.rail ? 0x887567 : 0x4c5961)
     tracks(s, 0, l, 0.02, 0, span.rail)
-    for (const z of [-4.8, 4.8]) s.box(l / 2, 0.08, z, l, 0.22, 0.33, 0xd6c9ae)
-    for (let i = 1.5; i < l; i += 3) s.box(i, -0.49, 0, 0.37, 0.31, 9.96, 0x353c44)
-    this.mesh = s.mesh(parent)
+    const slabs = Math.ceil(l / 2.5),
+      w = l / slabs
+    for (const z of [-4.79, 4.79]) {
+      s.box(l / 2, 0.04, z, l, 0.09, 0.39, 0x333e47)
+      for (let i = 0; i < slabs; i++) {
+        s.box((i + 0.5) * w, 0.13, z, w - 0.042, 0.15, 0.34, i % 2 ? 0xbfb8a8 : 0xd4cdb9)
+        if (i % 2 === 0) s.box((i + 0.5) * w, 0.21, z, 0.22, 0.04, 0.24, 0xffae38)
+      }
+    }
+    for (const x of [0.06, l - 0.06]) {
+      s.box(x, 0.022, 0, 0.12, 0.024, 9.24, 0x2d363d)
+      s.box(x, 0.036, 0, 0.047, 0.012, 9.22, 0x828684)
+    }
+    for (let i = 1.5; i < l; i += 3) {
+      s.box(i, -0.49, 0, 0.22, 0.31, 9.96, 0x353c44)
+      s.box(i, -0.66, 0, 0.49, 0.09, 9.96, 0x58636b)
+    }
+    this.mesh = s.mesh(parent, { finish: 'grit' })
     this.mesh.frustumCulled = false
     this.rest = this.mesh.geometry.getAttribute('position').array.slice() as Float32Array
   }
@@ -153,8 +190,10 @@ export class BridgeView {
   ) {
     this.root = group(parent)
     this.beams = new Batch(this.root, girder(), capacity * 3 + 12)
-    this.cables = new Batch(this.root, cord(), capacity * 4 + 24)
-    this.bolts = new Batch(this.root, new SphereGeometry(1, 8, 6), design.nodes.length * 2 + 10, false)
+    const rams = design.edges.filter((e) => e.mat === 'hydraulic').length
+    // Each broken ram can show two pieces with five cylinders apiece.
+    this.cables = new Batch(this.root, cord(), capacity * 2 + rams * 8 + 24)
+    this.bolts = new Batch(this.root, pivot(), design.nodes.length * 2 + 10)
     this.batches = [this.beams, this.cables, this.bolts]
     for (const n of design.nodes) this.map.set(n.id, vec().copy(n))
     for (const e of design.edges) this.mats.set(e.id, e.mat)
@@ -177,6 +216,14 @@ export class BridgeView {
         0.96,
         new Color(0x343b3e),
       )
+      for (const u of [0.06, 0.43]) {
+        this.cables.line(
+          tempC.lerpVectors(a, b, u),
+          tempB2.lerpVectors(a, b, u + 0.017),
+          0.91,
+          new Color(0x4e5150),
+        )
+      }
     } else if (mat === 'main' || mat === 'cable')
       this.cables.line(a, b, mat === 'main' ? 0.58 : 0.27, color)
     else this.beams.line(a, b, deck ? 0.85 : (thin ? 0.38 : 0.63) * (mat === 'heavy' ? 1.5 : 1), color)
@@ -198,7 +245,7 @@ export class BridgeView {
         this.map.get(n.id)!,
         q.identity(),
         size.setScalar(n.fixed ? 0.68 : 0.47),
-        new Color(n.split ? 0xffce29 : 0x273b44),
+        new Color(n.split ? 0xffcc34 : 0xffffff),
       )
     for (const r of this.roads) r.place(r.span.corners.map((p) => vec().copy(p)))
     for (const b of this.batches) b.update()
@@ -247,7 +294,7 @@ export class BridgeView {
         tempA.lerpVectors(p.prev, p, alpha),
         q.identity(),
         size.setScalar(p.fixed ? 0.7 : 0.45),
-        new Color(bridge.joints.includes(p) ? 0xffc124 : 0x253644),
+        new Color(bridge.joints.includes(p) ? 0xffcc34 : 0xffffff),
       )
     }
     for (let i = 0; i < this.roads.length; i++) {

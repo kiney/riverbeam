@@ -11,6 +11,7 @@ import {
   type Material,
 } from 'three'
 import { type Point } from '../core/model'
+import { finish, type Finish } from './surfaces'
 
 export const vec = (x = 0, y = 0, z = 0) => new V(x, y, z)
 export type Ink = Color | number | string
@@ -174,11 +175,17 @@ export class Shape {
     geo.computeVertexNormals()
     return geo
   }
-  mesh(parent?: Object3D, options: { cast?: boolean; receive?: boolean; material?: Material } = {}) {
-    const mesh = new Mesh(
-      this.build(),
-      options.material ?? new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
-    )
+  mesh(
+    parent?: Object3D,
+    options: { cast?: boolean; receive?: boolean; material?: Material; finish?: Finish } = {},
+  ) {
+    const geometry = this.build()
+    const material =
+      options.material ??
+      (options.finish
+        ? finish(geometry, options.finish)
+        : new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }))
+    const mesh = new Mesh(geometry, material)
     mesh.castShadow = options.cast ?? true
     mesh.receiveShadow = options.receive ?? true
     parent?.add(mesh)
