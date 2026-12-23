@@ -1,15 +1,81 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3 as V } from 'three'
+import { Box3, Mesh, Vector3 as V } from 'three'
 import { baseLevel, campaign, land, traffic } from '../src/core/levels'
 import { bill, emptyDesign, point } from '../src/core/model'
 import { SegmentQuery } from '../src/core/segment'
+import { profiles, type LandVehicle } from '../src/core/profiles'
 import { ClearancePlan } from '../src/game/clearance'
 import { MemberContacts } from '../src/physics/clearance'
 import { Link, Particle, Structure } from '../src/physics/network'
 import { Simulation } from '../src/physics/simulation'
 import { Convoy } from '../src/physics/vehicles'
+import { VehicleModel } from '../src/view/vehicles'
+import { disposeTree } from '../src/view/geometry'
 import { reference } from './fixtures'
+
+test('clearance shapes cover the visible vehicle body, angled windows, roof fittings and wheels', () => {
+  const a = new V(),
+    b = new V(),
+    sample = new V()
+  for (const type of Object.keys(profiles) as LandVehicle[]) {
+    const model = new VehicleModel(type)
+    model.group.updateMatrixWorld(true)
+    let worst = 0,
+      count = 0
+    model.group.traverse((obj) => {
+      // The soft shadow below each axle is transparent.
+      if (!(obj instanceof Mesh) || obj.material.transparent) return
+      const positions = obj.geometry.getAttribute('position')
+      for (let i = 0; i < positions.count; i++) {
+        a.fromBufferAttribute(positions, i).applyMatrix4(obj.matrixWorld)
+        b.fromBufferAttribute(positions, i % 3 === 2 ? i - 2 : i + 1).applyMatrix4(obj.matrixWorld)
+        for (let j = 0; j < 10; j++) {
+          sample.lerpVectors(a, b, j / 10)
+          let distance = Infinity
+          for (const shape of profiles[type]) {
+            distance = Math.min(distance, shape.distanceToPoint(sample))
+            if (!distance) break
+          }
+          worst = Math.max(worst, distance)
+          count++
+        }
+      }
+    })
+    disposeTree(model.group)
+    assert.ok(count > 0 && worst < 0.001, type + ' protrudes by ' + worst + ' m')
+  }
+})
+
+test('the tutorial truss stays clear, the low fan hits the car and a lower fan clears it', () => {
+  const { l, d } = reference(0)
+  const plan = new ClearancePlan(l)
+  assert.equal(plan.inspect(d).length, 0)
+  for (const [variant, risks] of [
+    ['', 0],
+    ['fan', 4],
+    ['clearance', 0],
+  ] as const) {
+    const design = reference(0, variant).d
+    assert.equal(plan.inspect(design).length, risks)
+    const s = new Simulation(l, design, 'clearance')
+    s.request()
+    while (!s.won && !s.blocked && s.tick < 650) s.step()
+    assert.equal(s.collision?.vehicle, risks ? 'sport' : undefined)
+    assert.equal(s.won, risks ? 0 : 535)
+    if (risks) {
+      assert.equal(s.collision?.tick, 344)
+      s.advance()
+      assert.ok(s.blocked && !s.won)
+      s.advance(true)
+      assert.ok(s.skipped && s.won)
+      assert.equal(
+        s.events.some((e) => e.kind === 'pass'),
+        false,
+      )
+    }
+  }
+})
 
 test('the rounded profile detects a flange and a fast sweep, without square-corner false positives', () => {
   const box = new Box3(new V(-1, -1, -1), new V(1, 1, 1))

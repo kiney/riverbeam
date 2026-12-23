@@ -10,34 +10,46 @@ export type Ruleset = 'classic' | 'clearance'
 function band(back: number, front: number, bottom: number, top: number, halfWidth: number) {
   return new Box3(new V(back, bottom, -halfWidth), new V(front, top, halfWidth))
 }
-const car = (rear: number, front: number, height: number) => [
-  band(-2.57, 2.58, 0, 1.15, 1.03),
-  band(-2.03, 2.03, 0, 0.9, 1.16),
-  band(0.82, 1.06, 1.1, 1.26, 1.17),
-  band(rear, front, 1.1, height, 0.86),
+const car = (type: 'car' | 'van' | 'sport') => [
+  band(-2.6, 2.58, 0, 1.16, 1.03),
+  band(-2.1, 2.1, 0, 0.93, 1.16),
+  band(0.79, 1.06, 1.1, 1.26, 1.17),
+  band(type === 'sport' ? -1.97 : -2.2, type === 'van' ? 2.12 : 1.6, 1.1, 1.51, 1),
+  ...(type === 'sport'
+    ? [
+        band(-1.63, 1.19, 1.5, 1.63, 0.94),
+        band(-1.5, 1.05, 1.62, 1.72, 0.91),
+        band(-1.41, 0.94, 1.71, 1.76, 0.86),
+        band(-2.41, -2, 1.1, 1.42, 1.05),
+      ]
+    : [
+        band(-2.13, type === 'van' ? 1.81 : 1.29, 1.5, 1.81, 0.95),
+        band(-2.07, type === 'van' ? 1.56 : 1.04, 1.8, 1.96, 0.9),
+      ]),
 ]
 const engine = [
-  band(-5.95, 5.95, 0, 1.47, 2.21),
-  band(-5.5, 5.6, 1.42, 3.64, 2.1),
+  band(-5.95, 5.95, 0, 1.58, 2.21),
+  band(-5.5, 5.6, 1.42, 3.64, 2.14),
   band(-5.47, 4.92, 3.64, 4, 2.025),
   band(-4.9, 3.75, 4, 4.14, 1.06),
   band(-2.78, -1.62, 4.13, 4.47, 0.66),
 ]
 export const profiles: Record<LandVehicle, Box3[]> = {
-  car: car(-2.05, 1.26, 1.96),
-  sport: [...car(-1.48, 1.2, 1.76), band(-2.41, -2, 1.1, 1.42, 1.05)],
-  suv: car(-2.05, 1.26, 1.96),
-  van: car(-2.05, 1.74, 1.96),
+  car: car('car'),
+  sport: car('sport'),
+  suv: car('car'),
+  van: car('van'),
   truck: [
-    band(-5.1, 5.1, 0, 1.9, 1.21),
-    band(-5.08, 1.49, 1.9, 3.23, 1.21),
-    band(1.48, 4.55, 1.9, 2.91, 1.22),
+    band(-4, 4.5, 0, 0.99, 1.32),
+    band(-5.1, 5.11, 0, 1.9, 1.23),
+    band(-5.08, 1.54, 1.9, 3.23, 1.23),
+    band(1.48, 4.55, 1.9, 2.91, 1.23),
     band(4, 4.42, 2, 2.55, 1.44),
   ],
   train: engine,
   express: engine,
   freight: engine,
-  wagon: [band(-5.45, 5.45, 0, 1.47, 2.21), band(-5, 5, 1.34, 3.95, 2.08), band(-5, 5, 3.95, 4.24, 1.94)],
+  wagon: [band(-5.45, 5.45, 0, 1.58, 2.21), band(-5, 5, 1.34, 4.01, 2.08), band(-5, 5, 3.95, 4.24, 1.94)],
 }
 
 export const modelOffset = (type: VehicleType | 'wagon') =>
