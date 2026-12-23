@@ -112,8 +112,12 @@ export class Lens {
     } else target.height = Math.max(target.height, (l.span + 42) / aspect)
     return target
   }
-  go(target: View, animate = false) {
+  stopFollowing() {
     this.follow = -1
+    this.inside = false
+  }
+  go(target: View, animate = false) {
+    this.stopFollowing()
     this.slide = animate ? { start: this.snapshot(), end: copyView(target), t: 0 } : undefined
     if (!this.slide) this.view = copyView(target)
     this.sync()
@@ -213,14 +217,14 @@ export class Lens {
   }
   pan(dx: number, dy: number) {
     this.slide = undefined
-    this.follow = -1
+    this.stopFollowing()
     const right = vec(1, 0, 0).applyQuaternion(this.camera.quaternion)
     const up = vec(0, 1, 0).applyQuaternion(this.camera.quaternion)
     this.view.focus.addScaledVector(right, -dx / this.scale).addScaledVector(up, dy / this.scale)
     this.sync()
   }
   orbit(dx: number, dy: number) {
-    this.follow = -1
+    this.stopFollowing()
     this.slide = undefined
     this.view.yaw = clamp(this.view.yaw + dx, -1.47, 1.47)
     this.view.pitch = clamp(this.view.pitch + dy, -0.7, 1.56)
@@ -228,7 +232,7 @@ export class Lens {
   }
   zoom(amount: number, x = this.width / 2, y = this.height / 2, anchor?: V) {
     this.slide = undefined
-    this.follow = -1
+    this.stopFollowing()
     const v = this.view,
       old = v.height
     v.height = clamp(v.height * Math.exp(amount), 9, Math.max(1000, old))

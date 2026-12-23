@@ -361,6 +361,30 @@ async function truss(p: Page, n: number, h: number) {
     Array.from({ length: n }, (_, i) => [i * 15 + 7.5, h]),
   )
 }
+test('driver view can be entered again after returning to the overview or moving the camera', async ({
+  page,
+}) => {
+  await sandbox(page, 1)
+  await press(page, 'Shift+t')
+  const inside = page.locator('.camera [data-action="inside"]')
+  await expect(inside).toBeVisible()
+  await cmd(page, 'pause')
+  await press(page, 'x')
+  await expect(inside).toHaveClass(/active/)
+  await press(page, '1')
+  await expect(inside).not.toHaveClass(/active/)
+  await inside.click()
+  await expect(inside).toHaveClass(/active/)
+  await press(page, '3')
+  expect(await page.evaluate(() => window.riverbeam.lens.follow)).toBe(1)
+  await expect(inside).toHaveClass(/active/)
+  await cmd(page, 'zoom-in')
+  await expect(inside).not.toHaveClass(/active/)
+  await press(page, '2')
+  await expect(inside).not.toHaveClass(/active/)
+  await press(page, 'x')
+  await expect(inside).toHaveClass(/active/)
+})
 test('fine grid and train load distinguish a weak upper chord', async ({ page }) => {
   await sandbox(page, 1)
   await cmd(page, 'fine')

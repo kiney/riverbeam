@@ -296,7 +296,7 @@ export class Game {
     this.damage = undefined
     this.lens.offset = 0
     this.lens.slide = undefined
-    this.lens.follow = -1
+    this.lens.stopFollowing()
     this.clock = new Timeline()
     this.replayBest = false
     this.screen = screen
