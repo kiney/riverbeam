@@ -50,6 +50,7 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Open build planes, mirror, cross braces, thin metal, cycle road mode | F2, M, B, Tab, backtick |
 | Narrow or widen the planes, shift both, adjust the rear plane | R / F, Shift + R / F, Ctrl + R / F |
 | Restore 10 m width, mark a split joint | Space, J |
+| Cycle both tracks, front track and back track | N |
 | Switch hydraulic direction | Select Hydraulic again |
 | Pan, orbit, zoom | Middle drag, Shift + middle drag, wheel |
 | Keyboard camera, rotate, zoom | WASD, arrows, Q / Z |
@@ -66,7 +67,9 @@ Under **Settings**, rebind shortcuts, increase grid contrast, reduce motion, adj
 
 ### Space, traffic and loads
 
-The drawing grid stands in a vertical plane. One stroke normally creates the mirrored side and the required cross members. For a single member across two depths, turn off **Mirror**, choose the first joint, change depth and set the other end. For adjacent tracks a compatible shared edge is billed once. **Main cable** takes two endpoints and a third click for the curve.
+The drawing grid stands in a vertical plane. One stroke normally creates the mirrored side and the required cross members. For a single member across two depths, turn off **Mirror**, choose the first joint, change depth and set the other end. **Main cable** takes two endpoints and a third click for the curve.
+
+On two-track crossings, **Both** builds the two spans together. Each shared edge is billed once. Choose **Front** or **Back** to edit a single track. The bars show deck coverage and a dashed outline shows the other track in side view. If one track is empty, the copy button shows the price of filling it from the other track. You can undo the copy in one step.
 
 Red solid lines indicate compression, blue dashed lines indicate tension. Hover over a member to read its current and peak utilization. **Peak** includes the empty bridge and every traffic phase. A marked split shows both attachment groups before testing. During closing, the gap in centimetres identifies joints that have yet to lock.
 

@@ -3,7 +3,6 @@ import {
   copy,
   defaultPen,
   draw,
-  erase,
   findNode,
   paste,
   toggleSplit,
@@ -24,6 +23,7 @@ import {
   type Point,
 } from '../core/model'
 import type { Lens, Pixel } from '../view/camera'
+import { removeInTrack, trackCenter, trackInfo, type Track } from './tracks'
 
 export function lineDistance(mouse: Pixel, a: Pixel, b: Pixel) {
   const u = b.x - a.x,
@@ -34,6 +34,7 @@ export function lineDistance(mouse: Pixel, a: Pixel, b: Pixel) {
 
 export class Blueprint extends Builder {
   pen: Pen
+  readonly middle?: number
   rules: Rules = {}
   advanced = false
   fine = false
@@ -55,6 +56,38 @@ export class Blueprint extends Builder {
   constructor(l: Level, d: Design) {
     super(l, d)
     this.pen = defaultPen(l)
+    this.middle = trackCenter(l)
+    if (this.middle !== undefined) {
+      const { front, back } = trackInfo(d, this.middle, l.span)
+      this.trackMode(front.used === back.used ? 'both' : front.used ? 'front' : 'back')
+    }
+  }
+  get track(): Track | undefined {
+    const p = this.pen
+    if (this.middle === undefined || !p.mirror || p.front - p.back !== 10) return
+    if (p.both) return 'both'
+    if (p.back === this.middle) return 'front'
+    if (p.front === this.middle) return 'back'
+  }
+  trackMode(mode: Track) {
+    if (this.middle === undefined) return
+    this.clear()
+    this.pen.mirror = true
+    this.pen.both = mode === 'both'
+    this.pen.front = this.middle + (mode === 'back' ? 0 : 10)
+    this.pen.back = this.pen.front - 10
+  }
+  private removal(ids: number[], edges?: number[], faces?: number[]) {
+    return removeInTrack(
+      this.level,
+      this.value,
+      this.middle ?? 0,
+      this.track,
+      this.rules,
+      ids,
+      edges,
+      faces,
+    )
   }
   clear() {
     this.start = undefined
@@ -76,7 +109,8 @@ export class Blueprint extends Builder {
     return this.pen.front
   }
   private inDepth(p: Point) {
-    const { front, back, mirror } = this.pen
+    const { front, mirror } = this.pen,
+      back = this.pen.back - (this.pen.both ? 10 : 0)
     return mirror ? (p.z - front) * (p.z - back) < 0.1 : Math.abs(p.z - front) < 0.1
   }
   private projectedHits(lens: Lens, mouse: Pixel) {
@@ -95,7 +129,12 @@ export class Blueprint extends Builder {
     }
     for (const f of d.decks) {
       const [a, b, c, h] = f.corners.map((id) => map.get(id)!)
-      if (![a.z, h.z].includes(front) || (this.pen.mirror && ![a.z, h.z].includes(back))) continue
+      if (
+        this.pen.both
+          ? !this.inDepth(a) || !this.inDepth(h)
+          : ![a.z, h.z].includes(front) || (this.pen.mirror && ![a.z, h.z].includes(back))
+      )
+        continue
       if (
         [
           [a, b],
@@ -159,7 +198,7 @@ export class Blueprint extends Builder {
         )
       }
     } else if (this.selection.length) {
-      this.removing = erase(l, d, this.selection, [], [], this.rules)
+      this.removing = this.removal(this.selection)
     } else if (hover) {
       if (this.split) this.preview = toggleSplit(l, d, hover.id, this.pen, this.rules)
       else if (!hover.fixed) {
@@ -168,11 +207,11 @@ export class Blueprint extends Builder {
               .filter((n) => this.inDepth(n) && Math.hypot(n.x - hover.x, n.y - hover.y) < 0.01)
               .map((n) => n.id)
           : [hover.id]
-        this.removing = erase(l, d, ids, [], [], this.rules)
+        this.removing = this.removal(ids)
       }
     } else if (!this.split) {
       const { keys, faces } = this.projectedHits(lens, mouse)
-      if (keys.length + faces.length) this.removing = erase(l, d, [], keys, faces, this.rules)
+      if (keys.length + faces.length) this.removing = this.removal([], keys, faces)
     }
   }
   select(shift: boolean): string {
@@ -208,6 +247,7 @@ export class Blueprint extends Builder {
   }
   planes(front: number, back: number) {
     const from = this.start
+    this.pen.both = false
     this.pen.front = clamp(front, -500, 500)
     this.pen.back = clamp(back, -500, 500)
     // With mirroring turned off, retain the first joint in its actual

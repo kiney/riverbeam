@@ -487,16 +487,41 @@ test('split wings, ship and returning traffic', async ({ page }) => {
   expect(await page.evaluate(() => window.riverbeam.sim!.collision!.tick)).toBe(impact)
   expect(await page.evaluate(() => window.riverbeam.clock.rate)).toBe(0.25)
 })
-test('both train lanes share the center line in the editor', async ({ page }) => {
+test('one chain builds both railway tracks, with a shared edge and two passing trains', async ({
+  page,
+}) => {
   await sandbox(page, 4)
+  await expect(page.locator('[data-action="lane-both"]')).toHaveAttribute('aria-pressed', 'true')
   await cmd(page, 'fine')
   await truss(page, 3, 15)
-  await cmd(page, 'lane-back')
-  await truss(page, 3, 15)
+  await expect(page.locator('.track-strip i')).toHaveCount(6)
   await expect(page.locator('.money')).toContainText('$6,507')
   await press(page, 'Shift+t')
   await press(page, 'f')
   await expect(page.locator('.won')).toContainText('Crossing complete')
+})
+
+test('copying a single track shows its net price and protects the opposite deck during removal', async ({
+  page,
+}) => {
+  await sandbox(page, 4)
+  await press(page, 'n')
+  await expect(page.locator('[data-action="lane-front"]')).toHaveAttribute('aria-pressed', 'true')
+  await cmd(page, 'fine')
+  await truss(page, 3, 15)
+  await expect(page.locator('.money')).toContainText('$3,917')
+  await expect(page.locator('[data-action="match-track"]')).toContainText('Copy to back · +$2,590')
+  await cmd(page, 'match-track')
+  await expect(page.locator('.money')).toContainText('$6,507')
+  await cmd(page, 'undo')
+  await expect(page.locator('.track-strip i')).toHaveCount(3)
+  await cmd(page, 'redo')
+  await cmd(page, 'lane-back')
+  await click(page, 15, 0, 'right')
+  await expect(page.locator('[data-action="lane-front"] i')).toHaveCount(3)
+  await expect(page.locator('[data-action="lane-back"] i')).toHaveCount(1)
+  await cmd(page, 'undo')
+  await expect(page.locator('.money')).toContainText('$6,507')
 })
 
 test('custom hotkeys persist and a diagonal between build planes can be undone intact', async ({

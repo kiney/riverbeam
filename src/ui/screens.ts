@@ -2,6 +2,7 @@ import { campaign } from '../core/levels'
 import { bill, materials, metal, properties, rail, unlimited, vehicleSpecs } from '../core/model'
 import { allowance } from '../core/build'
 import type { Game } from '../game/game'
+import { matchTrack, trackInfo, type Track } from '../game/tracks'
 import { landscapeCard } from './postcards'
 import {
   button,
@@ -68,7 +69,7 @@ const notes = [
   'Use the 2.5 m grid for taller, centered triangles. Choose Steel for a stronger beam where it counts.',
   'Cables only carry tension. Each stroke connects both sides and uses two cables.',
   'Use Split on a free joint to separate the wings. Click Hydraulic again to switch push and pull.',
-  'Switch between the front and back lane to build both tracks. Orbit to see the shared middle edge.',
+  'Both tracks are linked. One stroke builds the pair and charges the middle beam once. Choose Front or Back to work separately.',
   'Choose Main cable. Click both high anchors, then click again to set the sag. Attach hangers with Cable.',
 ]
 export function cameraTools(g: Game) {
@@ -134,9 +135,10 @@ function detail(g: Game) {
   const slices = depth
     .map((z) => {
       const a = z === p.front,
-        back = p.mirror && z === p.back
+        back = p.mirror && z === p.back,
+        paired = p.both && z === p.back - 10
       const has = b.value.nodes.some((n) => n.z === z)
-      return `<button data-action="plane:${z}" class="${a ? 'active' : back ? 'second' : ''}" data-tip="Draw at Z = ${z} m"><i>${a ? 'A' : back ? 'B' : has ? '●' : '·'}</i><span>${z}</span></button>`
+      return `<button data-action="plane:${z}" class="${a || paired ? 'active' : back ? 'second' : ''}" data-tip="Draw at Z = ${z} m"><i>${a ? 'A' : back ? 'B' : paired ? 'C' : has ? '●' : '·'}</i><span>${z}</span></button>`
     })
     .join('')
   const line = (name: string, text: string) =>
@@ -150,6 +152,51 @@ function detail(g: Game) {
     ${button('thin', 'Thin', 'Minus', p.thin ? 'active' : '', !metal(p.mat))}${button('backgrid', 'Rear grid', 'Grid2X2', b.backGrid && p.mirror ? 'active' : '', !p.mirror)}
     </div><div class="row"><span class="grow">Road</span>${button('road', { auto: 'Auto', on: 'Always', off: 'Never' }[p.road], 'ChevronRight', 'soft')}</div>
     <small>${p.mirror ? escape(g.key('narrow') + ' / ' + g.key('wide')) + ' change width. Shift moves both planes. Ctrl moves B.' : 'Click a joint, choose another depth above, then place the other end.'}</small></section>`
+}
+function trackPicker(g: Game) {
+  const b = g.builder,
+    middle = b.middle
+  if (middle === undefined) return ''
+  const info = trackInfo(b.value, middle, g.level.span)
+  const match = !b.advanced ? matchTrack(g.level, b.value, middle, b.rules) : undefined
+  const strip = (lane: 'front' | 'back') =>
+    '<span class="track-strip">' +
+    info[lane].decks
+      .map(([a, c]) => '<i style="left:' + 100 * a + '%;width:' + 100 * (c - a) + '%"></i>')
+      .join('') +
+    '</span>'
+  const pick = (mode: Track, label: string, tooltip: string) =>
+    '<button class="' +
+    (b.track === mode ? 'active' : '') +
+    '" data-action="lane-' +
+    mode +
+    '" data-tip="' +
+    escape(tooltip + ' · ' + g.key('tracks')) +
+    '" aria-pressed="' +
+    (b.track === mode) +
+    '">' +
+    (mode === 'both' ? icon('Layers', 15) : '') +
+    label +
+    (mode === 'both' ? '' : strip(mode)) +
+    '</button>'
+  return (
+    '<div class="dock lane"><div class="row">' +
+    pick('both', 'Both', 'Build both tracks together') +
+    pick('front', 'Front', 'Front track · the bar shows the deck') +
+    pick('back', 'Back', 'Back track · the bar shows the deck') +
+    '</div>' +
+    (match
+      ? button(
+          'match-track',
+          'Copy to ' + match.target + (match.edit.ok ? ' · +' + money(match.edit.price) : ''),
+          'Copy',
+          'soft',
+          false,
+          match.edit.ok ? 'Duplicate the track in a single step' : match.edit.error,
+        )
+      : '') +
+    '</div>'
+  )
 }
 function build(g: Game) {
   const { level: l, builder: b } = g,
@@ -168,8 +215,7 @@ function build(g: Game) {
     </button>`
     })
     .join('')
-  const lane =
-    l.id === 'meeting' || (l.anchors.some((n) => n.z === 10) && l.anchors.some((n) => n.z === -10))
+  const lane = trackPicker(g)
   const roadHint =
     p.mat === 'heavy' || p.road === 'off' || (p.road === 'auto' && !p.mirror)
       ? 'Beams only'
@@ -180,7 +226,7 @@ function build(g: Game) {
     g.playtest || lane || b.advanced
       ? `<div class="build-side">
     ${g.playtest ? button('return', 'Back to editor', 'ArrowLeft', 'dock return-editor') : ''}
-    ${lane ? `<div class="row dock lane">${button('lane-front', 'Front track', 'Layers', b.z === 10 ? 'active' : '')}${button('lane-back', 'Back track', 'Layers', b.z === 0 ? 'active' : '')}</div>` : ''}
+    ${lane}
     ${b.advanced ? detail(g) : ''}</div>`
       : ''
   }
@@ -190,7 +236,7 @@ function build(g: Game) {
       <div class="row dock precision">${button('fine', b.gridSize + ' m', 'Grid2X2', b.fine ? 'active' : '', false, 'Toggle fine grid · ' + g.key('fine'))}${tool('grid', b.grid ? 'Eye' : 'EyeOff', 'Show grid', b.grid)}${tool('detail', 'Layers', 'Advanced tools · ' + g.key('detail'), b.advanced)}</div>
     </div>
     <div class="row statusbar"><span class="row" id="cursor-readout">${icon('Crosshair', 15)} X — &nbsp; Y —</span>
-      <span class="row mode-info">${p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}</span>
+      <span class="row mode-info">${p.both ? 'Both tracks' : p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}</span>
       <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.split ? 'Click a joint to split or join · Right-click to finish' : b.curveEnd ? 'Click to set sag · Right-click to cancel' : p.mat === 'main' ? (b.start ? 'Choose the other end' : 'Choose a starting joint') : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
       <span>Scroll to zoom</span></div>
     ${b.selection.length || b.pasting ? `<div class="row dock selection">${b.pasting ? button('flip', 'Flip', 'FlipHorizontal2', 'soft') : button('copy', 'Copy', 'Copy', 'soft') + button('delete', 'Delete', 'Trash2', 'soft')}${tool('cancel', 'X', 'Cancel')}</div>` : ''}

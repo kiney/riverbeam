@@ -165,7 +165,8 @@ export class Overlay {
     for (const e of list) {
       const a = map.get(e.a)!,
         p = map.get(e.b)!
-      const front = a.z === b.z && p.z === b.z
+      const z = l.side && b.track === 'back' ? b.pen.back : b.z
+      const front = a.z === z && p.z === z
       if (!front && !color && l.side) continue
       const u = l.project(a),
         v = l.project(p)
@@ -249,7 +250,10 @@ export class Overlay {
       }
     }
     if (b.grid) {
-      if (b.backGrid && b.pen.mirror) this.drawGrid(b.pen.back, b.gridSize, true)
+      if (b.backGrid && b.pen.mirror) {
+        this.drawGrid(b.pen.back, b.gridSize, true)
+        if (b.pen.both) this.drawGrid(b.pen.back - 10, b.gridSize, true)
+      }
       this.drawGrid(b.z, b.gridSize)
     }
     if (l.anchors.some((n) => n.y < l.water))
@@ -258,12 +262,16 @@ export class Overlay {
       right = project(point(l.span, 0, b.z))
     this.line(left, right, '#fff6dc99', 1.7, [5, 8])
     if (lens.side && l.groups[0] && left.x > 115 && right.x < innerWidth - 108) {
-      const rightward = l.groups[0].heading === 0
+      const route =
+        b.track && b.track !== 'both' ? l.groups.find((g) => g.points[0]?.z === b.z - 5) : l.groups[0]
+      const rightward = (route ?? l.groups[0]).heading === 0
       const p = rightward ? left : right,
         dir = rightward ? 1 : -1
       this.arrow({ x: p.x - 78 * dir, y: p.y - 20 }, { x: p.x - 32 * dir, y: p.y - 20 }, light, 2.5)
       const g = rightward ? right : left
-      this.flag({ x: g.x + 36 * dir, y: g.y })
+      if (b.track === 'both')
+        this.arrow({ x: g.x + 78 * dir, y: g.y - 20 }, { x: g.x + 32 * dir, y: g.y - 20 }, light, 2.5)
+      else this.flag({ x: g.x + 36 * dir, y: g.y })
     }
     if (lens.side && right.x - left.x > 95 && left.x > -10 && right.x < innerWidth + 10) {
       const y = left.y + Math.min(89, innerHeight * 0.118)
@@ -294,6 +302,16 @@ export class Overlay {
       for (const n of d.nodes) if (n.z !== b.z) this.node(n, false, true)
     }
     const removed = b.removing?.removed ?? []
+    if (b.track && lens.side) {
+      const map = byId(d.nodes)
+      const far = b.track === 'back' ? b.middle! + 10 : b.middle! - 10
+      for (const edge of d.edges) {
+        const a = map.get(edge.a)!,
+          c = map.get(edge.b)!
+        if (a.z === far && c.z === far)
+          this.line(project(a), project(c), '#bbd8e69e', edge.deck ? 4 : 2, [5, 6])
+      }
+    }
     this.edges(d, d.edges, '', true)
     const damage = this.game.damage
     if (damage && !b.active && !b.split && !removed.length) {
@@ -342,7 +360,15 @@ export class Overlay {
       if (b.hover !== b.start && !b.curveEnd) this.ring(end, preview && !preview.ok ? red : aqua, 6)
     }
     for (const n of d.nodes)
-      if (n.z === b.z) this.node(n, b.start === n || b.hover === n || b.selection.includes(n.id))
+      if (n.z === b.z)
+        this.node(
+          n,
+          b.start === n || b.hover === n || b.selection.includes(n.id),
+          b.track === 'back' &&
+            lens.side &&
+            !n.fixed &&
+            !d.nodes.some((p) => p.z === b.pen.back && p.x === n.x && p.y === n.y),
+        )
     const target = this.game.lesson?.target
     if (target) {
       const p = project(target)

@@ -10,6 +10,7 @@ export const shortcuts = {
   undo: ['Undo', 'u', design],
   redo: ['Redo', 'o', design],
   fine: ['Fine grid', 'g', ['build']],
+  tracks: ['Cycle tracks', 'n', ['build']],
   split: ['Split joints', 'j', ['build']],
   cross: ['Cross braces', 'b', ['build']],
   mirror: ['Mirror', 'm', ['build']],

@@ -114,7 +114,7 @@ export const campaign: Level[] = [
     phases: [traffic(0, 1)],
     brief: 'Build two tracks side by side for simultaneous trains. They share the middle edge.',
     tips: [
-      'Use the lane switcher. Build one track, then move back a lane and draw the second.',
+      'Use Both to build two matching tracks at once. The bars under Front and Back show where each deck reaches.',
       'Rotate the camera to check the far side. Each lane needs its own cross bracing.',
       'Try three equal spans per track. A truss 15 m tall can take quite a load.',
     ],

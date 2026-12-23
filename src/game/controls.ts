@@ -357,6 +357,7 @@ export class Controls {
             [
               'detail',
               'fine',
+              'tracks',
               'split',
               'mirror',
               'cross',

@@ -405,6 +405,7 @@ export class Game {
   resetTools() {
     const b = this.builder
     b.pen = defaultPen(this.level)
+    b.trackMode('both')
     this.ensureTool()
     b.fine = b.advanced = b.split = b.backGrid = false
     b.grid = true

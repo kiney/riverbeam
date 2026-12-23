@@ -44,6 +44,7 @@ export class World {
   level?: Level
   quality: Quality = 'high'
   motion = true
+  drawingTracks = false
   dirty = true
   private showWater = true
   private staged?: Group
@@ -210,6 +211,7 @@ export class World {
       this.river.surface.visible = !!s || !l.side
 
       if (s) this.bridge?.update(s, load, alpha)
+      else this.bridge?.diagram(this.drawingTracks && l.side)
     }
     const reflect =
       this.quality === 'high' &&

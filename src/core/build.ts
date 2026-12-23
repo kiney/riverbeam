@@ -29,6 +29,7 @@ export interface Pen {
   front: number
   back: number
   mirror: boolean
+  both?: boolean
   cross: boolean
   thin: boolean
   push: boolean
@@ -306,7 +307,24 @@ export const draw = (
   pen: Pen,
   rules: Rules = {},
   control?: Point,
-) => change(l, d, rules, (t) => t.draw(start, p, pen, control))
+) =>
+  change(l, d, rules, (t) => {
+    t.draw(start, p, pen, control)
+    if (!pen.both) return
+    // Use one transaction for the two adjacent 10 m frames. The second
+    // stroke picks up the centre joints, beam and deck edge of the first.
+    const end = t.end!
+    const middle = findNode(t.draft, { ...t.nodes.get(start)!, z: pen.back })
+    if (!middle || !pen.mirror || pen.front - pen.back !== 10)
+      return t.fail('Select both tracks to link the lanes')
+    t.draw(
+      middle.id,
+      { ...end, z: pen.back },
+      { ...pen, front: pen.back, back: pen.back - 10 },
+      control && { ...control, z: pen.back },
+    )
+    t.end = end
+  })
 export function erase(
   l: Level,
   d: Design,
@@ -323,13 +341,15 @@ export function toggleSplit(l: Level, d: Design, id: number, pen: Pen, rules: Ru
     if (!a || a.fixed || a.curve) return t.fail('Choose a free road or beam joint')
     if (!allowance(l, 'hydraulic', rules)) t.fail('Hydraulics unavailable')
     const b = pen.mirror ? findNode(d, { ...a, z: pen.back }) : null
+    const c = pen.both ? findNode(d, { ...a, z: pen.back - 10 }) : null
     t.draft.nodes = d.nodes.map((n) =>
-      (n === a || n === b) && !n.fixed && !n.curve ? { ...n, split: !a.split } : n,
+      (n === a || n === b || n === c) && !n.fixed && !n.curve ? { ...n, split: !a.split } : n,
     )
   })
 }
 
 export interface Clipboard {
+  origin: Point
   nodes: Joint[]
   edges: Edge[]
   decks: Deck[]
@@ -345,6 +365,7 @@ export function copy(d: Design, ids: number[], front: number): Clipboard | null 
   const x = mean('x'),
     y = mean('y')
   return {
+    origin: point(x, y, front),
     nodes: [...new Set(ends)].map((n) => ({ ...n, x: n.x - x, y: n.y - y, z: n.z - front, fixed: false })),
     edges,
     decks,

@@ -106,3 +106,30 @@ test('paste is independent of fixed anchors, preserves geometry, and removal res
   assert.equal(gone.removed.length, 1)
   assert.equal(gone.draft.decks.length, 5)
 })
+
+test('linked tracks honour budget and stock for the whole gesture and undo together', () => {
+  const { l } = reference(4)
+  const { pen, b } = rig(l)
+  pen.both = true
+  const p = point(15, 0, 10)
+  const drawPair = () => draw(l, b.value, 1, p, pen)
+  l.budget = 674
+  assert.ok(!b.apply(drawPair()))
+  l.budget = 675
+  l.stock.iron = 2
+  assert.ok(!b.apply(drawPair()))
+  assert.ok(!b.canUndo)
+  assert.equal(b.value.decks.length, 0)
+  l.stock.iron = 3
+  const draft = drawPair()
+  assert.equal(draft.price, 675)
+  assert.equal(draft.end?.z, 10)
+  assert.ok(b.apply(draft))
+  assert.equal(b.value.edges.length, 3)
+  assert.equal(b.value.decks.length, 2)
+  b.undo()
+  assert.ok(!b.canUndo)
+  assert.equal(b.value.edges.length, 0)
+  b.redo()
+  assert.equal(b.value.decks.length, 2)
+})

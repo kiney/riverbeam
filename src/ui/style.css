@@ -797,12 +797,36 @@ button.start {
   max-height: none;
 }
 .lane {
-  gap: 1px;
+  width: 244px;
+  padding: 6px;
+}
+.lane .row {
+  gap: 4px;
 }
 .lane button {
+  position: relative;
+  flex: 1;
   font-size: 13px;
   gap: 6px;
   padding: 8px;
+}
+.track-strip {
+  position: absolute;
+  inset: auto 8px 4px;
+  height: 3px;
+  background: #779aa953;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.track-strip i {
+  position: absolute;
+  inset-block: 0;
+  background: var(--mint);
+  border-right: 1px solid #14464f;
+}
+.lane button.soft {
+  margin-top: 5px;
+  width: 100%;
 }
 .build-tools,
 .test-tools {

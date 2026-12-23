@@ -219,6 +219,12 @@ export class BridgeView {
       this.bodies.push(model)
     }
   }
+  // All three planes overlap in side view. Draw the selected outline on
+  // the drafting canvas while keeping both trains on their approaches.
+  diagram(on: boolean) {
+    for (const b of this.batches) b.mesh.visible = !on
+    for (const road of this.roads) road.mesh.visible = !on
+  }
   update(s: Simulation, view: LoadView, alpha: number) {
     const bridge = s.bridge
     for (const b of this.batches) b.mesh.count = 0

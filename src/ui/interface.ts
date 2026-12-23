@@ -5,6 +5,7 @@ import { clamp, emptyDesign, round } from '../core/model'
 import type { Game, Modal } from '../game/game'
 import { defaultKeys, type ActionKey } from '../game/keys'
 import { icon, metric } from './bits'
+import { matchTrack } from '../game/tracks'
 import { patchFields } from './fields'
 import { dialogs } from './dialogs'
 import { home, levels, phaseLabel, play } from './screens'
@@ -70,6 +71,7 @@ export class UI {
   render() {
     const g = this.game
     g.fitPanels()
+    g.world.drawingTracks = g.screen === 'build' && !!g.builder.track
     this.tooltip.hidden = true
     g.world.dirty = true
     const authorScroll = $('.author-body')?.scrollTop ?? 0
@@ -468,12 +470,40 @@ export class UI {
         b.split = !b.split
         g.penChanged(true)
         return
+      case 'tracks':
+      case 'lane-both':
       case 'lane-front':
-      case 'lane-back':
-        b.pen.mirror = true
-        b.planes(id === 'lane-front' ? 10 : 0, id === 'lane-front' ? 0 : -10)
+      case 'lane-back': {
+        if (b.middle === undefined) return
+        const mode =
+          id === 'tracks'
+            ? b.track === 'both'
+              ? 'front'
+              : b.track === 'front'
+                ? 'back'
+                : 'both'
+            : id === 'lane-front'
+              ? 'front'
+              : id === 'lane-back'
+                ? 'back'
+                : 'both'
+        b.trackMode(mode)
         g.penChanged()
         return
+      }
+      case 'match-track': {
+        if (b.middle === undefined) return
+        const match = matchTrack(g.level, b.value, b.middle, b.rules)
+        if (!match) return
+        if (!b.apply(match.edit)) {
+          this.notice(match.edit.error)
+          return
+        }
+        b.trackMode('both')
+        g.sound.cue('place')
+        g.changed()
+        return
+      }
       case 'copy': {
         const error = b.duplicate()
         if (error) this.notice(error)
@@ -500,6 +530,7 @@ export class UI {
         return
       }
       case 'width':
+        b.pen.both = false
         b.pen.back = b.z - 10
         b.pen.mirror = true
         g.penChanged(true)
@@ -526,6 +557,7 @@ export class UI {
       case 'thin':
       case 'mirror':
       case 'cross':
+        if (id === 'mirror') b.pen.both = false
         b.pen[id] = !b.pen[id]
         if (id === 'mirror' && b.pen.mirror && b.start && b.start.z !== b.z) b.clear()
         g.penChanged()
