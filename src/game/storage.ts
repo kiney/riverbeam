@@ -3,7 +3,7 @@ import { campaign, chapterSize } from '../core/levels'
 import { allowance, type Rules } from '../core/build'
 import { buried } from '../core/terrain'
 import { SOLVER_VERSION } from '../physics/simulation'
-import { defaultKeys, type Bindings } from './keys'
+import { defaultKeys, restoreKeys, type Bindings } from './keys'
 import type { Quality } from '../view/world'
 
 export type Mode = 'campaign' | 'sandbox' | 'custom'
@@ -65,7 +65,7 @@ export class Library {
             settings: {
               ...this.data.settings,
               ...parsed.settings,
-              shortcuts: { ...defaultKeys(), ...parsed.settings.shortcuts },
+              shortcuts: restoreKeys(parsed.settings.shortcuts),
             },
           }
           // A profile created before Branch Lines has no record for the

@@ -55,6 +55,18 @@ export function applies(k: ActionKey, screen: Screen) {
   const scopes: Scope[] = shortcuts[k][2]
   return scopes.includes(screen as Scope)
 }
+export function restoreKeys(saved: Partial<Bindings> = {}): Bindings {
+  const bindings = { ...defaultKeys(), ...saved }
+  // Profiles from the six-site campaign could assign N to any tool.
+  // Preserve those choices and reuse a vacant build key for cycling tracks.
+  if (!saved?.tracks) {
+    const build = keys.filter((k) => applies(k, 'build'))
+    const used = new Set(build.filter((k) => k !== 'tracks').map((k) => bindings[k]))
+    if (used.has(bindings.tracks))
+      bindings.tracks = build.map((k) => shortcuts[k][1]).find((code) => !used.has(code))!
+  }
+  return bindings
+}
 export function assignKey(bindings: Bindings, id: ActionKey, code: string) {
   const contexts: Scope[] = shortcuts[id][2]
   const conflict = (action: ActionKey, key: string, exclude: ActionKey) =>

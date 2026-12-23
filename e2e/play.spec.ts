@@ -312,11 +312,21 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   )
   await page.evaluate((records) => {
     const data = window.riverbeam.library.data
-    localStorage.setItem('riverbeam:1', JSON.stringify({ ...data, records, last: 5, tutorial: false }))
+    const shortcuts: Partial<typeof data.settings.shortcuts> = { ...data.settings.shortcuts, copy: 'n' }
+    delete shortcuts.tracks
+    const settings = { ...data.settings, shortcuts }
+    localStorage.setItem(
+      'riverbeam:1',
+      JSON.stringify({ ...data, settings, records, last: 5, tutorial: false }),
+    )
   }, records)
   await page.reload()
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('Needle Run')
+  expect(await page.evaluate(() => window.riverbeam.settingsData.shortcuts)).toMatchObject({
+    copy: 'n',
+    tracks: 'c',
+  })
   await cmd(page, 'pause-menu')
   await cmd(page, 'return')
   await expect(page.locator('.level-intro')).toContainText('6 / 24 complete')

@@ -1,4 +1,4 @@
-import { assignKey, defaultKeys } from '../src/game/keys'
+import { assignKey, defaultKeys, restoreKeys } from '../src/game/keys'
 import { Blueprint } from '../src/game/blueprint'
 import { diagnose, splitPreview } from '../src/game/diagnosis'
 import { Simulation } from '../src/physics/simulation'
@@ -22,6 +22,17 @@ import { elevation, sculpt, terrainHit } from '../src/core/terrain'
 import { Library } from '../src/game/storage'
 import { Lens } from '../src/view/camera'
 import { reference } from './fixtures'
+
+test('upgrading a shortcut profile preserves the tool previously assigned to N', () => {
+  const old = restoreKeys({ copy: 'n', fine: 'c' })
+  assert.equal(old.copy, 'n')
+  assert.equal(old.fine, 'c')
+  assert.equal(old.tracks, 'g')
+  assert.deepEqual(restoreKeys(old), old)
+  // Simulation controls can share keys with build tools.
+  assert.equal(restoreKeys({ speed: 'n' }).tracks, 'n')
+  assert.equal(restoreKeys({ tracks: 'y' }).tracks, 'y')
+})
 
 test('all campaign-like level files round trip with distinct identities', () => {
   for (const l of campaign) {
