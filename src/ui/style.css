@@ -66,6 +66,37 @@ canvas {
 #overlay {
   outline: 0;
 }
+#boot,
+#graphics-recovery:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #10232c;
+  color: var(--muted);
+}
+#boot {
+  z-index: 99;
+  background: radial-gradient(ellipse at center, #204453, #10232c 70%);
+  gap: 8px;
+}
+#boot strong {
+  font:
+    italic 800 52px 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  color: #fff3d4;
+}
+#boot span {
+  color: var(--orange);
+}
+#graphics-recovery strong {
+  font-size: 24px;
+  color: var(--mint);
+}
 svg {
   display: block;
   flex-shrink: 0;

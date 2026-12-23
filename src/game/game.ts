@@ -59,13 +59,16 @@ export class Game {
   damage?: Diagnosis
   private countedDamage = false
   lab = false
+  graphicsLost = false
   rebind: ActionKey = 'test'
   confirm?: { title: string; text: string; accept: string; action: () => void }
   private lastTick = 0
   private autoPause = false
   private oldFrame = 0
   constructor() {
-    this.world = new World(document.querySelector('#world')!)
+    const canvas = document.querySelector<HTMLCanvasElement>('#world')!
+    const recovery = document.querySelector<HTMLElement>('#graphics-recovery')!
+    this.world = new World(canvas)
     this.overlay = new Overlay(this)
     this.ui = new UI(this)
     this.controls = new Controls(this)
@@ -73,6 +76,21 @@ export class Game {
     this.home()
     this.oldFrame = performance.now()
     requestAnimationFrame(this.frame)
+    canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault()
+      this.graphicsLost = true
+      this.controls.blur()
+      this.sound.update(this.sim, true)
+      this.ui.modal.inert = this.ui.root.inert = true
+      recovery.hidden = false
+    })
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.graphicsLost = false
+      this.oldFrame = performance.now()
+      this.ui.root.inert = !!this.modal
+      this.ui.modal.inert = false
+      recovery.hidden = true
+    })
     window.addEventListener('resize', () => this.resize())
     document.addEventListener('visibilitychange', () => {
       this.sound.apply()
@@ -157,7 +175,7 @@ export class Game {
   private frame = (now: number) => {
     const delta = Math.min(0.25, Math.max(0, (now - this.oldFrame) / 1000))
     this.oldFrame = now
-    if (!document.hidden) {
+    if (!document.hidden && !this.graphicsLost) {
       if (!this.modal) {
         this.controls.update(delta)
         if (this.sim) this.clock.update(delta, () => this.tick())

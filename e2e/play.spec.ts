@@ -33,6 +33,38 @@ test.beforeEach(async ({ page }) => {
     g.library.save()
   })
 })
+test('a lost graphics context suspends a run until WebGL is restored', async ({ page }) => {
+  await cmd(page, 'continue')
+  await cmd(page, 'test')
+  const ext = await page.evaluateHandle(
+    () =>
+      document
+        .querySelector<HTMLCanvasElement>('#world')!
+        .getContext('webgl2')!
+        .getExtension('WEBGL_lose_context')!,
+  )
+  await ext.evaluate((e) => e.loseContext())
+  await expect(page.locator('#graphics-recovery')).toBeVisible()
+  const tick = () => page.evaluate(() => window.riverbeam.sim!.tick)
+  const suspended = await tick()
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let remaining = 12
+        const frame = () => {
+          if (--remaining) requestAnimationFrame(frame)
+          else resolve()
+        }
+        requestAnimationFrame(frame)
+      }),
+  )
+  expect(await tick()).toBe(suspended)
+  await ext.evaluate((e) => e.restoreContext())
+  await expect(page.locator('#graphics-recovery')).toBeHidden()
+  await expect.poll(tick).toBeGreaterThan(suspended)
+  await press(page, 'Escape')
+  await expect(page.locator('.lesson')).toContainText('left anchor')
+})
 test('a browser denying storage and audio still allows building, testing and temporary designs', async ({
   page,
 }) => {

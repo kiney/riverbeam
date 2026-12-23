@@ -16,6 +16,15 @@ test('portable file plays through the first crossing offline with no server or d
     if (!req.url().startsWith('data:')) requests.push(req.url())
   })
   await context.setOffline(true)
+  await page.addInitScript(() => {
+    window.addEventListener(
+      'webglcontextlost',
+      () => {
+        document.documentElement.dataset.glLost = '1'
+      },
+      true,
+    )
+  })
   await page.goto(pathToFileURL(file).href)
   await expect(page.locator('.logo')).toBeVisible()
   expect(await page.evaluate(() => typeof window.riverbeam)).toBe('undefined')
@@ -56,6 +65,12 @@ test('portable file plays through the first crossing offline with no server or d
   await page.keyboard.press('Shift+t')
   await page.keyboard.press('f')
   await expect(page.locator('.won')).toContainText('Crossing complete')
+  expect(
+    await page.evaluate(() => {
+      const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')
+      return !!gl && !gl.isContextLost() && !document.documentElement.dataset.glLost
+    }),
+  ).toBe(true)
   expect(requests).toEqual([pathToFileURL(file).href])
   expect(errors).toEqual([])
 })

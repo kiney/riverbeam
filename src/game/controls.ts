@@ -253,6 +253,7 @@ export class Controls {
   private key = (e: KeyboardEvent) => {
     const g = this.game,
       code = this.code(e)
+    if (g.graphicsLost) return
     if (g.modal === 'rebind') {
       e.preventDefault()
       if (['Shift', 'Alt', 'Control', 'Meta'].includes(code)) return

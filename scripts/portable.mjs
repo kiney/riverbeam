@@ -1,8 +1,9 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 
-// Use a classic script with no imports for local file:// use. Library mode
-// inlines font assets, while the normal build remains independently cacheable.
+// The inline module has no imports, so it works from file:// and defers
+// WebGL initialization until the page is fully parsed. Library mode also
+// inlines fonts, while the normal build remains independently cacheable.
 const [output] = await build({
   configFile: false,
   publicDir: false,
@@ -19,11 +20,11 @@ const icon = (await readFile('public/mark.svg')).toString('base64')
 const notices = await readFile('public/THIRD_PARTY_NOTICES.txt', 'utf8')
 const source = await readFile('index.html', 'utf8')
 const page = source
-  .replace('/mark.svg', 'data:image/svg+xml;base64,' + icon)
+  .replaceAll('/mark.svg', 'data:image/svg+xml;base64,' + icon)
   .replace('</head>', () => '<style>' + css + '</style></head>')
   .replace(
     /<script type="module".*?<\/script>/,
-    () => '<script>' + js.replace(/<\/script/gi, '<\\/script') + '</script>',
+    () => '<script type="module">' + js.replace(/<\/script/gi, '<\\/script') + '</script>',
   )
   .replace(
     '</body>',

@@ -17,6 +17,16 @@
     <main id="ui"></main>
     <div id="modal"></div>
     <div id="toast" role="status"></div>
+    <div id="boot" role="status">
+      <img src="/mark.svg" width="70" height="70" alt="" />
+      <strong>River<span>beam</span></strong>
+      <small>Loading the valley…</small>
+    </div>
+    <div id="graphics-recovery" role="status" hidden>
+      <strong>Restoring graphics…</strong>
+      <span>Play will resume when WebGL is ready.</span>
+      <button class="soft" type="button" onclick="location.reload()">Reload game</button>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
