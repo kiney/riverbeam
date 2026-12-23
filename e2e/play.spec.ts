@@ -553,6 +553,53 @@ test('simple cables carry trains both ways', async ({ page }) => {
   await press(page, 'f')
   await expect(page.locator('.won')).toContainText('Crossing complete', { timeout: 45000 })
 })
+test('Tidal Window keeps its ship guide after simulation and clearing the bridge', async ({ page }) => {
+  const shipLabels = () =>
+    page.evaluate(() => {
+      // Read the labels drawn in this frame, including after clearing the canvas.
+      const { overlay } = window.riverbeam
+      const { ctx } = overlay
+      const draw = ctx.fillText
+      let count = 0
+      ctx.fillText = function (text, ...args) {
+        if (text === 'Ship clearance') count++
+        draw.call(this, text, ...args)
+      }
+      try {
+        overlay.render(performance.now())
+      } finally {
+        ctx.fillText = draw
+      }
+      return count
+    })
+  await sandbox(page, 3)
+  expect(await shipLabels()).toBe(1)
+  for (const view of ['orbit', 'side']) {
+    if (view === 'side') {
+      await cmd(page, 'clearance')
+      await cmd(page, 'enable-clearance')
+      await cmd(page, 'profile-visible')
+    }
+    await page.evaluate((design) => {
+      const g = window.riverbeam
+      g.builder.commit(design)
+      g.changed()
+    }, reference(3, 'clearance').d)
+    await cmd(page, view)
+    await press(page, 'Shift+t')
+    await page.evaluate(() => {
+      window.riverbeam.clock.rate = 64
+    })
+    await expect(page.locator('.stats')).toContainText('Ship')
+    await cmd(page, 'build')
+    await cmd(page, 'clear')
+    await cmd(page, 'confirm')
+    expect(await page.evaluate(() => window.riverbeam.lens.side)).toBe(view === 'side')
+    expect(await shipLabels()).toBe(1)
+    await cmd(page, 'undo')
+    expect(await shipLabels()).toBe(1)
+  }
+})
 test('split wings, ship and returning traffic', async ({ page }) => {
   await sandbox(page, 3)
   await chain(page, [

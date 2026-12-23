@@ -290,6 +290,49 @@ export class Overlay {
         )
     }
   }
+  private shipGuide(x: number) {
+    const { level, builder } = this.game
+    const { ctx, lens } = this
+    const half = vehicleSpecs.ship.width / 2
+    const top = level.water + 9,
+      bottom = level.water - 6
+    const section = (z: number) => [
+      lens.project(point(x - half, top, z)),
+      lens.project(point(x + half, top, z)),
+      lens.project(point(x + half, bottom, z)),
+      lens.project(point(x - half, bottom, z)),
+    ]
+    // Both build planes coincide in side view. In perspective the channel
+    // spans the full width of the deck, even when the design is empty.
+    const { front, back, both, mirror } = builder.pen
+    const sections = [section(front)]
+    if (!lens.side && mirror) sections.push(section(both ? back - 10 : back))
+    const visible = sections.filter((corners) => corners.every((p) => p.visible))
+    if (!visible.length) return
+    ctx.save()
+    ctx.setLineDash([6, 6])
+    ctx.strokeStyle = '#89e2faab'
+    ctx.lineWidth = 1.5
+    ctx.fillStyle = '#57caf323'
+    for (const corners of visible) {
+      ctx.beginPath()
+      for (const p of corners) ctx.lineTo(p.x, p.y)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+    if (visible.length === 2) {
+      ctx.beginPath()
+      visible[0].forEach((p, i) => {
+        ctx.moveTo(p.x, p.y)
+        ctx.lineTo(visible[1][i].x, visible[1][i].y)
+      })
+      ctx.stroke()
+    }
+    ctx.restore()
+    const [a, b] = visible.reduce((u, v) => (u[0].y + u[1].y < v[0].y + v[1].y ? u : v))
+    this.label({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, 'Ship clearance', '#a4e5fd', 0, -16)
+  }
   private plan() {
     const { builder: b, level: l } = this.game
     const ctx = this.ctx,
@@ -362,22 +405,8 @@ export class Overlay {
       this.label({ x: (left.x + right.x) / 2, y }, l.span + ' m', light, 0, 0, '#1a333d', 12)
       ctx.restore()
     }
-    for (const ship of l.groups) {
-      if (ship.type !== 'ship' || !ship.points.length) continue
-      const start = ship.points[0]
-      const a = project(point(start.x - 8, l.water + 9, b.z)),
-        c = project(point(start.x + 8, l.water - 6, b.z))
-      if (lens.side) {
-        ctx.fillStyle = '#57caf323'
-        ctx.fillRect(a.x, a.y, c.x - a.x, c.y - a.y)
-        ctx.setLineDash([6, 6])
-        ctx.strokeStyle = '#89e2faab'
-        ctx.lineWidth = 1.5
-        ctx.strokeRect(a.x, a.y, c.x - a.x, c.y - a.y)
-        ctx.setLineDash([])
-        this.label(a, 'Ship clearance', '#a4e5fd', (c.x - a.x) / 2, -16)
-      }
-    }
+    for (const ship of l.groups)
+      if (ship.type === 'ship' && ship.points.length) this.shipGuide(ship.points[0].x)
     if (!lens.side || (b.pen.mirror && b.backGrid)) {
       for (const n of d.nodes) if (n.z !== b.z) this.node(n, false, true)
     }
