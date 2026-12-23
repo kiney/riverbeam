@@ -68,6 +68,7 @@ function content(g: Game): [string, string, string] {
       ])}
       ${toggle('motion', 'Motion effects', config.motion, 'Camera transitions and ambient animation.')}
       ${toggle('contrast', 'High contrast grid', config.contrast)}
+      ${toggle('fps', 'FPS counter', config.fps)}
       <details id="key-list"><summary>Keyboard shortcuts</summary>
       ${keys
         .map(

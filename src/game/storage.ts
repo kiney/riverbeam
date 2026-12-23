@@ -14,6 +14,7 @@ export interface Settings {
   ambient: boolean
   muted: boolean
   contrast: boolean
+  fps: boolean
   shortcuts: Bindings
 }
 export interface RecordData {
@@ -45,6 +46,7 @@ function defaults(): Account {
       volume: 0.55,
       ambient: true,
       contrast: false,
+      fps: true,
       shortcuts: defaultKeys(),
     },
   }

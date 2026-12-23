@@ -262,6 +262,7 @@ export class UI {
         g.modal = undefined
         break
       case 'ambient':
+      case 'fps':
       case 'contrast':
       case 'sound':
       case 'motion': {

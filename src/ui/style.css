@@ -66,6 +66,29 @@ canvas {
 #overlay {
   outline: 0;
 }
+#fps {
+  position: fixed;
+  right: 9px;
+  bottom: 6px;
+  color: #edfbffd1;
+  background: #10232c73;
+  border-radius: 4px;
+  font: 700 10px/16px 'Manrope Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-align: center;
+  min-width: 46px;
+  padding: 0 4px;
+  text-shadow: 0 1px 2px #07161f;
+  pointer-events: none;
+}
+body[data-screen='build'] #fps {
+  bottom: 10px;
+  background: transparent;
+}
+body:has(#fps:not([hidden])) .statusbar {
+  padding-right: 72px;
+}
 #boot,
 #graphics-recovery:not([hidden]) {
   position: fixed;
@@ -1542,6 +1565,9 @@ summary {
   }
   .statusbar {
     height: 30px;
+  }
+  body[data-screen='build'] #fps {
+    bottom: 7px;
   }
   #ui > .lesson {
     top: 77px;

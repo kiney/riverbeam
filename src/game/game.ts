@@ -66,6 +66,9 @@ export class Game {
   private lastTick = 0
   private autoPause = false
   private oldFrame = 0
+  private fps = document.querySelector<HTMLElement>('#fps')!
+  private firstFrame?: number
+  private frames = 0
   constructor() {
     const canvas = document.querySelector<HTMLCanvasElement>('#world')!
     const recovery = document.querySelector<HTMLElement>('#graphics-recovery')!
@@ -80,6 +83,7 @@ export class Game {
     canvas.addEventListener('webglcontextlost', (event) => {
       event.preventDefault()
       this.graphicsLost = true
+      this.resetFps()
       this.controls.blur()
       this.sound.update(this.sim, true)
       this.ui.modal.inert = this.ui.root.inert = true
@@ -94,6 +98,7 @@ export class Game {
     })
     window.addEventListener('resize', () => this.resize())
     document.addEventListener('visibilitychange', () => {
+      this.resetFps()
       this.sound.apply()
       this.oldFrame = performance.now()
       this.controls.blur()
@@ -164,6 +169,7 @@ export class Game {
     this.world.quality = config.quality
     document.body.classList.toggle('still', !config.motion)
     document.body.classList.toggle('contrast', config.contrast)
+    if (this.fps.hidden === config.fps) this.resetFps()
     this.sound.apply()
     this.resize()
   }
@@ -183,10 +189,31 @@ export class Game {
     this.lens.sync()
     if (this.screen === 'build') this.builder.move(this.builder.cursor, this.lens)
   }
+  private resetFps() {
+    this.firstFrame = undefined
+    this.frames = 0
+    this.fps.hidden = !this.settingsData.fps
+    this.fps.textContent = '– FPS'
+  }
+  // Use real animation frame intervals, independent of paused time, speed
+  // controls and the simulation's 250 ms cap on a slow frame.
+  private measureFps(now: number) {
+    if (this.firstFrame === undefined) {
+      this.firstFrame = now
+      return
+    }
+    this.frames++
+    const elapsed = now - this.firstFrame
+    if (elapsed < 750) return
+    this.fps.textContent = Math.max(1, Math.round((1000 * this.frames) / elapsed)) + ' FPS'
+    this.firstFrame = now
+    this.frames = 0
+  }
   private frame = (now: number) => {
     const delta = Math.min(0.25, Math.max(0, (now - this.oldFrame) / 1000))
     this.oldFrame = now
     if (!document.hidden && !this.graphicsLost) {
+      if (this.settingsData.fps) this.measureFps(now)
       if (!this.modal) {
         this.controls.update(delta)
         if (this.sim) this.clock.update(delta, () => this.tick())
