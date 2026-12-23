@@ -29,7 +29,7 @@ function help(g: Game) {
     <p>Each stroke builds both sides, plus thin braces on metal frames. The preview includes all new parts. A 20 m iron road costs $600. The same length as one beam costs $100, or $442 for a full frame.</p>
     <p>Hold Shift to keep the starting joint. Right-click once to finish a chain, then right-click a joint or beam to remove it. Select with a box on empty space. ${key('copy')} copies, ${key('flip')} flips and ${key('paste')} pastes again. Delete removes selected joints and their beams.</p>
     <h3>Test and repair</h3>
-    <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. ${key('test')} starts each step. Shift + ${key('test')} starts both. Press ${key('pause')} to pause. Esc returns to your intact design.</p>
+    <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. ${key('test')} starts each step. Shift + ${key('test')} starts both. Press ${key('pause')} to pause or ${key('step')} to advance by 0.02 s. Esc returns to your intact design.</p>
     <p>Watch for the first crack. Red shows compression and blue shows tension. Peak holds each beam’s highest stress. A crack alone does not end a run. Every powered vehicle must reach its final flag.</p>
     <h3>Space and materials</h3>
     <p>Scroll to zoom. Middle-drag to pan. Shift + middle-drag to orbit. ${key('up')}${key('left')}${key('down')}${key('right')} pans and arrows rotate. ${key('side')} returns to the side. In a test, drag to orbit and press 2–9 to follow a vehicle. ${key('inside')} switches to its front view.</p>

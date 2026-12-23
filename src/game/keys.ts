@@ -25,6 +25,7 @@ export const shortcuts = {
   files: ['Saved designs', 'F9', ['build']],
   load: ['Show stress', 'r', ['test']],
   pause: ['Pause', 'p', ['test']],
+  step: ['Advance one tick', '.', ['test']],
   speed: ['Fast forward', 'f', ['test']],
   slow: ['Slow motion', 'l', ['test']],
   inside: ['Driver view', 'x', ['test']],

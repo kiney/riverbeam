@@ -321,6 +321,7 @@ export class Controls {
       else if (hot('load')) action = g.load === 'off' ? 'live' : 'plain'
       else if (hot('pause') || (code === ' ' && !Object.keys(bound).some((k) => hot(k as ActionKey))))
         action = 'pause'
+      else if (hot('step')) action = 'step'
       else if (hot('speed')) action = 'fast'
       else if (hot('slow')) action = 'slow'
       else if (hot('inside')) action = 'inside'
@@ -375,7 +376,7 @@ export class Controls {
     }
     if (action) {
       e.preventDefault()
-      if (e.repeat && !['undo', 'redo'].includes(action)) return
+      if (e.repeat && !['undo', 'redo', 'step'].includes(action)) return
       g.sound.start()
       g.ui.action(action)
     }

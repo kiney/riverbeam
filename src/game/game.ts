@@ -213,21 +213,41 @@ export class Game {
       this.autoPause = true
       redraw = true
     }
-    if (s.won === s.tick && s.tick > this.lastTick) {
-      this.lastTick = s.tick
-      this.clock.paused = true
-      this.formerBest = this.record.best?.cost
-      this.winRecord =
-        !this.replayBest &&
-        !s.skipped &&
-        !this.experiment &&
-        this.library.win(this.level, s.design, this.mode, s.bridge.peak, s.tick, s.requestTick)
-      this.sound.cue(s.skipped ? 'tap' : 'win')
-      this.open('won')
-      redraw = true
-    }
-    if (s.stalled !== wasStalled) redraw = true
-    if (redraw) this.ui.render()
+    if (s.won > this.lastTick) this.finishRun()
+    else if (s.stalled !== wasStalled || redraw) this.ui.render()
+  }
+  private finishRun() {
+    const s = this.sim!
+    this.lastTick = s.won
+    this.clock.paused = true
+    this.formerBest = this.record.best?.cost
+    this.winRecord =
+      !this.replayBest &&
+      !s.skipped &&
+      !this.experiment &&
+      this.library.win(this.level, s.design, this.mode, s.bridge.peak, s.won, s.requestTick)
+    this.sound.cue(s.skipped ? 'tap' : 'win')
+    this.modal = 'won'
+    this.controls.blur()
+    this.ui.render()
+  }
+  skipPhase() {
+    const s = this.sim
+    if (!s || this.mode !== 'sandbox' || s.won) return
+    this.experiment = true
+    s.advance(true)
+    if (s.won) this.finishRun()
+    else this.ui.render()
+  }
+  stepOnce() {
+    if (!this.sim || this.modal) return
+    const running = !this.clock.paused
+    this.clock.paused = true
+    this.clock.accumulator = 0
+    this.tick()
+    this.world.dirty = true
+    if (running) this.ui.render()
+    else this.ui.refresh(true)
   }
   open(modal?: Modal) {
     this.modal = modal

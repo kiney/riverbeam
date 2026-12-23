@@ -7,7 +7,7 @@ import { defaultKeys, type ActionKey } from '../game/keys'
 import { icon, metric } from './bits'
 import { patchFields } from './fields'
 import { dialogs } from './dialogs'
-import { home, levels, play } from './screens'
+import { home, levels, phaseLabel, play } from './screens'
 import { authorAction, authorChange, editor, library, section } from './workshop'
 
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)
@@ -129,6 +129,8 @@ export class UI {
         peak = $('#maximum'),
         distance = $('#distance')
       const broken = $('#damage-count')
+      const phase = $('#phase-name')
+      if (phase && s.waiting) phase.textContent = phaseLabel(g)
       if (broken) broken.textContent = s.breaks + ' broken'
       if (time) time.innerText = s.time.toFixed(2) + ' s'
       if (peak) peak.innerText = 'Peak ' + (s.bridge.peak * 100).toFixed(1) + '%'
@@ -406,6 +408,9 @@ export class UI {
       case 'pause':
         g.clock.paused = !g.clock.paused
         break
+      case 'step':
+        g.stepOnce()
+        return
       case 'fast':
       case 'slow': {
         const rate = id === 'fast' ? 4 : 0.25
@@ -427,17 +432,18 @@ export class UI {
       case 'lab':
         g.lab = !g.lab
         break
+      case 'skip':
+        g.skipPhase()
+        return
       case 'quake':
       case 'open-drive':
       case 'close-drive':
       case 'manual':
-      case 'skip':
       case 'driver':
         if (!s || g.mode !== 'sandbox') return
         g.experiment = true
         if (id === 'quake') s.tremor(5)
         if (id === 'manual') s.manual = !s.manual
-        if (id === 'skip') s.advance(true)
         if (id === 'open-drive' || id === 'close-drive')
           s.manualDrive = id === 'open-drive' ? 'open' : 'close'
         if (id === 'driver') s.driver = s.driver ? undefined : { gas: 0, steering: 0, brake: false }

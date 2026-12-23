@@ -1,5 +1,5 @@
 import { campaign } from '../core/levels'
-import { bill, materials, metal, properties, unlimited } from '../core/model'
+import { bill, materials, metal, properties, rail, unlimited, vehicleSpecs } from '../core/model'
 import { allowance } from '../core/build'
 import type { Game } from '../game/game'
 import { landscapeCard } from './postcards'
@@ -106,7 +106,7 @@ function top(g: Game) {
     </button>
     <div class="row dock run-actions">
       ${test ? button('build', 'Build', 'Hammer', g.lesson?.focus === 'build' ? 'soft pulse' : 'soft') : tool('files', 'FolderOpen', 'Designs · ' + g.key('files')) + tool('help', 'CircleHelp', 'Controls · ' + g.key('help'))}
-      ${mode === 'sandbox' ? tool(test ? 'lab' : 'rules', 'SlidersHorizontal', test ? 'Experiment tools' : 'Sandbox rules', test ? g.lab : false) : ''}
+      ${mode === 'sandbox' ? tool(test ? 'lab' : 'rules', 'SlidersHorizontal', test ? 'Experiment tools' : 'Sandbox rules', test && (g.lab || !!g.sim?.driver || !!g.sim?.manual)) : ''}
       ${test ? (g.sim!.phase || g.sim!.waiting ? button('reset', 'Restart', 'RotateCcw', 'soft') : button('traffic', 'Start traffic', 'Play', 'primary ' + (g.lesson?.focus === 'traffic' ? 'pulse' : ''))) : button('test', 'Simulate', 'Play', 'primary ' + (g.lesson?.focus === 'test' ? 'pulse' : ''))}
     </div></header>`
 }
@@ -199,11 +199,9 @@ export function phaseLabel(g: Game) {
   if (p.type === 'close') return 'Closing'
   if (p.type === 'quake') return 'Earthquake'
   if (p.type !== 'traffic') return 'Testing'
-  return p.groups
-    .map((i) =>
-      g.level.groups[i].type === 'ship' ? 'Ship' : g.level.groups[i].type === 'truck' ? 'Truck' : 'Traffic',
-    )
-    .join(' + ')
+  const vehicles = p.groups.map((i) => g.level.groups[i].type)
+  if (vehicles.length === 1) return vehicleSpecs[vehicles[0]].name
+  return vehicles.length + (vehicles.every(rail) ? ' trains' : ' vehicles')
 }
 function test(g: Game) {
   const s = g.sim!,
@@ -218,6 +216,7 @@ function test(g: Game) {
       t.paused ? 'Resume · ' + g.key('pause') : 'Pause · ' + g.key('pause'),
       t.paused,
     ) +
+    (t.paused ? tool('step', 'StepForward', 'Advance 0.02 s · ' + g.key('step')) : '') +
     tool('fast', 'FastForward', 'Fast forward · ' + g.key('speed'), t.rate === 4)
   const view =
     button('plain', 'Off', undefined, g.load === 'off' ? 'active' : '') +
@@ -225,7 +224,7 @@ function test(g: Game) {
     button('peak', 'Peak', undefined, g.load === 'peak' ? 'active' : '')
   return `<div class="row test-tools">
     <div class="dock time-control row">${controls}<b>${t.paused ? 'Paused' : (t.rate === 0.25 ? '¼' : t.rate) + '×'}</b><i></i><span id="time">0.00 s</span></div>
-    <div class="dock stats"><span class="eyebrow">${s.phase ? 'Phase ' + Math.min(g.level.phases.length, s.phase) + ' / ' + g.level.phases.length : 'Bridge test'}</span><b>${phaseLabel(g)}</b><small id="distance"></small></div>
+    <div class="dock stats"><span class="eyebrow">${s.phase ? 'Phase ' + Math.min(g.level.phases.length, s.phase) + ' / ' + g.level.phases.length : 'Bridge test'}</span><b id="phase-name">${phaseLabel(g)}</b><small id="distance"></small>${!s.won && (s.driver || s.manual) ? '<small class="mint">' + [s.driver && 'Driving', s.manual && 'Phases held'].filter(Boolean).join(' · ') + '</small>' : ''}</div>
     <div class="dock loads"><div class="row"><span class="grow">Stress</span><b id="maximum">0%</b></div><div class="row segment">${view}</div></div>
     </div>
     ${g.load !== 'off' ? '<div class="legend dock row"><b></b> Compression <i></i> Tension</div>' : ''}

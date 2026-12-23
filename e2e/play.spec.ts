@@ -145,6 +145,44 @@ async function sandbox(page: Page, i: number) {
   await cmd(page, 'level:' + i)
   await cmd(page, 'dismiss')
 }
+test('sandbox rules, paused single ticks and manual phase changes stay outside the campaign', async ({
+  page,
+}) => {
+  await sandbox(page, 0)
+  await cmd(page, 'rules')
+  await cmd(page, 'rule:allTools')
+  await cmd(page, 'rule:freeBudget')
+  await cmd(page, 'close')
+  await cmd(page, 'mat:4')
+  await chain(page, [
+    [0, 0],
+    [10, 10],
+  ])
+  await cmd(page, 'rules')
+  await cmd(page, 'rule:allTools')
+  await expect(page.locator('[data-action="rule:allTools"]')).toHaveAttribute('aria-checked', 'true')
+  await cmd(page, 'close')
+  await cmd(page, 'test')
+  await cmd(page, 'pause')
+  const tick = () => page.evaluate(() => window.riverbeam.sim!.tick)
+  const initial = await tick()
+  await cmd(page, 'step')
+  await press(page, '.')
+  expect(await tick()).toBe(initial + 2)
+  await cmd(page, 'lab')
+  await cmd(page, 'quake')
+  await cmd(page, 'manual')
+  await cmd(page, 'driver')
+  await cmd(page, 'skip')
+  await expect(page.locator('.stats')).toContainText('Phases held')
+  await expect(page.locator('.stats')).toContainText('Rally car')
+  await cmd(page, 'skip')
+  await expect(page.locator('.won')).toContainText('Run ended')
+  expect(await tick()).toBe(initial + 2)
+  await cmd(page, 'build')
+  expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+  await expect(page.locator('.money')).toContainText('∞')
+})
 async function chain(p: Page, points: number[][]) {
   for (const [x, y] of points) await click(p, x, y)
   await click(p, 0, -5, 'right')

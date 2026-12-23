@@ -220,6 +220,28 @@ test('all campaign solutions pass at all three start times, independent of edge 
   }
 })
 
+test('a closing joint locks below 5 cm, attracts up to 2 m and stays open beyond that', () => {
+  for (const gap of [0.04, 0.06, 2.01]) {
+    const net = new Structure(reference(3).d)
+    const mass = net.joints[0].mass
+    net.split()
+    const { left, right } = net.splits[0]
+    for (const s of net.splits) s.right.x += gap
+    assert.equal(net.lock(), gap < 0.05 ? 2 : 0)
+    if (gap < 0.05) {
+      assert.equal(net.splits.length, 0)
+      assert.equal(left.mass, mass)
+      assert.ok(!net.particles.includes(right))
+      assert.ok(net.links.every((l) => l.a !== right && l.b !== right))
+      assert.ok(net.decks.every((d) => !d.points.includes(right)))
+    } else {
+      assert.equal(net.splits.length, 2)
+      near(left.v.x, gap < 2 ? 0.01 : 0, 1e-8)
+      near(right.v.x, -left.v.x, 1e-8)
+    }
+  }
+})
+
 test('both hydraulic directions, re-lock mass conservation and repeated cycles', () => {
   for (const start of [0, 100, 250]) near(run(reference(3, 'pull'), start).sim.won, 2717 + start, 1)
   const setup = reference(3)
