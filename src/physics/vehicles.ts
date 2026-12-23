@@ -236,6 +236,9 @@ export class Convoy extends Network {
 
 export interface Impact {
   vehicle?: LandVehicle
+  // Frozen in the moving vehicle's model space. Keeping these coordinates
+  // allows an end view after the player returns to the intact bridge.
+  contact?: { bodyIndex: number; from: V; to: V; point: V; radius: number; along: number }
   link: Link
   point: V
   hull: V[]

@@ -200,6 +200,38 @@ test('clearance planning uses the traffic schedule, lane offsets, direction and 
   )
 })
 
+test('checking a new stroke leaves the full draft forecast independent', () => {
+  const { l, d } = reference(4)
+  const plan = new ClearancePlan(l)
+  const conflicts = new ClearancePlan(l).inspect(d)
+  const added = conflicts.slice(2, 4).map((hit) => hit.edge)
+  const ids = (edges: typeof added) => edges.map((e) => e.id)
+  assert.deepEqual(ids(plan.inspect(d, added).map((hit) => hit.edge)), ids(added))
+  assert.equal(plan.inspect(d).length, 24)
+  assert.deepEqual(plan.inspect(d, []), [])
+  assert.equal(plan.inspect(d, added).length, 2)
+})
+
+test('repair records a wind-driven impact even if the empty route was clear', () => {
+  const { l, d } = reference(0)
+  l.wind = 25
+  const plan = new ClearancePlan(l)
+  assert.equal(plan.inspect(d).length, 0)
+  const s = new Simulation(l, d, 'clearance')
+  s.request()
+  while (!s.blocked && s.tick < 650) s.step()
+  const strike = plan.observe(s)!
+  assert.equal(strike.tick, 337)
+  assert.equal(strike.vehicle, 'sport')
+  assert.equal(strike.risks.length, 1)
+  assert.equal(strike.risks[0].observed?.tick, strike.tick)
+  assert.equal(strike.risks[0].edge.id, s.collision!.link.edge)
+  assert.equal(plan.inspect(d).length, 0)
+  const frame = JSON.stringify(strike)
+  for (let i = 0; i < 100; i++) s.step()
+  assert.equal(JSON.stringify(strike), frame)
+})
+
 test('the first express obstruction is real, stops the win and survives slow replay', () => {
   const { l, d } = reference(4)
   const plan = new ClearancePlan(l)
@@ -216,6 +248,8 @@ test('the first express obstruction is real, stops the win and survives slow rep
   }
   const impact = s.collision!
   assert.equal(impact.vehicle, 'express')
+  assert.equal(impact.tick, 324)
+  assert.ok(impact.contact!.point.y > 3.9)
   assert.ok(hits.some((h) => h.edge.id === impact.link.edge))
   assert.ok(s.traffic[1].lead.points.some((p, i) => !p.v.equals(classic.traffic[1].lead.points[i].v)))
   const first = impact.point.clone()
@@ -229,6 +263,7 @@ test('the first express obstruction is real, stops the win and survives slow rep
     classic.step()
   }
   assert.equal(s.won, 0)
+  assert.equal(s.firstBreak?.tick, 325)
   assert.ok(s.blocked)
   assert.ok(s.bridge.particles.every((p) => Number.isFinite(p.lengthSq())))
   assert.ok(impact.point.equals(first))

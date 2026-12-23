@@ -27,10 +27,15 @@ const car = (type: 'car' | 'van' | 'sport') => [
         band(-2.07, type === 'van' ? 1.56 : 1.04, 1.8, 1.96, 0.9),
       ]),
 ]
-const engine = [
+// The express has a shorter roof and more strongly raked windscreen.
+// Bound its cab independently from the wider side vents and grab rails.
+const engine = (express = false) => [
   band(-5.95, 5.95, 0, 1.58, 2.21),
-  band(-5.5, 5.6, 1.42, 3.64, 2.14),
-  band(-5.47, 4.92, 3.64, 4, 2.025),
+  band(-5.5, 5.6, 1.42, 2.93, 2.14),
+  band(-5.45, 2.55, 2.92, 3.68, 2.1),
+  band(2.43, express ? 5.03 : 5.2, 2.92, 3.32, 1.95),
+  band(2.43, express ? 4.65 : 5.02, 3.31, 3.69, 1.95),
+  band(-5.47, express ? 4.34 : 4.92, 3.64, 4, 2.025),
   band(-4.9, 3.75, 4, 4.14, 1.06),
   band(-2.78, -1.62, 4.13, 4.47, 0.66),
 ]
@@ -46,9 +51,9 @@ export const profiles: Record<LandVehicle, Box3[]> = {
     band(1.48, 4.55, 1.9, 2.91, 1.23),
     band(4, 4.42, 2, 2.55, 1.44),
   ],
-  train: engine,
-  express: engine,
-  freight: engine,
+  train: engine(),
+  express: engine(true),
+  freight: engine(),
   wagon: [band(-5.45, 5.45, 0, 1.58, 2.21), band(-5, 5, 1.34, 4.01, 2.08), band(-5, 5, 3.95, 4.24, 1.94)],
 }
 

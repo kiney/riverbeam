@@ -2,6 +2,9 @@ import { Box3, Vector3 as V } from 'three'
 import { byId, clamp, rail, type Design, type Edge, type Level, type Point } from '../core/model'
 import { memberSections, profiles, routeOffset, type LandVehicle } from '../core/profiles'
 import { SegmentQuery } from '../core/segment'
+import type { Simulation } from '../physics/simulation'
+
+const ride = (type: LandVehicle) => (rail(type) ? 0.27 : 0)
 
 export interface Conflict {
   edge: Edge
@@ -11,6 +14,37 @@ export interface Conflict {
   from: V
   to: V
   radius: number
+  observed?: { tick: number; point: V }
+}
+
+// End-on outline shared by the cross section, the snapshot of an actual
+// strike, and the portals in the angled view. Merge adjoining equal widths.
+function envelope(boxes: Box3[], lift = 0) {
+  const heights = [...new Set(boxes.flatMap(({ min, max }) => [min.y, max.y]))].sort((a, b) => a - b)
+  const right: { y: number; z: number }[] = []
+  for (let i = 1; i < heights.length; i++) {
+    const lo = heights[i - 1],
+      hi = heights[i]
+    const z = Math.max(...boxes.filter((b) => b.min.y <= lo && b.max.y >= hi).map((b) => b.max.z))
+    if (right.at(-1)?.z === z) right.pop()
+    else right.push({ y: lo + lift, z })
+    right.push({ y: hi + lift, z })
+  }
+  return {
+    outline: [
+      ...right,
+      ...right
+        .slice()
+        .reverse()
+        .map(({ y, z }) => ({ y, z: -z })),
+    ],
+    top: heights.at(-1)! + lift,
+    halfWidth: Math.max(...right.map((p) => p.z)),
+  }
+}
+
+export function bodyEnvelope(type: LandVehicle) {
+  return envelope(profiles[type], ride(type))
 }
 
 // An oriented sweep along one waypoint interval. Targets have the same
@@ -22,8 +56,7 @@ export class Passage {
   side = new V()
   length: number
   sections: { box: Box3; vehicle: LandVehicle }[] = []
-  top = 0
-  halfWidth = 0
+  profile: ReturnType<typeof envelope>
   start = 0
   end: number
 
@@ -56,14 +89,14 @@ export class Passage {
         const box = shape.clone()
         box.min.x += first
         box.max.x += last
-        if (rail(vehicle)) box.translate(new V(0, 0.27, 0))
-        this.top = Math.max(this.top, box.max.y)
-        this.halfWidth = Math.max(this.halfWidth, box.max.z)
+        if (rail(vehicle)) box.translate(new V(0, ride(vehicle), 0))
         this.sections.push({ box, vehicle })
       }
     }
     add(type, 0, this.length)
     if (wagons) add('wagon', -12 * wagons, this.length - 12)
+
+    this.profile = envelope(this.sections.map((s) => s.box))
   }
   local(p: Point) {
     const delta = new V().subVectors(p, this.origin)
@@ -81,10 +114,10 @@ export class Passage {
     const from = this.local(a),
       to = this.local(b)
     if (
-      Math.min(from.y, to.y) > this.top + 1 ||
+      Math.min(from.y, to.y) > this.profile.top + 1 ||
       Math.max(from.y, to.y) < -1 ||
-      Math.min(from.z, to.z) > this.halfWidth + 1 ||
-      Math.max(from.z, to.z) < -this.halfWidth - 1
+      Math.min(from.z, to.z) > this.profile.halfWidth + 1 ||
+      Math.max(from.z, to.z) < -this.profile.halfWidth - 1
     )
       return
     for (const { start, end, radius } of memberSections(edge.mat, edge.thin)) {
@@ -108,7 +141,7 @@ export class Passage {
 
 export class ClearancePlan {
   paths: Passage[] = []
-  private cache = new WeakMap<Design, Conflict[]>()
+  private cache = new WeakMap<Design | Edge[], Conflict[]>()
   private query = new SegmentQuery()
   constructor(level: Level) {
     const scheduled = new Set(level.phases.flatMap((p) => (p.type === 'traffic' ? p.groups : [])))
@@ -127,12 +160,15 @@ export class ClearancePlan {
   }
   // Drafts and previews are immutable construction transactions. Count
   // an obstructing member once, even when several vehicles would hit it.
-  inspect(d: Design) {
-    const existing = this.cache.get(d)
+  inspect(d: Design, added?: Edge[]) {
+    // A stroke preview changes with the mouse. Only scan the members
+    // it adds, and leave the full draft's forecast available separately.
+    const key = added ?? d
+    const existing = this.cache.get(key)
     if (existing) return existing
     const hits: Conflict[] = []
     const nodes = byId(d.nodes)
-    for (const edge of d.edges) {
+    for (const edge of added ?? d.edges) {
       if (edge.deck) continue
       for (const passage of this.paths) {
         const hit = passage.conflict(edge, nodes.get(edge.a)!, nodes.get(edge.b)!, this.query)
@@ -141,7 +177,50 @@ export class ClearancePlan {
         break
       }
     }
-    this.cache.set(d, hits)
+    this.cache.set(key, hits)
     return hits
+  }
+
+  // The actual strike can be on a different vehicle, or on a member that
+  // was clear at rest. Preserve the measured cross section, leaving the
+  // cached static warnings unmodified for future edits and undo.
+  observe(sim: Simulation) {
+    const impact = sim.collision
+    if (!impact?.contact || !impact.vehicle) return
+    const { vehicle, contact, link, tick } = impact
+    const phase = sim.level.phases[impact.phase - 1]
+    const d = sim.design,
+      edge = d.edges.find((e) => e.id === link.edge)
+    if (!edge || phase?.type !== 'traffic') return
+    const group = phase.groups.flatMap((i) => [i, ...sim.level.groups[i].wagons.map(() => i)])[
+      contact.bodyIndex
+    ]
+    const distance = (path: Passage) => {
+      const { x, y, z } = path.local(impact.point)
+      return Math.hypot(x - clamp(x, 0, path.length), y, z)
+    }
+    const path = this.paths.filter((p) => p.group === group).sort((a, b) => distance(a) - distance(b))[0]
+    if (!path) return
+    // A long cable is a chain of links. Map its contact back to the
+    // corresponding fraction of the original, straight construction edge.
+    const chain = sim.bridge.links.filter((l) => l.edge === edge.id)
+    const u = (chain.indexOf(link) + contact.along) / chain.length
+    const nodes = byId(d.nodes)
+    const point = new V().lerpVectors(nodes.get(edge.a)!, nodes.get(edge.b)!, u)
+    const lift = new V(0, ride(vehicle), 0)
+    const risks = this.inspect(d).slice()
+    let index = risks.findIndex((r) => r.edge.id === edge.id)
+    if (index < 0) index = risks.length
+    risks[index] = {
+      edge,
+      path,
+      vehicle,
+      at: point,
+      radius: contact.radius,
+      from: contact.from.clone().add(lift),
+      to: contact.to.clone().add(lift),
+      observed: { tick, point: contact.point.clone().add(lift) },
+    }
+    return { point, tick, edge: edge.id, vehicle, risks, index }
   }
 }

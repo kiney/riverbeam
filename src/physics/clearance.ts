@@ -48,6 +48,8 @@ class Pose {
 interface Strike {
   body: Vehicle
   link: Link
+  start: number
+  end: number
   along: number
   time: number
   radius: number
@@ -185,6 +187,8 @@ export class MemberContacts {
             body,
             vehicle,
             link,
+            start,
+            end,
             radius,
             time,
             box,
@@ -199,7 +203,7 @@ export class MemberContacts {
     }
   }
 
-  private freeze(hit: Strike): Impact {
+  private freeze(hit: Strike, bodyIndex: number): Impact {
     const {
       link,
       vehicle,
@@ -207,14 +211,17 @@ export class MemberContacts {
       local,
       box: { min, max },
     } = hit
-    this.pose.between(this.start, this.end, time)
     const lift = modelOffset(vehicle)
+    const from = new V(),
+      to = new V()
+    this.endpoints(link, time, hit.start, hit.end, lift, from, to)
     const hull = Array.from({ length: 8 }, (_, i) =>
       this.pose.world(new V(i & 1 ? min.x : max.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z), lift),
     )
     return {
       link,
       vehicle,
+      contact: { bodyIndex, from, to, point: local, radius: hit.radius, along: hit.along },
       point: this.pose.world(local, lift),
       hull,
       segment: [
@@ -228,7 +235,7 @@ export class MemberContacts {
     const hits: Strike[] = []
     let impact: Impact | undefined
     let time = Infinity
-    for (const body of bodies) {
+    for (const [bodyIndex, body] of bodies.entries()) {
       if (body.type === 'ship') continue
       this.start.set(body, true)
       this.end.set(body, false)
@@ -242,7 +249,7 @@ export class MemberContacts {
         if (!hit) continue
         hits.push(hit)
         if (capture && hit.time < time) {
-          impact = this.freeze(hit)
+          impact = this.freeze(hit, bodyIndex)
           time = hit.time
         }
       }
