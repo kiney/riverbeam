@@ -96,6 +96,83 @@ test('personal records survive edits and are separate from practice', () => {
   assert.equal(lib.draft(l, 'campaign'), a)
   assert.equal(lib.draft(l, 'sandbox').edges.length, 0)
 })
+test('clearance starts from a copy, with separate records, bookmarks, tutorial and sandbox limits', () => {
+  const lib = new Library()
+  const l = campaign[0]
+  const { d } = reference(0, 'fan')
+  const second = reference(1)
+  const classic = lib.record(l, 'campaign')
+  classic.draft = d
+  classic.variants = [{ name: 'Upper truss', design: d }]
+  lib.record(l, 'sandbox').draft = d
+  lib.record(l, 'sandbox').rules = { freeBudget: true }
+  lib.win(l, d, 'campaign', 0.4, 540, 0)
+  lib.last = 1
+  assert.equal(lib.ruleset, 'classic')
+  assert.equal(classic.best?.solver, 1)
+  const snapshot = JSON.stringify(lib.data.records)
+  lib.ruleset = 'clearance'
+  assert.equal(lib.last, 0)
+  assert.equal(lib.count, 0)
+  assert.equal(lib.unlocked(1), true)
+  assert.equal(lib.unlocked(2), false)
+  const copy = lib.draft(l, 'campaign')
+  assert.deepEqual(copy, d)
+  assert.notEqual(copy.nodes, d.nodes)
+  assert.equal(lib.record(l, 'campaign').variants, undefined)
+  assert.notEqual(lib.draft(l, 'sandbox'), d)
+  lib.record(l, 'sandbox').rules!.freeBudget = false
+  assert.equal(lib.alternate(l, 'sandbox')?.rules?.freeBudget, true)
+  const repaired = reference(0, 'clearance').d
+  lib.record(l, 'campaign').draft = repaired
+  assert.equal(lib.draft(l, 'campaign'), repaired)
+  lib.win(l, repaired, 'campaign', 0.41, 535, 0)
+  lib.win(second.l, second.d, 'campaign', 0.63, 675, 100)
+  assert.equal(lib.record(l, 'campaign').best?.solver, 2)
+  assert.equal(lib.unlocked(2), true)
+  lib.last = 2
+  lib.tutorial = true
+  assert.equal(lib.count, 2)
+  const reloaded = new Library()
+  reloaded.data = JSON.parse(JSON.stringify(lib.data))
+  assert.equal(reloaded.ruleset, 'classic')
+  assert.equal(reloaded.count, 1)
+  assert.equal(reloaded.last, 1)
+  assert.equal(reloaded.tutorial, false)
+  assert.equal(reloaded.unlocked(2), false)
+  for (const [k, v] of Object.entries(JSON.parse(snapshot))) assert.deepEqual(reloaded.data.records[k], v)
+  reloaded.ruleset = 'clearance'
+  assert.equal(reloaded.count, 2)
+  assert.equal(reloaded.last, 2)
+  assert.equal(reloaded.tutorial, true)
+  assert.deepEqual(reloaded.draft(l, 'campaign'), repaired)
+})
+test('custom revisions carry both drafts but verify, branch and delete in the correct namespace', () => {
+  const lib = new Library(),
+    l = newLevel(30)
+  const w = new Workshop(l)
+  const classic = reference(0).d,
+    other = reference(0, 'clearance').d
+  lib.store(l)
+  lib.record(l, 'custom').draft = classic
+  lib.ruleset = 'clearance'
+  lib.record(l, 'custom').draft = other
+  lib.win(l, other, 'custom', 0.45, 535, 0)
+  assert.ok(lib.verified(l))
+  lib.ruleset = 'classic'
+  assert.ok(!lib.verified(l))
+  w.update((draft) => (draft.wind = 15))
+  lib.store(w.value)
+  assert.equal(lib.draft(w.value, 'custom'), classic)
+  lib.ruleset = 'clearance'
+  assert.ok(!lib.verified(w.value))
+  assert.equal(lib.draft(w.value, 'custom'), other)
+  lib.record({ ...l, version: 80 }, 'custom')
+  assert.equal(lib.nextVersion(l), 81)
+  lib.remove(l)
+  assert.equal(lib.levels.length, 0)
+  assert.equal(Object.keys(lib.data.records).length, 0)
+})
 test('long picking rays traverse multiple grid diagonals in either direction', () => {
   const l = newLevel()
   for (const sign of [-1, 1]) {
