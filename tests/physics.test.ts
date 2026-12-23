@@ -273,16 +273,58 @@ test('both hydraulic directions, re-lock mass conservation and repeated cycles',
   assert.equal(sim.bridge.joints[0].mass, initial)
   assert.equal(sim.bridge.splits.length, 0)
   near(sim.won, 3917, 1)
+  near(sim.bridge.peak, 0.77214, 0.0001)
 })
 
-test('counterexamples detect wind, missing braces, opening failure and damage before successful arrival', () => {
+test('preserving the mass of a rejoined wing changes peak load but keeps the crossing time', () => {
+  const { l, d } = reference(3)
+  for (const keep of [false, true]) {
+    const sim = new Simulation(l, d)
+    while (!sim.won && sim.tick < 3000) {
+      if (sim.tick === 100) sim.request()
+      const count = sim.bridge.splits.length
+      sim.step()
+      // Reproduce the older mass-loss behavior as a control, outside the
+      // game solver. Both pairs rejoin in the same step on this crossing.
+      if (!keep && count && !sim.bridge.splits.length) {
+        for (const joint of sim.bridge.joints) joint.mass /= 2
+      }
+    }
+    assert.equal(sim.won, 2817)
+    near(sim.bridge.peak, keep ? 0.56338 : 0.52664, 0.0001)
+    assert.equal(sim.bridge.peakLink?.peakTick, keep ? 2313 : 707)
+  }
+})
+
+test('wind on an unbraced steel truss detects the sensitivity to world-coordinate precision', () => {
+  const fixture = trussCase(3, 15, 'steel', 2, false, 5)
+  assert.equal(bill(fixture.d).cost, 4187)
+  near(run(trussCase(3, 15, 'steel', 2, false, 0)).sim.won, 861, 2)
+  const local = run(fixture).sim
+  assert.equal(local.firstBreak?.tick, 258)
+  // Only for this comparison, round positions to single precision at the
+  // documented world offset after every step. Leave velocities, material
+  // parameters, wind, vehicle dispatch and all solver rounds unchanged.
+  const shifted = new Simulation(fixture.l, fixture.d)
+  while (shifted.tick < 300 && !shifted.firstBreak) {
+    if (shifted.tick === 100) shifted.request()
+    shifted.step()
+    for (const p of shifted.bridge.particles) {
+      p.x = Math.fround(p.x + 1200) - 1200
+      p.y = Math.fround(p.y + 320) - 320
+      p.z = Math.fround(p.z + 1280) - 1280
+    }
+  }
+  assert.equal(shifted.firstBreak?.tick, 252)
+  assert.equal(shifted.firstBreak?.link?.edge, local.firstBreak?.link?.edge)
+})
+
+test('counterexamples detect missing braces, opening failure and damage before successful arrival', () => {
   assert.equal(run(reference(0, 'bare')).sim.firstBreak?.tick, 23)
   assert.equal(run(reference(0, 'low')).sim.firstBreak?.tick, 14)
   assert.equal(run(reference(3, 'no drive')).sim.firstBreak?.tick, 31)
   assert.equal(run(reference(3, 'solid')).sim.firstBreak?.tick, 784)
   assert.equal(run(reference(4, 'bare')).sim.firstBreak?.tick, 29)
-  near(run(trussCase(3, 15, 'steel', 2, false, 0)).sim.won, 861, 2)
-  near(run(trussCase(3, 15, 'steel', 2, false, 5)).sim.firstBreak!.tick, 252, 8)
   const broken = run(reference(5, 'broken'), 100, false).sim
   near(broken.firstBreak!.tick, 543, 3)
   assert.ok(broken.won > broken.firstBreak!.tick)
