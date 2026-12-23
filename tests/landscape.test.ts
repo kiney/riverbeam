@@ -56,6 +56,50 @@ test('the visual cutback applies to the default ravine and preserves hand-shaped
   assert.equal(bankX(level, level.span, 0), level.span)
 })
 
+test('fallen panels on both sides of a landing clear its rock shelf and pier caps', () => {
+  for (const [site, length, tick, tracks] of [
+    ['continental', 15, 235, 2],
+    ['summits', 20, 275, 1],
+  ] as const) {
+    const level = campaign.find((l) => l.id === site)!
+    const { road, pen, b } = rig(level)
+    pen.both = tracks === 2
+    road(length)
+    const sim = new Simulation(level, b.value)
+    while (sim.tick < tick) sim.step()
+    const centre = level.span / 2
+    const root = new Group()
+    const landscape = new Landscape(root, level)
+    root.updateMatrixWorld()
+    const ray = new Raycaster()
+    ray.far = 22
+    let tested = 0
+    for (const deck of sim.bridge.decks) {
+      const [a, b, c, d] = deck.points
+      if (!deck.active || !((a.fixed && a.x === centre) || (b.fixed && b.x === centre))) continue
+      const side = a.fixed ? 1 : -1
+      assert.ok(Math.min(a.y, b.y) < -0.9 * length)
+      tested++
+      let outcrop = false
+      for (const v of [0.01, 0.25, 0.5, 0.75, 0.99]) {
+        for (const fraction of [0.06, 0.25, 0.6, 0.8, 0.85, 0.9, 0.995]) {
+          const u = a.fixed ? fraction : 1 - fraction
+          const p = new Vector3().lerpVectors(a, b, u).lerp(new Vector3().lerpVectors(d, c, u), v)
+          ray.set(new Vector3(centre + side * 22, p.y, p.z), new Vector3(-side, 0, 0))
+          const hit = ray.intersectObject(root).find((h) => h.object.parent !== landscape.section)
+          if (!hit) continue
+          outcrop = true
+          const gap = side * (p.x - hit.point.x)
+          assert.ok(gap > 0.75, site + ' gap ' + gap + ' at ' + p.toArray())
+        }
+      }
+      assert.ok(outcrop)
+    }
+    assert.equal(tested, 2 * tracks)
+    disposeTree(root)
+  }
+})
+
 test('high portals clear both tracks, including the shared hinge line', () => {
   for (const id of ['kingfisher', 'tandem', 'summits']) {
     const level = campaign.find((l) => l.id === id)!

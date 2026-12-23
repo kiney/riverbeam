@@ -79,6 +79,12 @@ The [rendered banks](../src/view/banks.ts) recess the lip of an ordinary steep c
 
 The [landscape test](../tests/landscape.test.ts) lets three unbraced bridges collapse under gravity. After 600 ticks it casts rays from the river against the actual meshes at both banks, across the width of the road and at six depths. The 10 m, 15 m and 20 m end panels must clear the bank by more than 0.75 m at the sampled positions. Separate tests check the openings of high cable portals and the boundary with hand-shaped approaches.
 
+On a central island, panels can rotate down from both sides of the same landing. A narrow axle with outboard bearings leaves the first sleepers free. The rendered island flanks recede by 1.25 m. The same 0.75 m clearance test covers all four folded panels on *Continental* at tick 235 and both panels on *Three Summits* at tick 275.
+
+| Short Gorge · road at tick 280 | Three Summits · railway at tick 275 |
+| --- | --- |
+| [![Folded road in front of the left bank](riverbank.jpg)](riverbank.jpg) | [![Rails and sleepers on a folded span beside the central island](island.jpg)](island.jpg) |
+
 ## Browser coverage
 
 The [browser tests](../e2e/play.spec.ts) build all 24 reference bridges with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete the campaign in order. Other tests resume an original six-site profile, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. The [offline check](../e2e/portable.spec.ts) completes the first level from a local file with networking disabled. Only the development server exposes the test handle.

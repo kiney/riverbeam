@@ -9,8 +9,30 @@ import type { Palette } from './sky'
 // Set the lip back on generated cliffs, tapering to zero at the riverbed.
 // Never offset an author's sloping approach or change the height samples.
 export const bankSetback = 1.65
+const shelfSetback = 1.25
+// A raised island with a fixed deck joint can have a panel fold down
+// on either side. Narrow only the flanks of the generated rock shelf.
+function landing(l: Level, x: number) {
+  return (
+    x > 0 &&
+    x < l.span &&
+    !l.id.startsWith('local-') &&
+    sample(l, x, 0) < 0 &&
+    sample(l, x, 0) > -60 &&
+    l.anchors.some((a) => a.x === x && a.y === 0)
+  )
+}
 export function bankX(l: Level, x: number, z: number) {
-  if (x !== 0 && x !== l.span) return x
+  if (x !== 0 && x !== l.span) {
+    if (x > 0 && x < l.span && sample(l, x, z) > -60) {
+      for (const distance of [-5, 5, -10, 10]) {
+        const centre = x - distance
+        if (landing(l, centre) && sample(l, x, z) < sample(l, centre, z))
+          return x - Math.sign(distance) * shelfSetback
+      }
+    }
+    return x
+  }
   const side = x === 0 ? -1 : 1
   if (sample(l, x, z) !== 0 || sample(l, x - 5 * side, z) !== -60) return x
   return x + side * bankSetback
@@ -154,7 +176,8 @@ export function pylon(s: Shape, l: Level, a: Point) {
   const left = joins(-10),
     right = joins(10)
   const portal = y >= 12 && (left || right)
-  const side = portal ? Number(left) - Number(right) : 0
+  const pier = y === 0 && (left || right) && landing(l, x)
+  const side = portal || pier ? Number(left) - Number(right) : 0
   const z = a.z + side * 2.1
   const foot = elevation(l, x, z),
     h = y - foot,
@@ -163,8 +186,19 @@ export function pylon(s: Shape, l: Level, a: Point) {
   const gray = 0x9b9891,
     pale = 0xc3bcae,
     dark = 0x53595c
-  s.box(x, y - 0.34, a.z, 1.84, 0.33, 1.84, dark)
-  s.box(x, y - 0.12, a.z, 1.64, 0.24, 1.62, 0x343b3e)
+  if (pier) {
+    // Let both spans rotate about a narrow axle. A broad cap under the
+    // rails would cut through the first sleepers when the span falls.
+    if (left) s.tube(vec(x, -0.23, a.z - 10), vec(x, -0.23, a.z), 0.16, 0.16, dark, 10)
+    if (!side) return
+    const tip = a.z + side * 1.05
+    s.box(x, -0.34, tip, 1.84, 0.33, 1.47, dark)
+    s.box(x, -0.12, tip, 1.64, 0.24, 1.21, 0x343b3e)
+    if (l.anchors.some((p) => p.x === x && p.z === a.z && p.y >= 12)) return
+  } else {
+    s.box(x, y - 0.34, a.z, 1.84, 0.33, 1.84, dark)
+    s.box(x, y - 0.12, a.z, 1.64, 0.24, 1.62, 0x343b3e)
+  }
   if (portal) {
     if (left) {
       s.box(x, y - 1.37, a.z - 5, 1.82, 1.42, 10, gray)
@@ -181,7 +215,7 @@ export function pylon(s: Shape, l: Level, a: Point) {
     let bottom = foot
     for (const dx of [-size / 2, 0, size / 2])
       for (const dz of [-size / 2, 0, size / 2]) bottom = Math.min(bottom, elevation(l, x + dx, z + dz))
-    const depth = foot - bottom + 0.6
+    const depth = foot - bottom + 0.6 + (landing(l, x) ? shelfSetback : 0)
     s.box(x, foot - depth / 2, z, size, depth + 0.21, size, 0x746e64)
   } else if (portal && bankX(l, x, z) !== x) {
     const dir = x === 0 ? -1 : 1
@@ -195,7 +229,8 @@ export function pylon(s: Shape, l: Level, a: Point) {
   const shaft = h - 0.69
   s.box(x, sole + shaft / 2, z, w, shaft, w, gray)
   s.box(x, y - 1.08, z, w + 0.38, 0.64, w + 0.38, 0x776e61)
-  s.box(x, y - 0.78, z - side * 0.7, w + 0.85, 0.56, w + 0.85 + Math.abs(side) * 1.42, pale)
+  const reach = portal ? side * 0.7 : 0
+  s.box(x, y - 0.78, z - reach, w + 0.85, 0.56, w + 0.85 + Math.abs(reach) * 2, pale)
   const wet = foot < l.water && y > l.water + 1.6
   if (wet) {
     // The waterline picks up a darker band of stone.
@@ -213,7 +248,7 @@ export function pylon(s: Shape, l: Level, a: Point) {
   }
   if (y <= 0) {
     // A cap beam spans adjacent pier legs beneath a fixed deck.
-    if (left) s.box(x, y - 1.16, z - 5, w, 0.88, 10, pale)
+    if (left && !pier) s.box(x, y - 1.16, z - 5, w, 0.88, 10, pale)
   } else if (h > 12) {
     for (const v of [3.15, 4.52]) {
       s.box(x, y - v, z, w + 0.133, 0.74, w + 0.133, 0xe27039)

@@ -336,7 +336,7 @@ export class Landscape {
         const shape = side > 0 ? front : back
         for (let i = 0; i < 36; i++) {
           const u = outcrop(-3.2, 3.2),
-            v = outcrop(1.7, 5.6)
+            v = outcrop(2.55, 5.6)
           const z = side * (shoulder + v)
           const y = elevation(l, x + u, z)
           if (y < l.water - 2) continue
