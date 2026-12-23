@@ -1,6 +1,6 @@
-import type { Level } from '../core/model'
+import type { Level, Point } from '../core/model'
 import { clamp } from '../core/model'
-import { sample } from '../core/terrain'
+import { elevation, sample } from '../core/terrain'
 import { mix, random, Shape, tint, vec } from './geometry'
 import type { Palette } from './sky'
 
@@ -144,5 +144,80 @@ export function abutment(s: Shape, bank: number, side: number, from: number, to:
     s.box(x(0.68), -0.41, z, 1.66, 0.44, 1.52, 0x535961)
     s.box(x(0.51), -0.15, z, 1.09, 0.19, 1.28, 0x282e36)
     for (const n of [-1, 1]) s.cylinder(x(0.93), -0.11, z + n * 0.53, 0.095, 0.33, 0xc9baa1, 6)
+  }
+}
+// The saddle coincides with the fixed point. Keep the legs of a tall
+// portal outside the lanes, even when two tracks share a central anchor.
+export function pylon(s: Shape, l: Level, a: Point) {
+  const { x, y } = a
+  const joins = (dz: number) => l.anchors.some((p) => p.x === x && p.y === y && p.z === a.z + dz)
+  const left = joins(-10),
+    right = joins(10)
+  const portal = y >= 12 && (left || right)
+  const side = portal ? Number(left) - Number(right) : 0
+  const z = a.z + side * 2.1
+  const foot = elevation(l, x, z),
+    h = y - foot,
+    w = h > 18 ? 2.45 : 1.75
+  if (h <= 0) return
+  const gray = 0x9b9891,
+    pale = 0xc3bcae,
+    dark = 0x53595c
+  s.box(x, y - 0.34, a.z, 1.84, 0.33, 1.84, dark)
+  s.box(x, y - 0.12, a.z, 1.64, 0.24, 1.62, 0x343b3e)
+  if (portal) {
+    if (left) {
+      s.box(x, y - 1.37, a.z - 5, 1.82, 1.42, 10, gray)
+      s.box(x, y - 0.62, a.z - 5, 2.16, 0.25, 10, pale)
+    }
+    if (!side) return
+    s.beam(vec(x, y - 4.25, z), vec(x, y - 1.83, z - side * 4.15), 0.77, 1.14, pale)
+    s.box(x, y - 1.37, a.z + side, 1.84, 1.42, 2.2, gray)
+  }
+  // Embed the entire footing in the sloping island. Taking only the
+  // elevation at the centre leaves the corners suspended over the rock.
+  const size = w + 0.6
+  if (x > 0 && x < l.span && foot > -60) {
+    let bottom = foot
+    for (const dx of [-size / 2, 0, size / 2])
+      for (const dz of [-size / 2, 0, size / 2]) bottom = Math.min(bottom, elevation(l, x + dx, z + dz))
+    const depth = foot - bottom + 0.6
+    s.box(x, foot - depth / 2, z, size, depth + 0.21, size, 0x746e64)
+  } else if (portal && bankX(l, x, z) !== x) {
+    const dir = x === 0 ? -1 : 1
+    s.box(x + dir * 1.02, -2.13, z, 4.36, 4.7, size, 0x837b6e)
+  }
+  if (h <= 1.2) {
+    s.box(x, y - 0.89, z, size, 0.82, size, pale)
+    return
+  }
+  const sole = foot - 0.31
+  const shaft = h - 0.69
+  s.box(x, sole + shaft / 2, z, w, shaft, w, gray)
+  s.box(x, y - 1.08, z, w + 0.38, 0.64, w + 0.38, 0x776e61)
+  s.box(x, y - 0.78, z - side * 0.7, w + 0.85, 0.56, w + 0.85 + Math.abs(side) * 1.42, pale)
+  const wet = foot < l.water && y > l.water + 1.6
+  if (wet) {
+    // The waterline picks up a darker band of stone.
+    s.box(x, l.water - 0.29, z, w + 0.31, 1.74, w + 0.31, 0x525b57)
+    s.box(x, l.water + 0.66, z, w + 0.39, 0.18, w + 0.39, 0x89857d)
+  }
+  if (h > 4) {
+    s.box(x, foot + 0.21, z, w + 0.87, 1.54, w + 0.87, 0x746e64)
+    // Recessed faces leave the corner ribs in the light.
+    for (const dir of [-1, 1]) {
+      s.box(x + w * 0.498 * dir, foot + shaft * 0.5, z, 0.07, shaft - 0.99, w * 0.55, 0x807e76)
+      s.box(x, foot + shaft * 0.5, z + w * 0.498 * dir, w * 0.55, shaft - 0.99, 0.07, 0x807e76)
+    }
+    for (let i = 4; i < h - 0.5; i += 4) s.box(x, y - i, z, w + 0.072, 0.085, w + 0.072, 0x645f5a)
+  }
+  if (y <= 0) {
+    // A cap beam spans adjacent pier legs beneath a fixed deck.
+    if (left) s.box(x, y - 1.16, z - 5, w, 0.88, 10, pale)
+  } else if (h > 12) {
+    for (const v of [3.15, 4.52]) {
+      s.box(x, y - v, z, w + 0.133, 0.74, w + 0.133, 0xe27039)
+      s.box(x, y - v + 0.38, z, w + 0.15, 0.092, w + 0.15, 0xffd692)
+    }
   }
 }

@@ -1,109 +1,118 @@
 import { clamp, type Level } from '../core/model'
 import { mix, random, Shape, tint, vec } from './geometry'
 import { pine } from './props'
-import { palettes } from './sky'
+import { arid, palettes } from './sky'
 
-// The river is straight throughout the task, including approaches and
-// the whole ship route. Beyond the last authored sample it bends out of
-// sight between two wooded ridges. No collision geometry is added.
+// Start beyond the last height sample and traffic waypoint. Two continuous
+// banks follow the same meander, joining the fixed ravine at the near end.
 export function distantValley(l: Level, zStart: number, menu: boolean, initialBend: number) {
   const shape = new Shape(),
-    pal = palettes[l.biome],
-    r = random(937 + l.span)
-  const relief = menu ? 0.34 : l.biome === 'Canyon' ? 1.25 : l.biome === 'Estuary' ? 0.59 : 1
-  const rocks = random(14313)
-  const offsets = [-860, -510, -380, -300, -230, -175, -130, -96, -70, -50, -32, -20, -12, -6, 0]
+    pal = palettes[l.biome]
+  const dry = arid(l.biome),
+    alpine = l.biome === 'Alpine'
+  const relief = menu ? 0.34 : dry || l.biome === 'Fjord' ? 1.25 : l.biome === 'Estuary' ? 0.59 : 1
+  const r = random(937 + l.span),
+    forest = random(745),
+    rocks = random(14313)
+  const offsets = [950, 500, 350, 240, 200, 172, 140, 110, 87, 68, 51, 38, 27, 17, 10, 5, 0]
+  const layers = [0.6, 2.1, 3.8, 5.1, 8.2, 12.4, 13.2, 17.1, 21.5, 26, 27, 33, 39, 48, 57, 65, 84, 108, 140]
   for (const sign of [-1, 1]) {
     let last: ReturnType<typeof vec>[] = []
-    for (let i = 0; i < 34; i++) {
-      const d = i * 11,
-        t = clamp(d / 115, 0, 1),
+    for (let d = 0; d <= 570; d += 7) {
+      const t = clamp(d / 132, 0, 1),
         blend = t * t * (3 - 2 * t)
-      const curve = initialBend + blend * (l.span * 0.7 + 36) * Math.sin(d / 54)
-      const span = l.span * (1 - 0.65 * blend) + 11 * blend
+      const curve =
+        initialBend + blend * (Math.min(96, l.span * 0.68 + 27) * Math.sin(d / 59) + 12 * Math.cos(d / 37))
+      const half = (l.span / 2) * (1 - 0.64 * blend) + blend * (9 + Math.sin(d * 0.046) * 4)
       const center = l.span / 2 + curve
-      const edge = center + (sign * span) / 2
-      const lip = 5 * (1 - blend) + blend * 9
+      const edge = center + sign * half
+      const z = zStart - d
       const row = []
       for (const depth of offsets) {
-        const x = edge - sign * depth
-        const local = Math.sin(x * 0.073 + d * 0.018) * 0.3 + Math.sin(d * 0.067 + x * 0.022) * 0.2 + 0.65
-        const height = blend * (4 + Math.min(-depth * 0.59, 85) * local) * relief
-        const z = zStart - d
-        const orig = menu
+        const x = edge + sign * depth
+        const local = 0.73 + Math.sin(x * 0.054 + d * 0.018) * 0.27 + Math.sin(d * 0.043 + x * 0.022) * 0.21
+        const shoulder =
+          blend *
+          (1 - 0.85 * clamp((d - 133) / 218, 0, 1)) *
+          (Math.min(89, depth * 0.63) * local + 3 + r(-1.6, 2.6)) *
+          relief
+        const approach = menu
           ? Math.max(0, -zStart - 10) *
             0.16 *
             (0.55 + 0.45 * Math.sin((x - initialBend) * 0.06 + zStart * 0.09))
           : 0
-        row.push(vec(x, height + orig * (1 - blend) + blend * r(-3, 4), z + (i === 0 ? 0 : r(-2, 2))))
+        row.push(vec(x, shoulder + approach * (1 - blend), z + (d ? r(-1.2, 1.2) : 0)))
       }
       const rim = row.at(-1)!
-      if (d < 222) {
-        for (let y = rim.y - 3; y > l.water - 6; y -= 7) {
-          shape.rock(
-            rim.x + sign * (rocks(1, 3) - (rim.y - y) * 0.12),
-            y,
-            rim.z,
-            rocks(9, 15),
-            rocks(8, 13),
-            rocks(11, 19),
-            tint(pal.rock, rocks(0.63, 1.08)),
-            rocks,
-            5,
-          )
-        }
-        shape.rock(
-          rim.x + sign * 5,
-          rim.y - 2,
-          rim.z,
-          12,
-          4,
-          14,
-          tint(pal.grass, rocks(0.68, 1.16)),
-          rocks,
-          5,
-        )
-        shape.rock(
-          rim.x - sign * (3 + (rim.y - l.water) * 0.15),
-          l.water - 0.6,
-          rim.z,
-          rocks(3, 8),
-          rocks(2, 7),
-          rocks(5, 13),
-          pal.stone,
-          rocks,
-          6,
+      for (const depth of layers) {
+        const wave = 0.9 * Math.sin(d * 0.13 + depth * 0.08) + 0.4 * Math.cos(d * 0.035 - depth * 0.37)
+        const rough = Math.min(1, d * 0.25, depth * 0.37)
+        const cut = depth / 12 + rough * (r(0.1, 1.75) + wave)
+        row.push(
+          vec(edge - sign * cut, rim.y - depth + rough * (wave + r(-0.49, 0.49)), rim.z + rough * r(-1, 1)),
         )
       }
-      row.push(vec(edge - sign * lip, -60, zStart - d))
-      row.push(vec(center, -60, zStart - d))
+      row.push(vec(center, -140, z))
       for (let j = 1; j < row.length && last.length; j++) {
         const a = last[j - 1],
           b = last[j],
           c = row[j],
           h = row[j - 1]
-        const base = j >= offsets.length ? pal.stone : pal.grass
-        const color = mix(base, pal.forest, 0.83 * blend),
-          shade = tint(color, r(0.83, 1.05))
-        shape.quad(a, b, c, h, shade, color, shade, color)
-        if (j >= 5 && j < offsets.length && d < 255)
-          for (let k = 0; k < 2; k++) {
-            const u = r(),
-              v = r()
-            const p = vec()
-              .lerpVectors(a, b, u)
-              .lerp(vec().lerpVectors(h, c, u), v)
-            pine(shape, r, p.x, p.y - 0.72, p.z, r(4, 16) * relief, pal, 0, l.biome === 'Alpine')
+        if (j >= offsets.length) {
+          const index = j - offsets.length
+          const color =
+            index === 0 ? pal.grass : mix(pal.rock, pal.stone, clamp(index / 13 + 0.14 * r(-1, 1), 0, 1))
+          const shade = tint(color, (index === 4 || index === 7 || index === 11 ? 0.76 : 1) * r(0.81, 1.08))
+          shape.quad(a, b, c, h, shade, tint(shade, 0.85), tint(shade, 0.74), shade)
+          if (d < 254 && index > 0 && c.y >= l.water - 2 && rocks() < 0.17) {
+            const v = vec().lerpVectors(b, c, rocks(0.07, 0.96))
+            shape.rock(
+              v.x,
+              v.y,
+              v.z,
+              rocks(3, 8),
+              rocks(3, 8),
+              rocks(4, 11),
+              tint(color, rocks(0.72, 1.1)),
+              rocks,
+              6,
+            )
           }
+          continue
+        }
+        const color = mix(pal.grass, pal.forest, blend * (dry ? 0.48 : 0.83))
+        const shade = tint(color, r(0.75, 1.06))
+        shape.quad(a, b, c, h, shade, color, shade, color)
+        if (j < 5 || d > 300) continue
+        const count = forest(0.3, 4) * (dry ? 0.67 : 1)
+        for (let i = 0; i < count; i++) {
+          // Barycentric placement avoids trees floating over a steep slope.
+          let u = forest(),
+            v = forest()
+          if (u + v > 1) {
+            u = 1 - u
+            v = 1 - v
+          }
+          const p = vec()
+            .copy(a)
+            .multiplyScalar(1 - u - v)
+            .addScaledVector(c, v)
+            .addScaledVector(forest() < 0.5 ? b : h, u)
+          pine(
+            shape,
+            forest,
+            p.x,
+            p.y - 0.38,
+            p.z,
+            forest(4, 17) * relief * (dry ? 0.5 : 1),
+            pal,
+            0,
+            alpine,
+          )
+        }
       }
       last = row
     }
-  }
-  // An uneven headland closes the line of sight before the water plane ends.
-  for (let i = 0; i < 23; i++) {
-    const x = l.span / 2 - 520 + i * 47
-    const z = zStart - 235 + Math.sin(i * 1.6) * 24
-    shape.rock(x, 2, z, 130, r(46, 114) * relief, 124, mix(pal.forest, pal.stone, r(0.16, 0.55)), r, 8)
   }
   return shape
 }

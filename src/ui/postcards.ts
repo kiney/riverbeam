@@ -1,5 +1,5 @@
 import { byId, rail, type Design, type Group, type Level, type Point } from '../core/model'
-import { palettes } from '../view/sky'
+import { arid, palettes } from '../view/sky'
 import { random } from '../view/geometry'
 
 // Miniature illustrations of the site. The only bridge geometry we draw on
@@ -26,7 +26,7 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
     for (let x = -10; x < 332; x += 19) {
       const height = Math.round(r(y, y + 40))
       path += 'L' + x + ' ' + height
-      if (l.biome === 'Canyon') path += 'h15'
+      if (arid(l.biome)) path += 'h15'
     }
     hills += `<path d="${path}L340 140Z" fill="${hex([pal.ridge, pal.forest, pal.pine][i])}" opacity="${[0.49, 0.6, 0.81][i]}"/>`
   }

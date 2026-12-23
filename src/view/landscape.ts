@@ -4,8 +4,9 @@ import { elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
 import { birch, pine, prop, tracks } from './props'
 import { distantValley } from './valley'
-import { palettes } from './sky'
-import { abutment, bankX, escarpment } from './banks'
+import { arid, palettes } from './sky'
+import { abutment, bankX, escarpment, pylon } from './banks'
+import { approach, cactus, foothills, verge } from './approach'
 
 function laneEntries(l: Level) {
   const lanes = new Map<number, boolean>()
@@ -82,7 +83,8 @@ export class Landscape {
     this.props = group(parent)
     const r = random(403 + l.span),
       pal = palettes[l.biome],
-      snow = l.biome === 'Alpine'
+      snow = l.biome === 'Alpine',
+      dry = arid(l.biome)
     const lanes = laneEntries(l)
     const width = Math.max(10, ...Array.from(lanes.keys()).map((v) => Math.abs(v) + 6))
     const left = new Shape(),
@@ -138,7 +140,9 @@ export class Landscape {
       if (!menu) this.surfaces.push(mesh.geometry)
     }
     this.backdrop = group(parent)
-    distantValley(l, minZ, menu, bank(minZ)).mesh(this.backdrop, { cast: false, receive: false })
+    const farHills = distantValley(l, minZ, menu, bank(minZ))
+    if (!menu) foothills(farHills, l, pal, extent, width)
+    farHills.mesh(this.backdrop, { cast: false, receive: false })
     if (!menu) {
       // A low-detail skirt beyond the edited area lets the river and banks
       // continue to the fog horizon when looking along a route.
@@ -157,7 +161,7 @@ export class Landscape {
           for (let i = 0; i < 165; i++) {
             const x = (sign === 1 ? l.span : 0) + sign * outer(2, extent),
               zz = z + dir * outer(1, 145)
-            pine(shape, outer, x, -0.5, zz, outer(6, 19) * (l.biome === 'Canyon' ? 0.53 : 1), pal, 0, snow)
+            pine(shape, outer, x, -0.5, zz, outer(6, 19) * (dry ? 0.53 : 1), pal, 0, snow)
           }
       }
       for (const sign of [-1, 1]) {
@@ -246,8 +250,13 @@ export class Landscape {
         if (y < l.water || r() < 0.04) continue
         const shape = z >= width ? trees : back
         const detail = Math.abs(z) < 44 && d < 50 ? 2 : Math.abs(z) < 85 ? 1 : 0
-        const h = r(4, 17) * (l.biome === 'Canyon' ? 0.53 : 1)
-        if (detail && r() < (l.biome === 'Autumn' ? 0.5 : 0.08))
+        if (!menu && Math.hypot(x - l.span - 13, z + 14) < 6.8) continue
+        if (l.decor.some((p) => Math.hypot(p.x - x, p.z - z) < 4 * p.size)) continue
+        const h = r(4, 17) * (dry ? 0.53 : l.biome === 'Redwoods' ? 1.42 : 1)
+        if (l.biome === 'Badlands' && detail && r() < 0.83) {
+          if (r() < 0.36) cactus(shape, r, xx, y, z, h * 0.61)
+          else shape.rock(xx, y, z, r(1, 6), h * r(0.13, 0.68), r(1, 6), tint(pal.rock, r(0.51, 0.91)), r)
+        } else if (detail && r() < (l.biome === 'Autumn' ? 0.5 : l.biome === 'Redwoods' ? 0.16 : 0.08))
           birch(shape, r, xx, y - 0.2, z, h * 0.67, pal)
         else pine(shape, r, xx, y - 0.35, z, h, pal, detail, snow)
       }
@@ -259,17 +268,27 @@ export class Landscape {
         const xx = x + bank(z),
           y = menu ? ground(x, z).y : elevation(l, x, z)
         if (y < l.water) continue
-        if (r() < 0.14) shape.rock(xx, y, z, r(0.5, 2.4), r(0.35, 2.2), r(0.6, 2.3), pal.rock, r, 5)
-        else
-          for (let j = 0; j < 4; j++) {
-            const h = r(0.16, 0.87)
+        if (r() < 0.14) {
+          shape.rock(xx, y, z, r(0.5, 2.4), r(0.35, 2.2), r(0.6, 2.3), pal.rock, r, 5)
+        } else if (!snow) {
+          const blossom = !dry && i % 5 === 0
+          const hue = [0xffcf48, 0xffeee6, 0xf19243, 0xe39caa][i % 4]
+          for (let j = 0; j < 8; j++) {
+            const h = r(0.13, 0.63)
+            const x1 = xx + r(-0.49, 0.49),
+              z1 = z + r(-0.49, 0.49)
+            const tip = vec(x1 + r(-0.31, 0.31), y + h, z1 + r(-0.27, 0.27))
             shape.tri(
-              vec(xx - 0.1, y, z),
-              vec(xx + 0.12, y, z + 0.08),
-              vec(xx + r(-0.5, 0.5), y + h, z + r(-0.3, 0.3)),
-              tint(pal.grass, r(0.6, 1.48)),
+              vec(x1 - 0.09, y, z1),
+              vec(x1 + 0.11, y, z1 + 0.072),
+              tip,
+              tint(pal.grass, 0.45),
+              tint(pal.grass, 0.69),
+              mix(pal.grass, 0xe9c860, r(0.12, 0.6)),
             )
+            if (blossom && j % 2) shape.cylinder(tip.x, tip.y, tip.z, 0.06, 0.099, hue, 5, 0.142)
           }
+        }
       }
     }
     const hardware = new Shape()
@@ -277,6 +296,7 @@ export class Landscape {
       for (const right of [false, true]) {
         const start = right ? l.span : -extent,
           end = right ? l.span + extent : 0
+        if (!menu) approach(hardware, right ? end : start, right ? 1 : -1, z, isRail)
         let run = start
         for (let x = start; x <= end; x += 5) {
           const flat = elevation(l, x, z) === 0 && elevation(l, x + 5, z) === 0
@@ -300,33 +320,48 @@ export class Landscape {
           }
           for (const sign of [-1, 1]) {
             if (lanes.has(z + sign * 10)) continue
-            for (let offset = 4; offset < 63; offset += 5) {
-              const px = x + m * offset,
-                pz = z + sign * 5.45
-              hardware.box(px, 0.64, pz, 0.22, 1.26, 0.22, 0xe4ddca)
-              hardware.box(px, 1.02, pz, 0.24, 0.31, 0.24, 0x393d3d)
-              hardware.box(px, 1.1, pz, 0.26, 0.1, 0.26, 0xff963b)
-            }
+            verge(hardware, l, x, m, z, sign, isRail, pal)
           }
         }
       }
-    for (const a of l.anchors) {
-      const y = elevation(l, a.x, a.z)
-      const h = a.y - y
-      if (h > 1) {
-        const width = h > 18 ? 2.45 : 1.75
-        hardware.box(a.x, y + h / 2 - 0.4, a.z, width, h, width, 0x9a988d)
-        hardware.box(a.x, a.y - 0.91, a.z, width + 1, 1.2, width + 1, 0xc4bdb0)
-        hardware.box(a.x, a.y - 0.27, a.z, 1.75, 0.54, 1.75, 0x535553)
-        if (h > 22) {
-          hardware.box(a.x, a.y - 4, a.z, width + 0.1, 0.9, width + 0.1, 0xd36633)
-          hardware.box(a.x, a.y - 6, a.z, width + 0.1, 0.9, width + 0.1, 0xd36633)
+    for (const a of l.anchors) pylon(hardware, l, a)
+    // Break the silhouette of island tips only outside the deck corridor.
+    for (const x of new Set(l.anchors.map((a) => a.x))) {
+      if (x <= 0 || x >= l.span || l.id.startsWith('local-')) continue
+      const top = elevation(l, x, 0)
+      if (top <= l.water || top >= 0) continue
+      const outcrop = random(417 + x)
+      const shoulder = Math.max(...l.anchors.filter((a) => a.x === x).map((a) => Math.abs(a.z)))
+      for (const side of [-1, 1]) {
+        const shape = side > 0 ? front : back
+        for (let i = 0; i < 36; i++) {
+          const u = outcrop(-3.2, 3.2),
+            v = outcrop(1.7, 5.6)
+          const z = side * (shoulder + v)
+          const y = elevation(l, x + u, z)
+          if (y < l.water - 2) continue
+          shape.rock(
+            x + u,
+            y + outcrop(0.4, 1.6),
+            z,
+            outcrop(1.8, 4.1),
+            outcrop(3, 6.1),
+            outcrop(1.7, 3),
+            tint(pal.rock, outcrop(0.56, 0.94)),
+            outcrop,
+            7,
+          )
         }
       }
     }
     for (const obj of l.decor) prop(hardware, r, obj, pal, snow)
     if (!menu && !l.id.startsWith('local-')) {
-      const kind = l.biome === 'Estuary' ? 'Lighthouse' : l.biome === 'Autumn' ? 'Windmill' : 'Cabin'
+      const kind =
+        l.biome === 'Estuary' || l.biome === 'Dusk'
+          ? 'Lighthouse'
+          : l.biome === 'Autumn'
+            ? 'Windmill'
+            : 'Cabin'
       prop(back, r, { x: l.span + 13, y: 0, z: -14, size: 1.1, kind, angle: -0.45 }, pal, snow)
     }
     if (!menu) {

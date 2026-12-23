@@ -4,8 +4,8 @@ import { Group, Raycaster, Vector3 } from 'three'
 import { campaign } from '../src/core/levels'
 import { Simulation } from '../src/physics/simulation'
 import { Landscape } from '../src/view/landscape'
-import { bankX } from '../src/view/banks'
-import { disposeTree } from '../src/view/geometry'
+import { bankX, pylon } from '../src/view/banks'
+import { disposeTree, Shape } from '../src/view/geometry'
 import { rig } from './fixtures'
 
 test('both cliff meshes leave space behind the folded road deck and rail sleepers', () => {
@@ -54,4 +54,28 @@ test('the visual cutback applies to the default ravine and preserves hand-shaped
   level.heights[level.span + ',0'] = 2
   assert.equal(bankX(level, 0, 0), 0)
   assert.equal(bankX(level, level.span, 0), level.span)
+})
+
+test('high portals clear both tracks, including the shared hinge line', () => {
+  for (const id of ['kingfisher', 'tandem', 'summits']) {
+    const level = campaign.find((l) => l.id === id)!
+    const root = new Group()
+    const concrete = new Shape()
+    for (const anchor of level.anchors) pylon(concrete, level, anchor)
+    concrete.mesh(root)
+    root.updateMatrixWorld()
+    const ray = new Raycaster()
+    const width = id === 'tandem' ? 10 : 5
+    for (const y of [0.1, 0.9, 3.5, 6])
+      for (let z = -width; z <= width; z += 0.5) {
+        ray.set(new Vector3(-5, y, z), new Vector3(1, 0, 0))
+        assert.equal(ray.intersectObject(root).length, 0, id + ' at ' + [y, z])
+      }
+    // The top saddle is still directly under each fixed point.
+    for (const anchor of level.anchors.filter((a) => a.y > 0)) {
+      ray.set(new Vector3(anchor.x, anchor.y + 2, anchor.z), new Vector3(0, -1, 0))
+      assert.equal(ray.intersectObject(root)[0].distance, 2)
+    }
+    disposeTree(root)
+  }
 })

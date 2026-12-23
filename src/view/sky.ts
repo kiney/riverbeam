@@ -113,7 +113,77 @@ export const palettes: Record<Biome, Palette> = {
     wave: 0xcd99ae,
     sun: 0xffcd93,
   },
+  Redwoods: {
+    ...green,
+    sky: 0x508592,
+    haze: 0xffdf9a,
+    mist: 0xadb48d,
+    ridge: 0x526d69,
+    forest: 0x2d5042,
+    pine: 0x2a634d,
+    birch: 0xd88735,
+    grass: 0x939b44,
+    stone: 0x6a5651,
+    rock: 0xa5795a,
+    water: 0x165866,
+    wave: 0x77bcb3,
+    sun: 0xffcf91,
+    ambient: 0xbedde7,
+  },
+  Fjord: {
+    ...green,
+    sky: 0x5795b2,
+    haze: 0xe9f9ee,
+    mist: 0xb6d5d9,
+    ridge: 0x405e7a,
+    forest: 0x31566b,
+    pine: 0x205651,
+    birch: 0x91983c,
+    grass: 0x7d995e,
+    stone: 0x4c5860,
+    rock: 0x879a9d,
+    water: 0x146077,
+    wave: 0x7bdfcf,
+    sun: 0xfff0cc,
+    ambient: 0xc5ddfc,
+  },
+  Badlands: {
+    ...green,
+    sky: 0x398ab8,
+    haze: 0xffddaa,
+    mist: 0xe7bd99,
+    ridge: 0xae5741,
+    forest: 0xbb7049,
+    pine: 0x667144,
+    birch: 0xc49538,
+    grass: 0xd9a05f,
+    stone: 0x99432e,
+    rock: 0xed975c,
+    water: 0x1f7479,
+    wave: 0x7dd5bd,
+    sun: 0xffdca1,
+    ambient: 0xb4dcff,
+  },
+  Dusk: {
+    ...green,
+    sky: 0x51477d,
+    haze: 0xff9868,
+    mist: 0xbe8090,
+    ridge: 0x584669,
+    snow: 0xffc19b,
+    forest: 0x473b5a,
+    pine: 0x293d51,
+    birch: 0xd45136,
+    grass: 0x9a7746,
+    stone: 0x51495c,
+    rock: 0x956c72,
+    water: 0x2a426b,
+    wave: 0xfd927a,
+    sun: 0xffad73,
+    ambient: 0xa3b1ee,
+  },
 }
+export const arid = (biome: Biome) => biome === 'Canyon' || biome === 'Badlands'
 
 const vertexShader = `
 varying vec2 vUV;
@@ -162,7 +232,7 @@ export class Sky {
   shader: ShaderMaterial
   constructor(biome: Biome, menu = false) {
     const pal = palettes[biome]
-    const sun = vec(menu ? 0.95 : 0.37, menu ? 0.335 : 0.26, -1).normalize()
+    const sun = vec(menu ? 0.95 : 0.37, menu ? 0.335 : biome === 'Dusk' ? 0.105 : 0.26, -1).normalize()
     this.shader = new ShaderMaterial({
       vertexShader,
       fragmentShader,
@@ -184,11 +254,20 @@ export class Sky {
     const shape = new Shape(),
       rand = random(173)
     for (let layer = 0; layer < 5; layer++) {
-      const n = [170, 200, 170, 160, 140][layer]
+      const n = [312, 288, 246, 180, 160][layer]
       const radius = 700 - layer * 108,
-        detail = layer < 3 ? 10 : 6
-      const snow = biome === 'Alpine' ? 0.095 : biome === 'Canyon' ? 1 : 0.17
-      const biomeScale = biome === 'Estuary' ? 0.48 : biome === 'Canyon' ? 0.85 : 1
+        detail = layer < 3 ? 15 : 7
+      const snow = biome === 'Alpine' ? 0.085 : arid(biome) ? 1 : biome === 'Fjord' ? 0.185 : 0.17
+      const biomeScale =
+        biome === 'Estuary'
+          ? 0.48
+          : arid(biome)
+            ? 0.85
+            : biome === 'Fjord'
+              ? 1.36
+              : biome === 'Dusk'
+                ? 0.62
+                : 1
       const distant = mix(pal.ridge, pal.haze, 0.23 - layer * 0.055)
       const ridge = layer >= 3 ? mix(pal.forest, pal.mist, layer === 3 ? 0.46 : 0.23) : distant
       const grid: Array<{ v: ReturnType<typeof vec>; shade: Color }[]> = []
@@ -197,19 +276,37 @@ export class Sky {
         const base =
           Math.sin(7 * a + layer * 0.6) * 0.054 +
           Math.sin(12 * a + layer * 7) * 0.036 +
-          Math.sin(19 * a + layer * 2) * 0.02
-        const height = (0.215 - layer * 0.058 + base + rand(-0.022, 0.025)) * biomeScale
+          Math.sin(19 * a + layer * 2) * 0.02 +
+          Math.sin(38 * a + layer * 7.7) * 0.012 +
+          Math.cos(73 * a + layer * 3.1) * 0.008
+        const height = (0.215 - layer * 0.058 + base + rand(-0.013, 0.013)) * biomeScale
         const row = []
-        const peak = biome === 'Canyon' ? Math.floor(height * 13) / 13 : height
+        const peak = arid(biome) ? Math.floor(height * 13) / 13 : height
+        const flank = 0.035 * Math.sin(29 * a + 0.9 * layer) + 0.029 * Math.cos(15 * a)
         for (let j = 0; j <= detail; j++) {
           const t = j / detail,
-            theta = a + rand(-0.012, 0.012)
-          const r = radius * (1 + rand(-0.03, 0.03) - t * 0.23 + 0.055 * Math.sin(a * 19))
-          const h = peak - t * (peak + 0.29) + rand(-0.022, 0.022)
+            theta = a + rand(-0.006, 0.006) + t * flank
+          const r = radius * (1 + rand(-0.016, 0.016) - t * 0.23 + 0.055 * Math.sin(a * 19))
+          const h = peak - t * (peak + 0.29) + rand(-0.013, 0.013)
           const v = vec(Math.sin(theta) * r, h * r, -Math.cos(theta) * r)
-          const light = clamp(0.65 + 0.37 * Math.sin(a * 33 + layer * 1.6) + rand(-0.2, 0.2), 0, 1)
-          let shade = tint(ridge, 0.72 + 0.45 * light)
-          if (layer < 3 && h > snow + rand(-0.06, 0.04)) shade = mix(ridge, pal.snow, 0.05 + light * 0.83)
+          const light = clamp(
+            0.55 +
+              0.36 * Math.sin(a * 33 + layer * 1.6) +
+              Math.cos(a * 57 + t * 5) * 0.21 +
+              rand(-0.12, 0.12),
+            0,
+            1,
+          )
+          const cut =
+            Math.sin(theta * 96 + t * 8) * 0.021 +
+            Math.cos(theta * 31 - t * 5) * 0.027 +
+            rand(-0.016, 0.015)
+          let shade = tint(ridge, 0.65 + 0.51 * light)
+          if (layer < 3 && h > snow + cut) {
+            const depth = clamp((h - snow - cut) * 15, 0, 1)
+            shade = mix(shade, pal.snow, (0.36 + 0.6 * light) * (0.55 + 0.45 * depth))
+          }
+          if (arid(biome) && layer < 3) shade = tint(shade, 0.92 + Math.cos(h * 95) * 0.14)
           shade = mix(shade, pal.mist, clamp(t * 0.95, 0, 0.8))
           row.push({ v, shade })
         }

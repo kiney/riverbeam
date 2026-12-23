@@ -159,7 +159,18 @@ export type Phase =
   | { type: 'traffic'; groups: number[] }
   | { type: 'open' | 'close' }
   | { type: 'quake'; strength: number }
-export const biomes = ['Evergreen', 'Canyon', 'Alpine', 'Estuary', 'Autumn', 'Highlands'] as const
+export const biomes = [
+  'Evergreen',
+  'Canyon',
+  'Alpine',
+  'Estuary',
+  'Autumn',
+  'Highlands',
+  'Redwoods',
+  'Fjord',
+  'Badlands',
+  'Dusk',
+] as const
 export type Biome = (typeof biomes)[number]
 export const decorTypes = [
   'Pine',
