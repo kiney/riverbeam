@@ -251,6 +251,7 @@ export class Game {
     const s = this.sim!
     this.lastTick = s.won
     this.clock.paused = true
+    this.intro = false
     this.formerBest = this.record.best?.cost
     this.winRecord =
       !this.replayBest &&
@@ -340,7 +341,7 @@ export class Game {
     if (mode === 'sandbox') b.rules = this.record.rules ?? {}
     this.ensureTool()
     this.guideFailed = !!this.record.failed && !!b.value.edges.length
-    this.intro = !this.tutorial && !this.record.intro
+    this.intro = !this.tutorial && !this.record.intro && !this.record.best
     if (mode === 'campaign') this.library.data.last = campaign.indexOf(level)
     this.world.build(level)
     this.world.setDesign(b.value)
