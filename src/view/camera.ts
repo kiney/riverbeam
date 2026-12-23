@@ -39,7 +39,7 @@ export class Lens {
   snapshot() {
     return copyView(this.view)
   }
-  setup(l: Level, mode: 'build' | 'test' | 'edit'): View {
+  setup(l: Level, mode: 'build' | 'test' | 'edit', reserveBelow = false): View {
     const top = Math.max(0, ...l.anchors.map((a) => a.y))
     const bottom = Math.min(0, ...l.anchors.map((a) => a.y))
     const left = Math.min(0, ...l.anchors.map((a) => a.x))
@@ -48,7 +48,7 @@ export class Lens {
     const far = l.anchors.length ? Math.min(...l.anchors.map((a) => a.z)) : -5
     const depth = near - far
     const width = Math.max(right - left + 34, (right - left) * 1.35)
-    const h = Math.max(40, (top - bottom + 24) * 1.25, width / this.aspect)
+    let h = Math.max(40, (top - bottom + 24) * 1.25, width / this.aspect)
     const center = vec((left + right) / 2, Math.max(3, top / 2) + bottom * 0.45, (near + far) / 2)
     const lift = l.phases.some((p) => p.type === 'open')
     if (mode === 'test' && lift) center.y = Math.max(center.y, l.span * 0.089)
@@ -70,6 +70,21 @@ export class Lens {
         yaw: 0.26,
         perspective: 0.35,
       }
+    if (reserveBelow) {
+      // Clearance builds often put their truss under the driving surface.
+      // Fit both a lower chord and high peaks between the actual toolbars.
+      const upper = Math.max(top, Math.min(20, l.span / 2))
+      const lower = Math.min(bottom, -Math.min(15, l.span / 3))
+      const header = this.height <= 740 ? 82 : 94
+      const footer = this.height <= 740 ? 144 : 160
+      const free = Math.max(0.45, 1 - (header + footer) / this.height)
+      h = Math.max(h, (upper - lower) / free)
+      center.y = clamp(
+        center.y,
+        upper - (0.5 - header / this.height) * h,
+        lower + (0.5 - footer / this.height) * h,
+      )
+    }
     return { focus: center, height: h, pitch: 0, yaw: 0, perspective: 0 }
   }
   editorView(l: Level, section: Section) {

@@ -1,4 +1,4 @@
-import { allowance } from '../core/build'
+import { allowance, erase } from '../core/build'
 import { newLevel, useTemplate, type Section } from '../core/author'
 import { campaign, chapters } from '../core/levels'
 import { clamp, emptyDesign, round } from '../core/model'
@@ -138,7 +138,9 @@ export class UI {
       if (time) time.innerText = s.time.toFixed(2) + ' s'
       if (peak) peak.innerText = 'Peak ' + (s.bridge.peak * 100).toFixed(1) + '%'
       if (distance) {
-        if (s.current?.type === 'traffic') {
+        if (s.blocked) {
+          distance.innerText = s.breaks ? s.breaks + (s.breaks === 1 ? ' break' : ' breaks') : 'No breaks'
+        } else if (s.current?.type === 'traffic') {
           const remaining = s.traffic
             .filter((c) => !c.finished)
             .map((c) => c.remaining)
@@ -198,8 +200,35 @@ export class UI {
         g.home()
         return
       case 'continue':
-        g.play(campaign[g.library.data.last] ?? campaign[0], 'campaign')
+        g.play(campaign[g.library.last] ?? campaign[0], 'campaign')
         return
+      case 'clearance':
+        if (!s) g.open('clearance')
+        return
+      case 'enable-clearance':
+      case 'use-classic':
+        g.chooseRuleset(id === 'enable-clearance' ? 'clearance' : 'classic')
+        return
+      case 'profile':
+        g.inspectProfile(i || 0)
+        this.root
+          .querySelector<HTMLButtonElement>('[data-action="' + action + '"]')
+          ?.focus({ preventScroll: true })
+        return
+      case 'remove-risk': {
+        if (!g.inspecting || g.screen !== 'build' || g.conflicts[g.profileIndex]?.edge.id !== i) return
+        const index = Math.min(g.profileIndex, Math.max(0, g.conflicts.length - 2))
+        const edit = erase(g.level, b.value, [], [i], [], b.rules)
+        if (b.apply(edit)) {
+          g.changed(true, index)
+          this.notice('One member removed · Undo to restore')
+        } else this.notice(edit.error)
+        return
+      }
+      case 'profile-visible':
+        g.showProfile = !g.showProfile
+        if (!g.showProfile) g.inspecting = false
+        break
       case 'campaign':
       case 'sandbox':
         g.levels(id)
@@ -255,7 +284,7 @@ export class UI {
         return
       case 'guide':
       case 'skip-guide':
-        g.library.data.tutorial = !g.tutorial
+        g.library.tutorial = !g.tutorial
         g.intro = false
         g.hint = -1
         g.library.save()
@@ -322,9 +351,16 @@ export class UI {
         if (g.screen === 'test') g.build()
         g.run(false, false, true)
         return
+      case 'copy-other':
       case 'load':
       case 'restore': {
-        const design = id === 'load' ? g.record.variants![i].design : g.record.best!.design
+        const design =
+          id === 'copy-other'
+            ? structuredClone(g.library.alternate(g.level, g.mode)?.draft)
+            : id === 'load'
+              ? g.record.variants![i].design
+              : g.record.best!.design
+        if (!design) return
         if (g.limits(design)) {
           this.notice('Enable matching sandbox rules first.')
           return
@@ -342,7 +378,7 @@ export class UI {
           'Restart',
           () => {
             if (g.sim) g.build()
-            g.library.data.tutorial = true
+            g.library.tutorial = true
             g.hint = -1
             g.guideFailed = false
             g.record.failed = 0
@@ -384,7 +420,11 @@ export class UI {
             ? lens.editorView(g.level, g.workshop!.section)
             : id === 'side'
               ? lens.snapshot()
-              : lens.setup(g.level, g.screen === 'edit' ? 'edit' : id === 'orbit' || s ? 'test' : 'build')
+              : lens.setup(
+                  g.level,
+                  g.screen === 'edit' ? 'edit' : id === 'orbit' || s ? 'test' : 'build',
+                  g.clearance,
+                )
         if (id === 'side') {
           target.pitch = 0
           target.yaw = 0

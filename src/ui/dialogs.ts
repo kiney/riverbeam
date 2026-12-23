@@ -1,6 +1,7 @@
 import { campaign, chapterSize, chapters } from '../core/levels'
 import { bill, materials, properties } from '../core/model'
-import { SOLVER_VERSION } from '../physics/simulation'
+import { solverVersion } from '../physics/simulation'
+import { modeDialog } from './clearance'
 import type { Game } from '../game/game'
 import { shortcuts, keys, type ActionKey } from '../game/keys'
 import {
@@ -31,6 +32,9 @@ function help(g: Game) {
     <h3>Test and repair</h3>
     <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. ${key('test')} starts each step. Shift + ${key('test')} starts both. Press ${key('pause')} to pause or ${key('step')} to advance by 0.02 s. Esc returns to your intact design.</p>
     <p>Watch for the first crack. Red shows compression and blue shows tension. Peak holds each beam’s highest stress. A crack alone does not end a run. Every powered vehicle must reach its final flag.</p>
+    <h3>Optional clearance mode</h3>
+    <p>Choose Clearance on the menu, map, build screen or in the editor and select Enable clearance. The cyan guide shows where vehicles travel. Open Clearance or click a red diamond to inspect a risk end-on. Click again to cycle through overlapping braces. The eye hides the guide while collisions stay active.</p>
+    <p>Keep diagonals below the deck, raise the truss, or turn off X braces in Advanced tools. Remove cuts just the highlighted member. Allow room for sway. A strike by a road vehicle, locomotive or wagon fails the test. Replay the impact, then use Repair to find the member in your draft.</p>
     <h3>Space and materials</h3>
     <p>On a double crossing, Both links the tracks. Front and Back let you build separately. Press ${key('tracks')} to cycle. The two bars show road coverage. If one track is empty, Copy fills it from the other track.</p>
     <p>Scroll to zoom. Middle-drag to pan. Shift + middle-drag to orbit. ${key('up')}${key('left')}${key('down')}${key('right')} pans and arrows rotate. ${key('side')} returns to the side. In a test, drag to orbit and press 2–9 to follow a vehicle. ${key('inside')} switches to its front view.</p>
@@ -40,13 +44,17 @@ function help(g: Game) {
 }
 function content(g: Game): [string, string, string] {
   const { library: lib, settingsData: config, level: l, builder: b } = g
+  const prefix = g.clearance ? 'Clearance · ' : ''
   switch (g.modal) {
+    case 'clearance':
+      return modeDialog(g)
     case 'pause':
       return [
-        'Riverbeam',
+        prefix + 'Riverbeam',
         l.name,
         `<div class="nav-list">${menuRow('close', 'Resume', 'Play')}${menuRow('overview', 'Level briefing', 'Flag')}
       ${g.mode === 'sandbox' ? menuRow('rules', 'Sandbox rules', 'SlidersHorizontal') : ''}
+      ${g.screen === 'build' ? menuRow('clearance', 'Clearance mode · ' + (g.clearance ? 'On' : 'Off'), 'ScanLine') : ''}
       ${g.mode === 'campaign' && l === campaign[0] ? menuRow('guide', g.tutorial ? 'End tutorial' : 'Show tutorial', 'GraduationCap') : ''}
       ${g.mode === 'campaign' && l === campaign[0] ? menuRow('restart-guide', 'Restart tutorial', 'RotateCcw') : ''}
       ${menuRow('files', 'Saved designs', 'FolderOpen')}${menuRow('settings', 'Settings', 'Settings')}${menuRow('help', 'How to play', 'CircleHelp')}
@@ -97,19 +105,22 @@ function content(g: Game): [string, string, string] {
       ]
     case 'files': {
       const { best, variants = [] } = g.record
+      const current = best?.solver === solverVersion(lib.ruleset)
+      const other = lib.alternate(l, g.mode)?.draft
       return [
-        'Designs',
+        prefix + 'Designs',
         l.name,
         `<p>${lib.saved ? 'Changes are saved automatically on this device.' : 'Browser storage is unavailable or full. Changes will last for this tab only.'} Restore a design to continue working on it.</p>
         <div class="versions">
-        ${best ? `<div class="row"><span class="grow">${icon('Trophy', 16)} ${best.solver === SOLVER_VERSION ? 'Personal best' : 'Earlier solver'} · ${money(best.cost)}</span>${best.solver === SOLVER_VERSION && best.requestTick !== undefined ? button('replay-best', 'Replay', 'Play', 'soft') : ''}${button('restore', 'Load', 'RotateCcw', 'soft')}</div>` : ''}
+        ${best ? `<div class="row"><span class="grow">${icon('Trophy', 16)} ${current ? 'Personal best' : 'Earlier solver'} · ${money(best.cost)}</span>${current && best.requestTick !== undefined ? button('replay-best', 'Replay', 'Play', 'soft') : ''}${button('restore', 'Load', 'RotateCcw', 'soft')}</div>` : ''}
+        ${other?.edges.length ? `<div class="row"><span class="grow">${g.clearance ? 'Classic' : 'Clearance'} draft · ${money(bill(other).cost)}</span>${button('copy-other', 'Copy here', 'Copy', 'soft', false, 'Replace the active draft with a copy. Undo restores your work.')}</div>` : ''}
         ${variants.map((v, i) => `<div class="row"><span class="grow">${escape(v.name)} · ${money(bill(v.design).cost)}</span>${button('load:' + i, 'Load', 'RotateCcw', 'soft')}${tool('drop:' + i, 'Trash2', 'Delete design')}</div>`).join('')}
         </div><div class="row save-as">${field('variant', 'Design name', 'Design ' + (variants.length + 1), 'text', 'maxlength="36"')}${button('variant', 'Save', 'Save', 'primary')}</div>`,
       ]
     }
     case 'rules':
       return [
-        'Sandbox',
+        prefix + 'Sandbox',
         'Test your ideas',
         `
       <p>Change materials and budget independently. This draft is separate from the campaign.</p>
@@ -129,6 +140,7 @@ function content(g: Game): [string, string, string] {
         l.name,
         `
       <p>${escape(l.brief)}</p>
+      ${g.clearance ? '<p class="mint">Clearance is on. Keep vehicles and wagons clear of bridge members throughout the run.</p>' : ''}
       <div class="row metrics"><div>Span<b>${l.span} m</b></div><div>Wind<b>${l.wind}</b></div><div>Current<b>${l.current}</b></div><div>Budget<b>${b.rules.freeBudget ? '∞' : money(l.budget)}</b></div></div>
       <h4>Test sequence</h4>
       ${l.phases.map((p, i) => `<p class="row"><span class="step">${number(i + 1)}</span>${p.type === 'traffic' ? p.groups.map((j) => vehicle(l.groups[j])).join(' + ') : p.type === 'open' ? 'Open the bridge' : p.type === 'close' ? 'Close and lock the bridge' : 'Earthquake'}</p>`).join('')}
@@ -175,13 +187,19 @@ function content(g: Game): [string, string, string] {
         g.mode === 'campaign'
           ? button(
               'next',
-              campaign.at(-1) === l ? 'Finish campaign' : boundary ? 'Next chapter' : 'Next level',
+              g.finishAvailable
+                ? 'Finish campaign'
+                : campaign.at(-1) === l
+                  ? 'Campaign map'
+                  : boundary
+                    ? 'Next chapter'
+                    : 'Next level',
               'ArrowRight',
               'primary',
             )
           : button('return', g.playtest ? 'Editor' : 'More levels', 'ArrowLeft', 'primary')
       return [
-        official && g.winRecord ? 'Personal best' : g.mode === 'sandbox' ? 'Sandbox' : l.name,
+        prefix + (official && g.winRecord ? 'Personal best' : g.mode === 'sandbox' ? 'Sandbox' : l.name),
         g.replayBest ? 'Replay complete' : s.skipped ? 'Run ended' : 'Crossing complete',
         `
         <div class="win-icon">${icon(s.skipped ? 'Flag' : 'Trophy', 40)}</div>
@@ -191,7 +209,7 @@ function content(g: Game): [string, string, string] {
         ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
         ${official && !lib.saved ? '<p>Browser storage is unavailable or full. Progress will last for this tab only.</p>' : ''}
         ${official && l.target ? '<p class="mint">' + (cost <= l.target ? 'Savings goal met' : 'Optional goal') + ' · ' + money(l.target) + '</p>' : ''}
-        ${official && g.mode === 'campaign' && boundary && campaign.at(-1) !== l ? '<p>Next chapter · <b>' + chapters[progress / chapterSize] + '</b></p>' : ''}
+        ${official && g.mode === 'campaign' && boundary && campaign.at(-1) !== l && !g.finishAvailable ? '<p>Next chapter · <b>' + chapters[progress / chapterSize] + '</b></p>' : ''}
         <div class="row">${button('build', g.replayBest ? 'Back to my draft' : official ? 'Build cheaper' : 'Build again', 'Hammer', 'soft')}${next}</div>`,
       ]
     }
@@ -223,7 +241,7 @@ function content(g: Game): [string, string, string] {
         })
         .join('')
       return [
-        'Campaign',
+        prefix + 'Campaign',
         'All ' + campaign.length + ' crossings',
         `<p>Your best bridges cost <b>${total(best)}</b> in total. You met ${goals} of ${campaign.length} savings goals.</p>
         <div class="chapter-results">${records}</div>

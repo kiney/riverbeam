@@ -30,10 +30,11 @@ import type { Game } from '../game/game'
 import { button, escape, field, heading, icon, money, select, toggle, tool, type Icon } from './bits'
 import { palettes } from '../view/sky'
 import { cameraTools } from './screens'
+import { modeButton } from './clearance'
 
 export function library(g: Game) {
   return `<div class="screen shade"><div class="catalog">
-    <header class="row">${button('home', 'Back', 'ArrowLeft', 'soft')}<span class="grow"></span>
+    <header class="row">${button('home', 'Back', 'ArrowLeft', 'soft')}${modeButton(g)}<span class="grow"></span>
       ${button('sandbox', 'Sandbox', 'Blocks', 'soft')}${button('import', 'Import level', 'Upload', 'soft')}${button('new', 'Create level', 'Plus', 'primary')}</header>
     <div class="level-intro">${heading('Level editor', 'My crossings')}<p>Create a river valley, set its traffic and test your own challenge.</p></div>
     ${
@@ -213,7 +214,7 @@ export function editor(g: Game) {
   const solved = !!g.library.verified(l)
   return `<header class="hud-top row">
     <div class="row dock mission">${tool('library', 'ArrowLeft', 'My crossings')}<div><small>Level editor</small><strong>${escape(l.name || 'Untitled')}</strong></div></div>
-    <span class="grow"></span>
+    <span class="grow"></span>${modeButton(g)}
     <div class="row dock run-actions">${tool('undo', 'Undo2', 'Undo', false, !w.canUndo)}${tool('redo', 'Redo2', 'Redo', false, !w.canRedo)}
       ${tool('save-editor', 'Save', 'Save level · F9')}${tool('export', 'Download', 'Export after a successful test', false, !solved)}${button('trial', 'Build & test', 'Hammer', 'primary', !!errors.length)}</div></header>
     <div class="dock workshop">

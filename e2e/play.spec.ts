@@ -259,45 +259,59 @@ async function buildReference(page: Page, fixture: ReturnType<typeof reference>)
   expect(await page.evaluate(() => window.riverbeam.builder.value), l.name).toEqual(d)
 }
 
-test('all campaign transitions unlock in order and the full cost record survives reload', async ({
-  page,
-}) => {
-  test.setTimeout(420_000)
-  await page.setViewportSize({ width: 1024, height: 640 })
-  await cmd(page, 'continue')
-  const drafts = campaign.map((_, i) => reference(i))
-  const prices = drafts.map(({ d }) => '$' + bill(d).cost.toLocaleString('en-US'))
-  for (let i = 0; i < prices.length; i++) {
-    await expect(page.locator('.title-button')).toContainText(campaign[i].name)
-    await cmd(page, i ? 'dismiss' : 'skip-guide')
-    await test.step('Build ' + campaign[i].name, () => buildReference(page, drafts[i]))
-    await expect(page.locator('.money')).toContainText(prices[i])
-    await press(page, 'Shift+t')
-    await page.evaluate(() => {
-      window.riverbeam.clock.rate = 64
-    })
-    await expect(page.locator('.won')).toContainText('Personal best')
-    if ((i + 1) % chapterSize === 0 && i !== prices.length - 1)
-      await expect(page.locator('.won [data-action=next]')).toHaveText('Next chapter')
-    expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(i + 1)
-    await cmd(page, 'next')
-  }
-  await expect(page.locator('.finish')).toContainText('All 24 crossings')
-  await expect(page.locator('.chapter-results details')).toHaveCount(4)
-  await page.locator('.chapter-results summary').first().click()
-  await expect(page.locator('.chapter-results .versions').first()).toBeVisible()
-  for (const price of prices) await expect(page.locator('.finish')).toContainText(price)
-  await page.reload()
-  await cmd(page, 'campaign')
-  await expect(page.locator('.level-intro')).toContainText('24 / 24 complete')
-  await expect(page.locator('.chapters [aria-current]')).toContainText('Grand Traverse')
-  await expect(page.locator('.level-grid .passed')).toHaveCount(6)
-  await cmd(page, 'sandbox')
-  await expect(page.locator('.level-grid .passed')).toHaveCount(0)
-  await cmd(page, 'chapter:0')
-  await cmd(page, 'level:5')
-  await expect(page.locator('.money')).toContainText('$0')
-})
+for (const rules of ['classic', 'clearance'] as const)
+  test(
+    rules + ' · all campaign transitions unlock in order and the full cost record survives reload',
+    async ({ page }) => {
+      test.setTimeout(420_000)
+      await page.setViewportSize({ width: 1024, height: 640 })
+      if (rules === 'clearance') {
+        await cmd(page, 'clearance')
+        await cmd(page, 'enable-clearance')
+      }
+      await cmd(page, 'continue')
+      const drafts = campaign.map((_, i) => reference(i, rules))
+      const prices = drafts.map(({ d }) => '$' + bill(d).cost.toLocaleString('en-US'))
+      for (let i = 0; i < prices.length; i++) {
+        await expect(page.locator('.title-button')).toContainText(campaign[i].name)
+        await cmd(page, i ? 'dismiss' : 'skip-guide')
+        await test.step('Build ' + campaign[i].name, () => buildReference(page, drafts[i]))
+        if (rules === 'clearance') await expect(page.locator('.profile-head span')).toHaveText('On')
+        await expect(page.locator('.money')).toContainText(prices[i])
+        await press(page, 'Shift+t')
+        await page.evaluate(() => {
+          window.riverbeam.clock.rate = 64
+        })
+        await expect(page.locator('.won')).toContainText('Personal best')
+        if (rules === 'clearance') await expect(page.locator('.won')).toContainText('Savings goal met')
+        if ((i + 1) % chapterSize === 0 && i !== prices.length - 1)
+          await expect(page.locator('.won [data-action=next]')).toHaveText('Next chapter')
+        expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(i + 1)
+        await cmd(page, 'next')
+      }
+      await expect(page.locator('.finish')).toContainText('All 24 crossings')
+      await expect(page.locator('.chapter-results details')).toHaveCount(4)
+      await page.locator('.chapter-results summary').first().click()
+      await expect(page.locator('.chapter-results .versions').first()).toBeVisible()
+      for (const price of prices) await expect(page.locator('.finish')).toContainText(price)
+      await page.reload()
+      await expect(page.locator('.mode-button')).toContainText('Off')
+      if (rules === 'clearance') {
+        expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+        await cmd(page, 'clearance')
+        await cmd(page, 'enable-clearance')
+      }
+      await cmd(page, 'campaign')
+      await expect(page.locator('.level-intro')).toContainText('24 / 24 complete')
+      await expect(page.locator('.chapters [aria-current]')).toContainText('Grand Traverse')
+      await expect(page.locator('.level-grid .passed')).toHaveCount(6)
+      await cmd(page, 'sandbox')
+      await expect(page.locator('.level-grid .passed')).toHaveCount(0)
+      await cmd(page, 'chapter:0')
+      await cmd(page, 'level:5')
+      await expect(page.locator('.money')).toContainText('$0')
+    },
+  )
 test('a completed six-site profile continues in Branch Lines and retains all original records', async ({
   page,
 }) => {

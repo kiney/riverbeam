@@ -3,6 +3,11 @@ import { byId, clamp, key, type Design, type Level } from '../core/model'
 
 export type Track = 'both' | 'front' | 'back'
 
+export function trackLabel(z: number, middle?: number) {
+  if (middle === undefined || Math.abs(z - middle) > 10 || z === middle) return ''
+  return z > middle ? 'Front · ' : 'Back · '
+}
+
 // Look for two routes with matching bank anchors. Custom valleys can
 // shift the pair along Z and use the same controls as the campaign.
 export function trackCenter(l: Level) {

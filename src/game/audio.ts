@@ -123,7 +123,20 @@ export class Sound {
       this.ping(235, 0.27, 0.25, 'triangle', 0, 58)
     } else this.cue('break')
   }
-  cue(kind: 'tap' | 'place' | 'undo' | 'select' | 'win' | 'break' | 'error' | 'lock' | 'start' | 'rope') {
+  cue(
+    kind:
+      | 'tap'
+      | 'place'
+      | 'undo'
+      | 'select'
+      | 'win'
+      | 'break'
+      | 'error'
+      | 'lock'
+      | 'start'
+      | 'rope'
+      | 'impact',
+  ) {
     if (!this.context || this.settings.muted) return
     switch (kind) {
       case 'tap':
@@ -154,6 +167,12 @@ export class Sound {
         this.noise(650, 'lowpass', 0.88, 0.8)
         this.ping(80, 0.72, 0.28, 'triangle', 0, 34)
         this.ping(526, 0.22, 0.085, 'sawtooth', 0.015, 114)
+        break
+      case 'impact':
+        this.noise(730, 'lowpass', 0.63, 0.24)
+        this.noise(2150, 'bandpass', 0.28, 0.33)
+        this.ping(165, 0.29, 0.23, 'triangle', 0, 53)
+        this.ping(731, 0.38, 0.055, 'sine', 0.012, 596)
         break
       case 'lock':
         this.noise(960, 'lowpass', 0.45, 0.31)

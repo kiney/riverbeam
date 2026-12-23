@@ -72,6 +72,16 @@ test('portable file plays through the first crossing offline with no server or d
   await page.keyboard.press('Shift+t')
   await page.keyboard.press('f')
   await expect(page.locator('.won')).toContainText('Crossing complete')
+  await page.getByRole('button', { name: 'Build cheaper' }).click()
+  await page.locator('.mode-button').click()
+  await page.getByRole('button', { name: 'Enable clearance' }).click()
+  await expect(page.locator('.money')).toContainText('$2,770')
+  await page.locator('[data-action="profile"]').click()
+  await expect(page.locator('.profile-body')).toContainText('No static obstructions')
+  await expect(page.locator('#fps')).toHaveText(/^[1-9]\d* FPS$/)
+  await page.keyboard.press('Shift+t')
+  await page.keyboard.press('f')
+  await expect(page.locator('.won')).toContainText('Clearance · Personal best')
   expect(
     await page.evaluate(() => {
       const gl = document.querySelector<HTMLCanvasElement>('#world')!.getContext('webgl2')

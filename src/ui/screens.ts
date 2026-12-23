@@ -13,6 +13,8 @@ import { allowance } from '../core/build'
 import type { Game } from '../game/game'
 import { matchTrack, trackCenter, trackInfo, type Track } from '../game/tracks'
 import { landscapeCard } from './postcards'
+import { clearanceHints, clearanceTools, modeButton } from './clearance'
+import { partName } from '../game/diagnosis'
 import {
   button,
   escape,
@@ -28,7 +30,7 @@ import {
 } from './bits'
 
 function utility(g: Game) {
-  return `<div class="utility row">${tool('sound', g.settingsData.muted ? 'VolumeX' : 'Volume2', g.settingsData.muted ? 'Turn sound on' : 'Mute sound')}${tool('fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'Toggle fullscreen')}</div>`
+  return `<div class="utility row">${modeButton(g)}${tool('sound', g.settingsData.muted ? 'VolumeX' : 'Volume2', g.settingsData.muted ? 'Turn sound on' : 'Mute sound')}${tool('fullscreen', document.fullscreenElement ? 'Minimize' : 'Maximize', 'Toggle fullscreen')}</div>`
 }
 export function home(g: Game) {
   const progress = g.library.count,
@@ -38,7 +40,7 @@ export function home(g: Game) {
     <div class="home-stack">
       <h1 class="logo" aria-label="Riverbeam"><span class="logo-mark">${mark}</span><span>River<b>beam</b></span></h1>
       <nav class="main-actions">
-        <button class="primary start" data-action="continue">${icon('Play', 22)}<span>${started ? 'Continue' : 'Start campaign'}</span>${icon('ChevronRight')}</button>
+        <button class="primary start" data-action="continue">${icon('Play', 22)}<span>${g.clearance ? (started ? 'Resume clearance' : 'Start clearance') : started ? 'Continue' : 'Start campaign'}</span>${icon('ChevronRight')}</button>
         ${button('campaign', 'Campaign map', 'Map', 'menu-action')}
         ${button('sandbox', 'Sandbox', 'Blocks', 'menu-action')}
         ${button('library', 'Level editor', 'PencilRuler', 'menu-action')}
@@ -72,7 +74,9 @@ export function levels(g: Game) {
       ? 'Complete ' + campaign[start - 1].name + ' to start this chapter, or try any crossing in Sandbox.'
       : g.library.count === campaign.length
         ? 'Every crossing is complete. Revisit a bridge to improve your best cost.'
-        : 'Finish a crossing to unlock the next. Revisit any bridge to beat your best cost.'
+        : g.clearance
+          ? 'Classic crossings stay open. Earn a separate score by keeping every vehicle clear.'
+          : 'Finish a crossing to unlock the next. Revisit any bridge to beat your best cost.'
   const tabs = chapters
     .map((title, i) => {
       const first = i * chapterSize
@@ -90,11 +94,11 @@ export function levels(g: Game) {
     })
     .join('')
   return `<div class="screen shade"><div class="catalog">
-    <header class="row">${button('home', 'Back', 'ArrowLeft', 'soft')}
+    <header class="row">${button('home', 'Back', 'ArrowLeft', 'soft')}${modeButton(g)}
       <span class="grow"></span>
       <nav class="row segment">${button('campaign', 'Campaign', 'Map', sandbox ? '' : 'active')}${button('sandbox', 'Sandbox', 'Blocks', sandbox ? 'active' : '')}${button('library', 'My levels', 'PencilRuler')}</nav>
     </header>
-    <div class="level-intro">${heading(sandbox ? 'Free play' : 'Campaign · ' + g.library.count + ' / ' + campaign.length + ' complete', sandbox ? 'Sandbox' : 'Choose a crossing')}
+    <div class="level-intro">${heading((g.clearance ? 'Clearance · ' : '') + (sandbox ? 'Free play' : 'Campaign · ' + g.library.count + ' / ' + campaign.length + ' complete'), sandbox ? 'Sandbox' : 'Choose a crossing')}
     <p>${escape(subtitle)}</p></div>
     <nav class="chapters" aria-label="Chapters">${tabs}</nav>
     <div class="level-grid">${campaign
@@ -169,7 +173,8 @@ function hint(g: Game) {
     const tips = l.tips.length
       ? l.tips
       : ['Build from a square anchor. Connect road sections and form triangles to support the joints.']
-    return `<div class="lesson dock"><div class="row"><b class="grow">${icon('Lightbulb', 17)} Hint ${g.hint + 1} of ${tips.length}</b>${g.hint < tips.length - 1 ? button('hint-next', 'Next', 'ChevronRight', 'text') : ''}${tool('dismiss', 'X', 'Close')}</div><p>${escape(tips[g.hint])}</p></div>`
+    const advice = g.clearance && g.mode !== 'custom' ? clearanceHints[l.id]?.[g.hint] : undefined
+    return `<div class="lesson dock"><div class="row"><b class="grow">${icon('Lightbulb', 17)} Hint ${g.hint + 1} of ${tips.length}</b>${g.hint < tips.length - 1 ? button('hint-next', 'Next', 'ChevronRight', 'text') : ''}${tool('dismiss', 'X', 'Close')}</div><p>${escape(advice ?? tips[g.hint])}</p></div>`
   }
   if (lesson)
     return `<div class="lesson dock"><div class="row"><span class="step">${lesson.step}/6</span><b class="grow">${lesson.title}</b>${lesson.restore ? button('reset', 'Reset tools', undefined, 'text') : lesson.restart ? button('restart-guide', 'Restart', undefined, 'text') : ''}${button('skip-guide', 'Skip', undefined, 'text')}</div><p>${lesson.body}</p></div>`
@@ -296,6 +301,7 @@ export function phaseLabel(g: Game) {
   const s = g.sim!,
     p = s.current
   if (s.won) return s.skipped ? 'Run ended' : 'Passed'
+  if (s.blocked) return 'Impact'
   if (s.waiting) return s.tick < s.requestTick ? 'Self-weight' : 'Dispatching'
   if (!p) return 'Self-weight'
   if (p.type === 'open') return 'Opening'
@@ -311,6 +317,12 @@ function test(g: Game) {
     t = g.clock
   const crack = s.firstBreak,
     damage = g.damage
+  const hit = s.collision
+  const obstruction = hit?.vehicle && s.design.edges.find((e) => e.id === hit.link.edge)
+  const impact = hit?.vehicle
+    ? `<p>${vehicleSpecs[hit.vehicle].name} hit the ${obstruction ? partName(s.design, obstruction).toLowerCase() : 'bridge'} at ${(hit.tick / 50).toFixed(2)} s.</p>
+    ${g.experiment ? '' : button('impact', 'Replay impact', 'RotateCcw', 'soft')}`
+    : ''
   const controls =
     tool('slow', 'Hourglass', 'Quarter speed · ' + g.key('slow'), t.rate === 0.25) +
     tool(
@@ -333,10 +345,11 @@ function test(g: Game) {
     ${g.load !== 'off' ? '<div class="legend dock row"><b></b> Compression <i></i> Tension</div>' : ''}
     ${
       crack || s.collision
-        ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} ${crack ? '<span id="damage-count">' + s.breaks + ' broken</span>' : 'Collision'}</strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
+        ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} ${s.blocked ? 'Test failed' : crack ? '<span id="damage-count">' + s.breaks + ' broken</span>' : 'Collision'}</strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
+      ${impact}
       ${crack ? '<p>First crack at ' + (crack.tick / 50).toFixed(2) + ' s. ' + (damage?.part ?? 'Member') + ' under ' + (crack.link!.stress < 0 ? 'compression' : 'tension') + '.</p>' : ''}
-      ${crack && !g.experiment ? button('rewind', 'Replay in slow motion', 'RotateCcw', 'soft') : ''}
-      ${s.collision ? '<p>Hull impact at ' + (s.collision.tick / 50).toFixed(2) + ' s. Check the ship clearance.</p>' + (!g.experiment ? button('impact', 'Replay impact', 'Ship', 'soft') : '') : ''}
+      ${crack && !g.experiment ? button('rewind', hit?.vehicle ? 'Replay first crack' : 'Replay in slow motion', 'RotateCcw', 'soft') : ''}
+      ${hit && !hit.vehicle ? '<p>Hull impact at ' + (hit.tick / 50).toFixed(2) + ' s. Check the ship clearance.</p>' + (!g.experiment ? button('impact', 'Replay impact', 'Ship', 'soft') : '') : ''}
       ${(g.record.failed ?? 0) > 1 && !g.tutorial && g.hint < 0 ? button('hint', 'Show a hint', 'Lightbulb', 'text') : ''}</div>`
         : ''
     }
@@ -356,5 +369,5 @@ function lab(g: Game) {
     <small>Shift-drag a joint to pull it. Use ${escape(['up', 'left', 'down', 'right'].map((k) => g.settingsData.shortcuts[k as 'up'].toUpperCase()).join(''))} to drive the first vehicle.</small></div>`
 }
 export function play(g: Game) {
-  return top(g) + cameraTools(g) + hint(g) + (g.screen === 'build' ? build(g) : test(g))
+  return top(g) + cameraTools(g) + hint(g) + clearanceTools(g) + (g.screen === 'build' ? build(g) : test(g))
 }

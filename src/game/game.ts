@@ -1,12 +1,14 @@
 import { campaign, chapterSize } from '../core/levels'
 import { allowance, defaultPen } from '../core/build'
 import { bill, materials, type Level } from '../core/model'
+import type { Ruleset } from '../core/profiles'
 import { inspect, exportLevel, newLevel, Workshop } from '../core/author'
-import { Simulation, Timeline, SOLVER_VERSION } from '../physics/simulation'
+import { Simulation, Timeline, solverVersion } from '../physics/simulation'
 import type { LoadView } from '../view/bridge'
 import type { View } from '../view/camera'
 import { World } from '../view/world'
 import { diagnose, type Diagnosis } from './diagnosis'
+import { ClearancePlan } from './clearance'
 import { Sound } from './audio'
 import { type ActionKey, describe } from './keys'
 import { Blueprint, guide, deckConnected, type Lesson } from './blueprint'
@@ -25,6 +27,7 @@ export type Modal =
   | 'won'
   | 'pause'
   | 'rules'
+  | 'clearance'
   | 'overview'
   | 'rebind'
   | 'new'
@@ -43,6 +46,13 @@ export class Game {
   modal?: Modal
   level: Level = campaign[0]
   builder!: Blueprint
+  private alternate?: Blueprint
+  plan?: ClearancePlan
+  showProfile = true
+  inspecting = false
+  profileIndex = 0
+  strike?: ReturnType<ClearancePlan['observe']>
+  private pauseOnStrike = 0
   workshop?: Workshop
   playtest = false
   sim?: Simulation
@@ -121,11 +131,30 @@ export class Game {
   get record() {
     return this.library.record(this.level, this.mode)
   }
+  get clearance() {
+    return this.library.ruleset === 'clearance'
+  }
+  get conflicts() {
+    return this.strike?.risks ?? this.plan?.inspect(this.builder.value) ?? []
+  }
+  get finishAvailable() {
+    return (
+      this.mode === 'campaign' &&
+      this.library.count === campaign.length &&
+      (this.level === campaign.at(-1) || (this.clearance && this.formerBest === undefined))
+    )
+  }
   get tutorial() {
-    return this.mode === 'campaign' && this.level === campaign[0] && this.library.data.tutorial
+    return this.mode === 'campaign' && this.level === campaign[0] && this.library.tutorial
   }
   get lesson(): Lesson | undefined {
-    if (!this.tutorial || !this.isPlaying || this.replayBest) return
+    if (!this.tutorial || !this.isPlaying || this.replayBest || this.sim?.blocked) return
+    if (!this.sim && this.strike)
+      return {
+        step: 4,
+        title: 'Leave room for the car',
+        body: 'Inspect the marked beam in Clearance. Try taller triangles or build them below the road. Test again after your change.',
+      }
     if (!this.sim) return guide(this.builder, this.guideFailed)
     if (this.sim.won) return
     if (!deckConnected(this.sim.design))
@@ -181,8 +210,10 @@ export class Game {
   }
   fitPanels() {
     // Reserve drawing space without mutating the saved zoom or pan.
-    const inset = this.screen === 'build' && this.builder.advanced ? Math.min(0.4, 268 / innerWidth) : 0
-    const offset = this.screen === 'edit' ? Math.min(0.48, 346 / innerWidth) : inset
+    const left = this.screen === 'build' && this.builder.advanced ? Math.min(0.4, 268 / innerWidth) : 0
+    const right = this.screen === 'build' && this.inspecting ? Math.min(0.37, 288 / innerWidth) : 0
+    const inset = left + right
+    const offset = this.screen === 'edit' ? Math.min(0.48, 346 / innerWidth) : left - right
     if (inset === this.lens.drawingInset && offset === this.lens.offset) return
     this.lens.offset = offset
     this.lens.drawingInset = inset
@@ -246,16 +277,34 @@ export class Game {
       this.sound.crack(damage.link!)
       if (s.firstBreak?.tick === s.tick) {
         this.damage = diagnose(s.design, s.firstBreak)
-        if (!s.won && !this.countedDamage && !this.experiment && !this.replayBest) {
-          this.countedDamage = true
-          this.record.failed = (this.record.failed ?? 0) + 1
-          this.guideFailed = true
-          this.library.save()
-        }
         redraw = true
       }
     }
-    if (events.some((e) => e.kind === 'coupler' || e.kind === 'collision' || e.kind === 'split'))
+    if (
+      (s.firstBreak?.tick === s.tick || (s.blocked && s.collision?.tick === s.tick)) &&
+      !s.won &&
+      !this.countedDamage &&
+      !this.experiment &&
+      !this.replayBest
+    ) {
+      this.countedDamage = true
+      this.record.failed = (this.record.failed ?? 0) + 1
+      this.guideFailed = true
+      this.library.save()
+    }
+    // Let the reaction play out briefly, then hold the impact marker
+    // for inspection. In slow motion pause on the contact itself.
+    if (s.blocked && s.collision?.tick === s.tick && !this.pauseOnStrike)
+      this.pauseOnStrike = s.tick + (this.clock.rate === 0.25 ? 0 : 25)
+    if (s.tick === this.pauseOnStrike && !this.experiment) {
+      this.clock.paused = true
+      this.pauseOnStrike = 0
+      redraw = true
+    }
+    if (s.collision?.vehicle && s.collision.tick === s.tick) {
+      if (!this.replayBest) this.strike = this.plan?.observe(s)
+      this.sound.cue('impact')
+    } else if (events.some((e) => e.kind === 'coupler' || e.kind === 'collision' || e.kind === 'split'))
       this.sound.cue('lock')
     if (events.some((e) => e.kind === 'lock')) this.sound.cue('lock')
     if (events.some((e) => e.kind === 'phase' || e.kind === 'collision')) redraw = true
@@ -323,6 +372,8 @@ export class Game {
     this.sim = undefined
     this.reviewedRun = undefined
     this.damage = undefined
+    this.alternate = this.plan = this.strike = undefined
+    this.inspecting = false
     this.lens.offset = 0
     this.lens.slide = undefined
     this.lens.stopFollowing()
@@ -340,7 +391,7 @@ export class Game {
   levels(mode: Mode) {
     if (this.screen !== 'levels') {
       const current = this.isPlaying && this.mode !== 'custom' ? campaign.indexOf(this.level) : -1
-      const start = current >= 0 ? current : mode === 'campaign' ? this.library.data.last : 0
+      const start = current >= 0 ? current : mode === 'campaign' ? this.library.last : 0
       this.chapter = campaign[start] ? Math.floor(start / chapterSize) : 0
     }
     this.mode = mode
@@ -363,25 +414,70 @@ export class Game {
     this.sim = undefined
     this.reviewedRun = undefined
     this.modal = undefined
+    this.alternate = undefined
+    this.clock = new Timeline()
+    this.loadDraft()
+    this.world.build(level)
+    this.world.setDesign(this.builder.value)
+    this.lens.offset = 0
+    this.lens.go(this.lens.setup(level, 'build', this.clearance))
+    this.store()
+    this.controls.blur()
+    this.ui.render()
+  }
+  private loadDraft(previous?: Blueprint) {
+    const { level, mode } = this
     this.experiment = false
     this.lab = false
     this.damage = undefined
-    this.clock = new Timeline()
+    this.strike = undefined
+    this.plan = this.clearance ? new ClearancePlan(level) : undefined
+    this.profileIndex = 0
+    this.inspecting = false
     this.hint = -1
     const prevClip = this.builder?.clip
-    const b = (this.builder = new Blueprint(level, this.library.draft(level, mode)))
+    const b = (this.builder = previous ?? new Blueprint(level, this.library.draft(level, mode)))
     b.clip = prevClip
     if (mode === 'sandbox') b.rules = this.record.rules ?? {}
     this.ensureTool()
     this.guideFailed = !!this.record.failed && !!b.value.edges.length
     this.intro = !this.tutorial && !this.record.intro && !this.record.best
-    if (mode === 'campaign') this.library.data.last = campaign.indexOf(level)
-    this.world.build(level)
-    this.world.setDesign(b.value)
-    this.lens.offset = 0
-    this.lens.go(this.lens.setup(level, 'build'))
-    this.store()
+    if (mode === 'campaign') this.library.last = campaign.indexOf(level)
+  }
+  chooseRuleset(rules: Ruleset) {
+    if (this.sim || this.modal !== 'clearance' || this.library.ruleset === rules) return
+    const initial =
+      this.screen === 'build' && this.lens.side
+        ? this.lens.setup(this.level, 'build', this.clearance)
+        : undefined
+    this.modal = undefined
     this.controls.blur()
+    this.library.ruleset = rules
+    this.showProfile = true
+    if (this.screen === 'build') {
+      if (this.mode === 'campaign' && !this.library.unlocked(campaign.indexOf(this.level))) {
+        this.levels('campaign')
+        this.ui.notice('That crossing is still locked in Classic. Your Clearance draft is saved.')
+        return
+      }
+      const current = this.builder
+      current.clear()
+      this.loadDraft(this.alternate)
+      this.alternate = current
+      if (initial && this.lens.view.height === initial.height && this.lens.view.focus.equals(initial.focus))
+        this.lens.go(this.lens.setup(this.level, 'build', this.clearance))
+      this.world.setDesign(this.builder.value)
+      this.store()
+    }
+    this.ui.render()
+    this.ui.notice(this.clearance ? 'Clearance on · Vehicle impacts count' : 'Classic rules restored')
+  }
+  inspectProfile(direction = 0) {
+    if (!this.plan || this.screen !== 'build') return
+    const count = this.conflicts.length || this.plan.paths.length
+    if (count) this.profileIndex = (this.profileIndex + direction + count) % count
+    if (!direction) this.inspecting = !this.inspecting
+    if (this.inspecting) this.showProfile = true
     this.ui.render()
   }
   ensureTool() {
@@ -401,8 +497,10 @@ export class Game {
     this.library.save()
     if (ok && !this.library.saved) this.ui.notice('Storage is full. Changes could not be saved.')
   }
-  changed(clear = true) {
+  changed(clear = true, profileIndex = 0) {
     this.damage = undefined
+    this.strike = undefined
+    this.profileIndex = profileIndex
     if (clear) this.builder.clear()
     this.store()
     this.world.setDesign(this.builder.value)
@@ -446,7 +544,11 @@ export class Game {
   }
   run(quick = false, reset = false, replayBest = false) {
     const best = replayBest ? this.record.best : undefined
-    if (replayBest && (!best || best.solver !== SOLVER_VERSION || best.requestTick === undefined)) return
+    if (
+      replayBest &&
+      (!best || best.solver !== solverVersion(this.library.ruleset) || best.requestTick === undefined)
+    )
+      return
     if (!best && this.limits()) {
       this.ui.notice('The design exceeds the available budget or materials.')
       return
@@ -460,14 +562,17 @@ export class Game {
     this.reviewedRun = undefined
     this.lastTick = 0
     this.autoPause = false
+    this.pauseOnStrike = 0
     this.countedDamage = false
     this.damage = undefined
+    this.strike = undefined
+    this.inspecting = false
     this.experiment = false
     this.screen = 'test'
     this.modal = undefined
     this.clock = new Timeline()
     this.load = 'off'
-    this.sim = new Simulation(this.level, best?.design ?? this.builder.value)
+    this.sim = new Simulation(this.level, best?.design ?? this.builder.value, this.library.ruleset)
     if (best) this.sim.requestTick = best.requestTick!
     this.world.setDesign(this.sim.design, this.sim)
     this.record.tested = true
@@ -510,6 +615,9 @@ export class Game {
       }
     }
     this.sim = copy
+    // A brace may break a few ticks after the strike. Each replay should
+    // reach its own event, even if the other event happens first.
+    this.pauseOnStrike = !peak && source.collision?.vehicle ? target : 0
     if (peak) this.reviewedRun = source
     if (!this.reviewedRun) this.lastTick = 0
     this.clock = new Timeline()
@@ -535,6 +643,10 @@ export class Game {
     if (this.sim?.won) this.open('won')
   }
   build() {
+    if (this.strike) {
+      this.profileIndex = this.strike.index
+      this.showProfile = true
+    }
     if (this.replayBest) this.damage = undefined
     this.replayBest = false
     this.reviewedRun = undefined
@@ -544,7 +656,7 @@ export class Game {
     this.clock = new Timeline()
     this.experiment = false
     this.world.setDesign(this.builder.value)
-    this.lens.go(this.buildView ?? this.lens.setup(this.level, 'build'))
+    this.lens.go(this.buildView ?? this.lens.setup(this.level, 'build', this.clearance))
     this.ui.render()
   }
   tool(index: number) {
@@ -570,10 +682,11 @@ export class Game {
   }
   next() {
     const idx = campaign.indexOf(this.level) + 1
-    if (idx === campaign.length) {
+    if (this.finishAvailable) {
       this.open('finish')
       return
     }
+    if (idx === campaign.length) return this.levels('campaign')
     this.play(campaign[idx], 'campaign')
   }
   edit(l: Level = newLevel(), back = false) {
@@ -582,6 +695,8 @@ export class Game {
     this.screen = 'edit'
     this.mode = 'custom'
     this.sim = undefined
+    this.alternate = this.plan = this.strike = undefined
+    this.inspecting = false
     this.level = l
     this.lens.offset = Math.min(0.48, 346 / innerWidth)
     this.lens.go(this.lens.editorView(l, this.workshop.section))

@@ -74,6 +74,38 @@ export class Controls {
     this.game.world.dirty = true
     this.hover(this.pointer)
   }
+  // Keep the normal build gestures. Only an otherwise empty click can
+  // inspect a diamond. Several braces may project to the same point.
+  get riskUnderPointer() {
+    const g = this.game,
+      b = g.builder,
+      mouse = this.pointer
+    if (
+      !mouse ||
+      g.screen !== 'build' ||
+      !g.plan ||
+      !g.showProfile ||
+      b.active ||
+      b.split ||
+      b.hover ||
+      b.rect
+    )
+      return
+    const nearest: number[] = []
+    let best = 11
+    for (const [i, risk] of g.conflicts.entries()) {
+      const p = g.lens.project(risk.at)
+      if (!p.visible) continue
+      const distance = Math.hypot(p.x - mouse.x, p.y - mouse.y)
+      if (distance > best + 0.1) continue
+      if (distance < best - 0.1) nearest.length = 0
+      best = Math.min(best, distance)
+      nearest.push(i)
+    }
+    if (!nearest.length) return
+    const current = g.inspecting ? nearest.indexOf(g.profileIndex) : -1
+    return nearest[(current + 1) % nearest.length]
+  }
   private move = (e: PointerEvent) => {
     const g = this.game,
       l = g.lens,
@@ -99,7 +131,7 @@ export class Controls {
     c.style.cursor =
       d?.kind === 'orbit' || d?.kind === 'pan'
         ? 'grabbing'
-        : g.screen === 'build' && b.hover
+        : g.screen === 'build' && (b.hover || this.riskUnderPointer !== undefined)
           ? 'pointer'
           : g.screen === 'test'
             ? 'grab'
@@ -194,7 +226,15 @@ export class Controls {
     if (!d) return
     if (g.overlay.canvas.hasPointerCapture(d.id)) g.overlay.canvas.releasePointerCapture(d.id)
     if (d.kind === 'box' && g.screen === 'build') {
-      if (!g.builder.rect) g.ui.notice('Start at a joint or drag a selection box.')
+      if (!g.builder.rect) {
+        const risk = this.riskUnderPointer
+        if (risk === undefined) g.ui.notice('Start at a joint or drag a selection box.')
+        else {
+          g.profileIndex = risk
+          g.inspecting = true
+          g.sound.cue('select')
+        }
+      }
       g.builder.rect = undefined
       g.penChanged()
     }
@@ -282,7 +322,8 @@ export class Controls {
         if (g.builder.active || g.builder.split) {
           g.builder.split = false
           g.penChanged(true)
-        } else g.open('pause')
+        } else if (g.inspecting) g.inspectProfile()
+        else g.open('pause')
       } else if (g.screen === 'edit') g.levels('custom')
       else g.home()
       return

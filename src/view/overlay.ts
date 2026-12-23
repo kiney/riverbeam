@@ -4,6 +4,7 @@ import {
   dist,
   point,
   properties,
+  vehicleSpecs,
   round,
   type Design,
   type Edge,
@@ -16,11 +17,14 @@ import { elevation } from '../core/terrain'
 import type { Game } from '../game/game'
 import { splitPreview } from '../game/diagnosis'
 import { lineDistance } from '../game/blueprint'
+import { trackLabel } from '../game/tracks'
 import type { Link } from '../physics/network'
 import type { Simulation } from '../physics/simulation'
 import type { Pixel } from './camera'
 import { money, metric } from '../ui/bits'
 import { stressColor } from './bridge'
+import { drawPassages } from './clearance'
+import type { Conflict } from '../game/clearance'
 
 const dark = '#102329',
   gold = '#ffb350',
@@ -221,6 +225,71 @@ export class Overlay {
     ctx.restore()
     if (highlight) this.ring(p, aqua, r + 5)
   }
+  private risks(d: Design, hits: Conflict[], preview = false) {
+    const g = this.game
+    const selected = !preview && g.inspecting ? hits[g.profileIndex] : undefined
+    const strike = !preview && !g.builder.active && !g.inspecting ? g.strike : undefined
+    if (!hits.length && !strike) return
+    const map = byId(d.nodes),
+      ctx = this.ctx
+    const project = (v: Point) => this.lens.project(v)
+    const highlight = (edge: Edge, at: Point, label = '') => {
+      const a = project(map.get(edge.a)!),
+        b = project(map.get(edge.b)!),
+        p = project(at)
+      if (!a.visible || !b.visible || !p.visible) return
+      if (label) {
+        this.line(a, b, '#37131ccf', 7)
+        this.line(a, b, '#ff7461', 4)
+        this.ring(p, light, 10)
+        if (p.x > 0 && p.x < innerWidth && p.y > 60 && p.y < innerHeight - 110)
+          this.label(p, label, light, 0, p.y < 165 ? 32 : -32, '#903828', 12)
+      } else {
+        this.line(a, b, '#361317bb', 4, [5, 7])
+        this.line(a, b, '#ff7762', 2.2, [5, 7])
+      }
+      ctx.save()
+      ctx.translate(p.x, p.y)
+      ctx.rotate(Math.PI / 4)
+      const r = label || preview ? 5.5 : 4
+      ctx.fillStyle = '#ff755f'
+      ctx.strokeStyle = '#481914'
+      ctx.lineWidth = 2
+      ctx.fillRect(-r, -r, r * 2, r * 2)
+      ctx.strokeRect(-r, -r, r * 2, r * 2)
+      ctx.restore()
+    }
+    ctx.save()
+    if (selected || strike) ctx.globalAlpha = 0.58
+    for (const hit of hits) {
+      if (hit === selected || hit.edge.id === strike?.edge) continue
+      highlight(hit.edge, hit.at)
+    }
+    ctx.restore()
+    if (selected)
+      highlight(
+        selected.edge,
+        selected.at,
+        trackLabel(selected.path.origin.z, g.builder.middle) +
+          'Risk ' +
+          (g.profileIndex + 1) +
+          ' · ' +
+          vehicleSpecs[selected.vehicle].name,
+      )
+    if (strike) {
+      const edge = d.edges.find((e) => e.id === strike.edge)
+      if (edge)
+        highlight(
+          edge,
+          strike.point,
+          trackLabel(strike.point.z, g.builder.middle) +
+            vehicleSpecs[strike.vehicle].name +
+            ' hit · ' +
+            (strike.tick / 50).toFixed(2) +
+            ' s',
+        )
+    }
+  }
   private plan() {
     const { builder: b, level: l } = this.game
     const ctx = this.ctx,
@@ -255,6 +324,17 @@ export class Overlay {
         if (b.pen.both) this.drawGrid(b.pen.back - 10, b.gridSize, true)
       }
       this.drawGrid(b.z, b.gridSize)
+    }
+    const guide = this.game.showProfile ? this.game.plan : undefined
+    const risks = guide && this.game.conflicts
+    if (guide) {
+      const i = this.game.profileIndex
+      drawPassages(
+        ctx,
+        lens,
+        guide.paths,
+        this.game.inspecting ? (risks?.[i]?.path ?? guide.paths[i]) : undefined,
+      )
     }
     if (l.anchors.some((n) => n.y < l.water))
       this.line(project(point(0, l.water, b.z)), project(point(l.span, l.water, b.z)), '#72d3ed', 2, [9, 8])
@@ -314,7 +394,7 @@ export class Overlay {
     }
     this.edges(d, d.edges, '', true)
     const damage = this.game.damage
-    if (damage && !b.active && !b.split && !removed.length) {
+    if (damage && !this.game.strike && !b.active && !b.split && !removed.length) {
       const map = byId(d.nodes)
       const [edge] = damage.edges
       const a = map.get(edge.a)!,
@@ -336,6 +416,7 @@ export class Overlay {
         this.label(middle, label, light, 0, middle.y < 145 ? 36 : -36, '#903828', 12)
       }
     }
+    if (risks) this.risks(d, risks)
     if (removed.length) this.edges(d, removed, red)
     const preview = b.preview
     const wings = b.hover && b.split && preview?.ok ? splitPreview(d, b.hover) : undefined
@@ -343,8 +424,11 @@ export class Overlay {
       this.edges(d, wings.left, aqua, true)
       this.edges(d, wings.right, gold, true)
     }
+    const planned =
+      guide && preview?.ok && preview.added.length ? guide.inspect(preview.draft, preview.added) : undefined
     if (preview?.added.length) {
       this.edges(preview.draft, preview.added, preview.ok ? aqua : red)
+      if (planned?.length) this.risks(preview.draft, planned, true)
       for (const n of preview.draft.nodes) if (n.id >= d.next && n.z === b.z) this.node(n)
     }
     if (b.start && b.start.z !== b.z) this.node(b.start, true)
@@ -402,6 +486,19 @@ export class Overlay {
           this.label(mouse, text, preview && !preview.ok ? '#ffb19a' : aqua, dx, 34, '#0d222cee')
         if (preview?.ok && !b.rules.freeBudget)
           this.label(mouse, money(l.budget - preview.cost) + ' left', light, dx, 60, '#0d222cdb', 12)
+        if (planned?.length)
+          this.label(
+            mouse,
+            vehicleSpecs[planned[0].vehicle].name +
+              ' · ' +
+              planned.length +
+              (planned.length === 1 ? ' new risk' : ' new risks'),
+            light,
+            dx,
+            -30,
+            '#903828',
+            12,
+          )
       } else if (b.hover && b.split) {
         this.label(
           mouse,
@@ -414,7 +511,9 @@ export class Overlay {
           this.label(mouse, 'Left · ' + wings.left.length, aqua, dx - 37, 58, dark, 12)
           this.label(mouse, 'Right · ' + wings.right.length, gold, dx + 37, 58, dark, 12)
         }
-      } else if (removed.length && !b.selection.length)
+      } else if (this.game.controls.riskUnderPointer !== undefined)
+        this.label(mouse, 'Click to inspect clearance', light, dx, 30, '#903828', 12)
+      else if (removed.length && !b.selection.length)
         this.label(mouse, 'Right-click to remove · ' + money(-b.removing!.price), '#ffb4a1', dx, 30)
     }
   }
@@ -503,7 +602,7 @@ export class Overlay {
       )
     }
     if (sim.collision) {
-      const { tick, hull, point, segment } = sim.collision
+      const { tick, hull, point, segment, vehicle } = sim.collision
       const p = project(point)
       if (p.visible && (sim.tick - tick <= 100 || this.game.clock.paused || load === 'peak')) {
         const corners = hull.map(project)
@@ -520,8 +619,20 @@ export class Overlay {
         this.line(project(segment[0]), project(segment[1]), red, 4)
         this.ring(p, gold, 10)
       }
-      if (p.visible)
-        this.label(p, 'Hull impact · ' + (tick / 50).toFixed(2) + ' s', light, 0, 34, '#ac3a2a')
+      if (p.visible) {
+        // Keep the roof and cab visible in a replay. Use the other side
+        // of the marker if the first crack already has a label here.
+        const crack = sim.firstBreak?.point && project(sim.firstBreak.point)
+        const crowded = crack && Math.abs(crack.x - p.x) < 180 && Math.abs(crack.y - p.y) < 45
+        this.label(
+          p,
+          (vehicle ? vehicleSpecs[vehicle].name : 'Hull') + ' impact · ' + (tick / 50).toFixed(2) + ' s',
+          light,
+          0,
+          vehicle && p.y > 152 && !crowded ? -36 : 34,
+          '#ac3a2a',
+        )
+      }
     }
     if (sim.current?.type === 'close')
       for (const s of sim.bridge.splits) {

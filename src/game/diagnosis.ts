@@ -37,6 +37,13 @@ export interface Diagnosis {
   load: 'compression' | 'tension'
   tick: number
 }
+export function partName(design: Design, edge: Edge) {
+  if (edge.deck) return 'Road deck'
+  const material = properties[edge.mat].name
+  if (edge.mat === 'main' || edge.mat === 'cable' || edge.mat === 'hydraulic') return material
+  const map = byId(design.nodes)
+  return map.get(edge.a)!.z !== map.get(edge.b)!.z ? 'Cross brace' : material + ' beam'
+}
 export function diagnose(design: Design, event?: SimEvent): Diagnosis | undefined {
   const link = event?.link
   if (!link || !event) return
@@ -49,15 +56,6 @@ export function diagnose(design: Design, event?: SimEvent): Diagnosis | undefine
         (e) => e.deck && decks.some((d) => d.corners.includes(e.a) && d.corners.includes(e.b)),
       )
   if (!edges.length) return
-  const map = byId(design.nodes)
-  let part = 'Road deck'
-  if (edge && !edge.deck) {
-    const material = properties[edge.mat].name
-    const a = map.get(edge.a)!,
-      b = map.get(edge.b)!
-    if (a.z !== b.z) part = 'Cross brace'
-    else if (edge.mat === 'main' || edge.mat === 'cable' || edge.mat === 'hydraulic') part = material
-    else part = material + ' beam'
-  }
+  const part = edge ? partName(design, edge) : 'Road deck'
   return { edges, part, load: link.stress < 0 ? 'compression' : 'tension', tick: event.tick }
 }
