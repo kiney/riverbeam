@@ -1,5 +1,33 @@
-import { byId, properties, type Design, type Edge } from '../core/model'
+import {
+  byId,
+  cableParticles,
+  dist,
+  movesRight,
+  properties,
+  type Design,
+  type Edge,
+  type Joint,
+} from '../core/model'
 import type { SimEvent } from '../physics/simulation'
+
+// Preview the split in the undeformed design. Cables are chains and only
+// the first segment determines which side gets the attachment.
+export function splitPreview(design: Design, joint: Joint) {
+  const left: Edge[] = [],
+    right: Edge[] = []
+  const map = byId(design.nodes)
+  for (const edge of design.edges) {
+    if (edge.a !== joint.id && edge.b !== joint.id) continue
+    const neighbor = map.get(edge.a === joint.id ? edge.b : edge.a)!
+    const first =
+      edge.mat === 'cable'
+        ? { ...neighbor, x: joint.x + (neighbor.x - joint.x) / (cableParticles(dist(neighbor, joint)) - 1) }
+        : neighbor
+    if (movesRight(joint, first)) right.push(edge)
+    else left.push(edge)
+  }
+  return { left, right }
+}
 
 // Keep only design IDs here. Holding a broken link would retain all of the
 // particles and contact surfaces from the previous test.

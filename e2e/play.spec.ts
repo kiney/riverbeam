@@ -351,6 +351,20 @@ test('split wings, ship and returning traffic', async ({ page }) => {
   await press(page, 'f')
   await expect(page.locator('.stats')).toContainText('Ship', { timeout: 35000 })
   await expect(page.locator('.won')).toContainText('Crossing complete', { timeout: 45000 })
+  await cmd(page, 'build')
+  // Dispatch the same vessel into the same, now closed, span.
+  await page.evaluate(() => {
+    const g = window.riverbeam
+    g.play({ ...g.level, phases: [g.level.phases[2]] }, 'sandbox')
+  })
+  await press(page, 'Shift+t')
+  await press(page, 'f')
+  await expect(page.locator('.failure')).toContainText('Hull impact')
+  const impact = await page.evaluate(() => window.riverbeam.sim!.collision!.tick)
+  await cmd(page, 'impact')
+  await expect(page.locator('.failure')).toContainText('Hull impact')
+  expect(await page.evaluate(() => window.riverbeam.sim!.collision!.tick)).toBe(impact)
+  expect(await page.evaluate(() => window.riverbeam.clock.rate)).toBe(0.25)
 })
 test('both train lanes share the center line in the editor', async ({ page }) => {
   await sandbox(page, 4)

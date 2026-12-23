@@ -1,6 +1,6 @@
 import { assignKey, defaultKeys } from '../src/game/keys'
 import { Blueprint } from '../src/game/blueprint'
-import { diagnose } from '../src/game/diagnosis'
+import { diagnose, splitPreview } from '../src/game/diagnosis'
 import { Simulation } from '../src/physics/simulation'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -139,6 +139,25 @@ test('a broken internal deck diagonal maps to both paid edges in the intact draw
   assert.equal(damage?.part, 'Road deck')
   assert.equal(damage?.edges.length, 2)
   assert.ok(damage?.edges.every((e) => d.edges.includes(e) && e.deck))
+})
+
+test('the split preview matches the connections on each wing of the physical bridge', () => {
+  const { l, d } = reference(3)
+  const bridge = new Simulation(l, d).bridge
+  bridge.split()
+  for (const pair of bridge.splits) {
+    const joint = d.nodes.find((n) => n.id === pair.left.node)!
+    const preview = splitPreview(d, joint)
+    for (const side of ['left', 'right'] as const) {
+      const actual = bridge.links
+        .filter((k) => k.edge && (k.a === pair[side] || k.b === pair[side]))
+        .map((k) => k.edge)
+      assert.deepEqual(
+        preview[side].map((e) => e.id),
+        actual,
+      )
+    }
+  }
 })
 
 test('personal-best playback repeats the original dispatch boundary without replacing a newer draft', () => {

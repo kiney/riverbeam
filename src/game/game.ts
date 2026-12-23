@@ -419,10 +419,15 @@ export class Game {
     this.sound.cue('start')
     this.ui.render()
   }
-  async rewind(peak = false) {
+  async rewind(kind: 'peak' | 'impact' | 'crack' = 'crack') {
     const source = this.sim
     if (!source || this.experiment) return
-    const target = peak ? source.bridge.peakLink?.peakTick : source.firstBreak?.tick
+    const peak = kind === 'peak'
+    const target = peak
+      ? source.bridge.peakLink?.peakTick
+      : kind === 'impact'
+        ? source.collision?.tick
+        : source.firstBreak?.tick
     if (!target || (peak && !source.won)) return
     const until = peak ? target : Math.max(0, target - 50)
     const copy = source.replay(0)

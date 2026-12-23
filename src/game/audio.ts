@@ -12,6 +12,7 @@ export class Sound {
   drive?: GainNode
   motor?: OscillatorNode
   air?: GainNode
+  rumble?: GainNode
   private lastTie = -1
   private lastCrack = -1
   private unavailable = false
@@ -44,6 +45,7 @@ export class Sound {
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
     this.ambience = this.noise(620, 'lowpass')
     this.air = this.noise(1400, 'bandpass')
+    this.rumble = this.noise(110, 'lowpass')
     this.drive = a.createGain()
     this.drive.connect(this.master)
     this.drive.gain.value = 0
@@ -180,6 +182,8 @@ export class Sound {
       0.11,
     )
     this.air!.gain.setTargetAtTime(paused ? 0 : hydro ? 0.065 : active ? 0.024 : 0, t, 0.15)
+    const value = paused ? 0 : Math.abs(sim?.quake?.value ?? 0)
+    this.rumble!.gain.setTargetAtTime(Math.min(1.7, value * 170), t, 0.08)
     if (active && body.onRail && Math.floor(body.travel / 4) !== this.lastTie) {
       this.lastTie = Math.floor(body.travel / 4)
       this.ping(137, 0.1, 0.055, 'triangle', 0, 92)

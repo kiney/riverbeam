@@ -232,21 +232,36 @@ export class Convoy extends Network {
   }
 }
 
-function shipContact(ship: Vehicle, structure: Structure) {
-  let struck: Link | undefined
+export interface Impact {
+  link: Link
+  point: V
+  hull: V[]
+  segment: [V, V]
+}
+
+function shipContact(ship: Vehicle, structure: Structure, capture: boolean) {
+  let struck: Impact | undefined
   const drift = new V()
   for (const p of ship.points) drift.add(p.q)
   drift.multiplyScalar(0.125)
   for (const link of structure.links) {
     if (link.broken) continue
     ray.subVectors(link.b, link.a)
-    for (const face of ship.hull)
-      if (intersect(face, link.a, ray, n) < 1) {
+    for (const face of ship.hull) {
+      const t = intersect(face, link.a, ray, n)
+      if (t < 1) {
         if (!link.a.fixed) link.a.v.copy(drift)
         if (!link.b.fixed) link.b.v.copy(drift)
-        struck = link
+        if (capture && !struck)
+          struck = {
+            link,
+            point: new V().copy(link.a).addScaledVector(ray, t),
+            hull: ship.points.map((p) => new V().copy(p)),
+            segment: [new V().copy(link.a), new V().copy(link.b)],
+          }
         break
       }
+    }
   }
   return struck
 }
@@ -258,12 +273,13 @@ export function vehicleStep(
   phase: number,
   quake = 0,
   driver?: Driver,
+  captureImpact = true,
 ) {
   if (!traffic.length) return {}
   bridge.snapshot()
   const bodies = traffic.flatMap((g) => g.bodies)
   const damage = traffic.flatMap((g) => g.move(l, tick, phase, quake))
-  let collision: Link | undefined
+  let collision: Impact | undefined
   for (const body of bodies) {
     for (const other of bodies) {
       if (
@@ -274,7 +290,8 @@ export function vehicleStep(
       bodyContact(body.center, body.points, other.hull, other.points)
     }
     bodyContact(body.center, body.points, bridge.decks)
-    if (body.type === 'ship') collision = shipContact(body, bridge) ?? collision
+    if (body.type === 'ship')
+      collision = shipContact(body, bridge, captureImpact && !collision) ?? collision
   }
   bridge.snapshot()
   for (const g of traffic) g.snapshot()

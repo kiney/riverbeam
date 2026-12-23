@@ -190,6 +190,12 @@ export class World {
       const body = l.follow >= 0 ? s?.traffic.flatMap((g) => g.bodies)[l.follow] : undefined
       if (!body && l.follow !== -1) l.go(l.setup(this.level!, 'test'), this.motion && !paused)
       l.update(dt, body)
+      if (s?.quake && this.motion && !paused && !cache) {
+        const shake = s.quake.value * 15
+        cam.position.x += shake
+        cam.position.z += shake
+        cam.updateMatrixWorld()
+      }
       if (this.scene.fog instanceof Fog) {
         const scale = Math.max(1, l.view.height / 119)
         this.scene.fog.near = 175 * scale

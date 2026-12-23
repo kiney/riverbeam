@@ -401,7 +401,8 @@ export class UI {
         return
       case 'rewind':
       case 'review':
-        void g.rewind(id === 'review')
+      case 'impact':
+        void g.rewind(id === 'review' ? 'peak' : id === 'impact' ? 'impact' : 'crack')
         return
       case 'result':
         g.showResult()

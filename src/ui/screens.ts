@@ -230,10 +230,11 @@ function test(g: Game) {
     </div>
     ${g.load !== 'off' ? '<div class="legend dock row"><b></b> Compression <i></i> Tension</div>' : ''}
     ${
-      crack
-        ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} <span id="damage-count">${s.breaks} broken</span></strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
-      <p>First crack at ${(crack.tick / 50).toFixed(2)} s. ${damage?.part ?? 'Member'} under ${crack.link!.stress < 0 ? 'compression' : 'tension'}.</p>
-      ${!g.experiment ? button('rewind', 'Replay in slow motion', 'RotateCcw', 'soft') : ''}
+      crack || s.collision
+        ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} ${crack ? '<span id="damage-count">' + s.breaks + ' broken</span>' : 'Collision'}</strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
+      ${crack ? '<p>First crack at ' + (crack.tick / 50).toFixed(2) + ' s. ' + (damage?.part ?? 'Member') + ' under ' + (crack.link!.stress < 0 ? 'compression' : 'tension') + '.</p>' : ''}
+      ${crack && !g.experiment ? button('rewind', 'Replay in slow motion', 'RotateCcw', 'soft') : ''}
+      ${s.collision ? '<p>Hull impact at ' + (s.collision.tick / 50).toFixed(2) + ' s. Check the ship clearance.</p>' + (!g.experiment ? button('impact', 'Replay impact', 'Ship', 'soft') : '') : ''}
       ${(g.record.failed ?? 0) > 1 && !g.tutorial && g.hint < 0 ? button('hint', 'Show a hint', 'Lightbulb', 'text') : ''}</div>`
         : ''
     }

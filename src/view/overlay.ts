@@ -14,6 +14,7 @@ import {
 import { routeName } from '../core/levels'
 import { elevation } from '../core/terrain'
 import type { Game } from '../game/game'
+import { splitPreview } from '../game/diagnosis'
 import { lineDistance } from '../game/blueprint'
 import type { Link } from '../physics/network'
 import type { Simulation } from '../physics/simulation'
@@ -319,6 +320,11 @@ export class Overlay {
     }
     if (removed.length) this.edges(d, removed, red)
     const preview = b.preview
+    const wings = b.hover && b.split && preview?.ok ? splitPreview(d, b.hover) : undefined
+    if (wings) {
+      this.edges(d, wings.left, aqua, true)
+      this.edges(d, wings.right, gold, true)
+    }
     if (preview?.added.length) {
       this.edges(preview.draft, preview.added, preview.ok ? aqua : red)
       for (const n of preview.draft.nodes) if (n.id >= d.next && n.z === b.z) this.node(n)
@@ -370,9 +376,19 @@ export class Overlay {
           this.label(mouse, text, preview && !preview.ok ? '#ffb19a' : aqua, dx, 34, '#0d222cee')
         if (preview?.ok && !b.rules.freeBudget)
           this.label(mouse, money(l.budget - preview.cost) + ' left', light, dx, 60, '#0d222cdb', 12)
-      } else if (b.hover && b.split)
-        this.label(mouse, b.hover.split ? 'Join permanently' : 'Mark split', light, 90, 30)
-      else if (removed.length && !b.selection.length)
+      } else if (b.hover && b.split) {
+        this.label(
+          mouse,
+          preview?.error || (b.hover.split ? 'Join permanently' : 'Mark split'),
+          wings ? light : red,
+          dx,
+          30,
+        )
+        if (wings) {
+          this.label(mouse, 'Left · ' + wings.left.length, aqua, dx - 37, 58, dark, 12)
+          this.label(mouse, 'Right · ' + wings.right.length, gold, dx + 37, 58, dark, 12)
+        }
+      } else if (removed.length && !b.selection.length)
         this.label(mouse, 'Right-click to remove · ' + money(-b.removing!.price), '#ffb4a1', dx, 30)
     }
   }
@@ -416,6 +432,23 @@ export class Overlay {
       this.line(project(a), project(b), light, 3)
       this.label(mouse, strain(stress), light, 0, -36)
       this.label(mouse, peakLabel(this.hovered), aqua, 0, -64)
+      if (this.hovered.kind === 'hydraulic') {
+        const link = this.hovered
+        const actual = Math.abs(link.rest - link.length0)
+        const left = Math.max(0, link.length0 / 2 - actual)
+        this.label(
+          mouse,
+          (link.push ? 'Push' : 'Pull') +
+            ' · ' +
+            metric(link.rest) +
+            ' · ' +
+            metric(sim.current?.type === 'close' || sim.manualDrive === 'close' ? actual : left) +
+            ' travel left',
+          gold,
+          0,
+          30,
+        )
+      }
     } else if (load === 'peak' && peak && !sim.firstBreak && l.follow < 0) {
       // Some peaks are carried by an internal deck diagonal. Show its
       // actual endpoints even though the road is sold as one panel.
@@ -443,8 +476,27 @@ export class Overlay {
         '#9b372b',
       )
     }
-    if (sim.collision?.point)
-      this.label(project(sim.collision.point), 'Hull impact', light, 0, -22, '#ac3a2a')
+    if (sim.collision) {
+      const { tick, hull, point, segment } = sim.collision
+      const p = project(point)
+      if (p.visible && (sim.tick - tick <= 100 || this.game.clock.paused || load === 'peak')) {
+        const corners = hull.map(project)
+        // The hull corners are binary indices. Each one-bit change
+        // crosses a single edge of the box frozen at impact.
+        for (let i = 0; i < 8; i++) {
+          for (const axis of [1, 2, 4]) {
+            if (i & axis) continue
+            const a = corners[i],
+              b = corners[i | axis]
+            if (a.visible && b.visible) this.line(a, b, '#ffb350bf', 1.8, [7, 5])
+          }
+        }
+        this.line(project(segment[0]), project(segment[1]), red, 4)
+        this.ring(p, gold, 10)
+      }
+      if (p.visible)
+        this.label(p, 'Hull impact · ' + (tick / 50).toFixed(2) + ' s', light, 0, 34, '#ac3a2a')
+    }
     if (sim.current?.type === 'close')
       for (const s of sim.bridge.splits) {
         const a = project(s.left),

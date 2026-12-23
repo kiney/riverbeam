@@ -242,6 +242,23 @@ test('a closing joint locks below 5 cm, attracts up to 2 m and stays open beyond
   }
 })
 
+test('a ship hitting a closed span leaves a stable snapshot of the contact and the hull', () => {
+  const { l, d } = reference(3, 'solid')
+  l.phases = [l.phases[2]]
+  const sim = new Simulation(l, d)
+  sim.request()
+  while (sim.tick < 650 && !sim.collision) sim.step()
+  const hit = sim.collision!
+  assert.ok(hit)
+  assert.equal(hit.hull.length, 8)
+  const [a, b] = hit.segment
+  near(a.distanceTo(hit.point) + b.distanceTo(hit.point), a.distanceTo(b), 1e-6)
+  const frozen = JSON.stringify([hit.point, hit.hull, hit.segment])
+  for (let i = 0; i < 100; i++) sim.step()
+  assert.equal(JSON.stringify([hit.point, hit.hull, hit.segment]), frozen)
+  assert.equal(sim.events.filter((e) => e.kind === 'collision').length, 1)
+})
+
 test('both hydraulic directions, re-lock mass conservation and repeated cycles', () => {
   for (const start of [0, 100, 250]) near(run(reference(3, 'pull'), start).sim.won, 2717 + start, 1)
   const setup = reference(3)

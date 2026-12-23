@@ -1,8 +1,10 @@
 import { Vector3 as V } from 'three'
 import {
   clamp,
+  cableParticles,
   dist,
   key,
+  movesRight,
   properties,
   type Design,
   type Level,
@@ -256,7 +258,7 @@ export class Structure extends Network {
       const mu = properties[e.mat].mass * (e.thin ? 0.75 : 1),
         length = dist(a, b)
       if (e.mat === 'cable') {
-        const count = Math.max(3, Math.floor(length / 10)),
+        const count = cableParticles(length),
           mass = (mu * length) / count
         let last = a
         for (let i = 1; i < count - 1; i++) {
@@ -324,12 +326,12 @@ export class Structure extends Network {
       this.particles.push(right)
       this.splits.push({ left: p, right, distance: 0 })
       for (const link of this.links) {
-        if (link.a === p && link.b.x > p.x + 1) link.a = right
-        if (link.b === p && link.a.x > p.x + 1) link.b = right
+        if (link.a === p && movesRight(p, link.b)) link.a = right
+        if (link.b === p && movesRight(p, link.a)) link.b = right
       }
       for (const face of this.decks) {
         const i = face.points.indexOf(p)
-        if (i !== -1 && face.points[i ^ 1].x > p.x + 1) face.points[i] = right
+        if (i !== -1 && movesRight(p, face.points[i ^ 1])) face.points[i] = right
       }
     }
   }

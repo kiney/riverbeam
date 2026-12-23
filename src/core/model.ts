@@ -2,6 +2,8 @@ export type Point = { x: number; y: number; z: number }
 export const point = (x: number, y = 0, z = 0): Point => ({ x, y, z })
 export const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2
 export const dist = (a: Point, b: Point) => Math.sqrt(dist2(a, b))
+export const cableParticles = (length: number) => Math.max(3, Math.floor(length / 10))
+export const movesRight = (joint: Point, neighbor: Point) => neighbor.x > joint.x + 1
 export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, hi))
 export const round = (x: number, step: number) => Math.floor(x / step + 0.5) * step
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t

@@ -1,7 +1,7 @@
 import { Vector3 as V } from 'three'
 import { clamp, type Design, type Level, type Point } from '../core/model'
 import { type Link, type Particle, STEP, Structure } from './network'
-import { Convoy, type Driver, vehicleStep } from './vehicles'
+import { Convoy, type Driver, type Impact, vehicleStep } from './vehicles'
 
 export const SOLVER_VERSION = 1
 export type EventKind =
@@ -33,7 +33,7 @@ export class Simulation {
   traffic: Convoy[] = []
   events: SimEvent[] = []
   firstBreak?: SimEvent
-  collision?: SimEvent
+  collision?: SimEvent & Impact
   breaks = 0
   won = 0
   skipped = false
@@ -149,8 +149,12 @@ export class Simulation {
       this.phase,
       quake,
       this.driver,
+      !this.collision,
     )
-    if (result.collision && !this.collision) this.collision = this.record('collision', result.collision)
+    if (result.collision && !this.collision) {
+      const impact = result.collision
+      this.collision = Object.assign(this.record('collision', impact.link), impact)
+    }
     for (const link of result.damage ?? []) this.record('coupler', link)
     for (let i = 0; i < this.traffic.length; i++) {
       const c = this.traffic[i]
