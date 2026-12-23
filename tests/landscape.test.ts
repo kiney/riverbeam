@@ -1,7 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Group, Raycaster, Vector3 } from 'three'
+import { exportLevel, readLevel, useTemplate } from '../src/core/author'
 import { campaign } from '../src/core/levels'
+import type { Level } from '../src/core/model'
 import { Simulation } from '../src/physics/simulation'
 import { Landscape } from '../src/view/landscape'
 import { bankX, pylon } from '../src/view/banks'
@@ -13,6 +15,7 @@ test('both cliff meshes leave space behind the folded road deck and rail sleeper
     [0, 10],
     [1, 20],
     [4, 15],
+    [12, 15],
   ]) {
     const level = structuredClone(campaign[index])
     const { road, b } = rig(level)
@@ -34,7 +37,8 @@ test('both cliff meshes leave space behind the folded road deck and rail sleeper
         for (const depth of [1.25, 2, 4, 6, 8, section - 0.1]) {
           const u = (-depth - a.y) / (b.y - a.y)
           const panel = new Vector3().lerpVectors(a, b, u).lerp(new Vector3().lerpVectors(d, c, u), v)
-          const origin = new Vector3(level.span / 2, panel.y, panel.z)
+          // Start just beyond the first terrain cell to exclude midstream piers.
+          const origin = new Vector3(side < 0 ? 6 : level.span - 6, panel.y, panel.z)
           ray.set(origin, new Vector3(side, 0, 0))
           const hit = ray.intersectObject(root).find((h) => h.object.parent !== landscape.section)
           assert.ok(hit)
@@ -56,12 +60,12 @@ test('the visual cutback applies to the default ravine and preserves hand-shaped
   assert.equal(bankX(level, level.span, 0), level.span)
 })
 
-test('fallen panels on both sides of a landing clear its rock shelf and pier caps', () => {
+function checkLandings(make: (source: Level) => Level) {
   for (const [site, length, tick, tracks] of [
     ['continental', 15, 235, 2],
     ['summits', 20, 275, 1],
   ] as const) {
-    const level = campaign.find((l) => l.id === site)!
+    const level = make(campaign.find((l) => l.id === site)!)
     const { road, pen, b } = rig(level)
     pen.both = tracks === 2
     road(length)
@@ -98,6 +102,20 @@ test('fallen panels on both sides of a landing clear its rock shelf and pier cap
     assert.equal(tested, 2 * tracks)
     disposeTree(root)
   }
+}
+
+test('fallen panels on both sides of a landing clear its rock shelf and pier caps', () => {
+  checkLandings((level) => level)
+})
+
+test('island clearance survives editor templates and file transfers, respecting sculpted slopes', () => {
+  checkLandings((level) => readLevel(exportLevel(useTemplate(level))))
+  const level = useTemplate(campaign.find((l) => l.id === 'continental')!)
+  const flank = level.span / 2 + 5
+  assert.ok(bankX(level, flank, 5) < flank)
+  level.heights[flank + ',5'] += 2
+  assert.equal(bankX(level, flank, 5), flank)
+  assert.ok(bankX(level, flank, -5) < flank)
 })
 
 test('high portals clear both tracks, including the shared hinge line', () => {

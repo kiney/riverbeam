@@ -1,5 +1,6 @@
 import type { Level, Point } from '../core/model'
 import { clamp } from '../core/model'
+import { shelfHeight } from '../core/site'
 import { elevation, sample } from '../core/terrain'
 import { mix, random, Shape, tint, vec } from './geometry'
 import type { Palette } from './sky'
@@ -12,29 +13,39 @@ export const bankSetback = 1.65
 const shelfSetback = 1.25
 // A raised island with a fixed deck joint can have a panel fold down
 // on either side. Narrow only the flanks of the generated rock shelf.
-function landing(l: Level, x: number) {
-  return (
-    x > 0 &&
-    x < l.span &&
-    !l.id.startsWith('local-') &&
-    sample(l, x, 0) < 0 &&
-    sample(l, x, 0) > -60 &&
-    l.anchors.some((a) => a.x === x && a.y === 0)
-  )
+function pierWidth(l: Level, x: number, deckOnly = true) {
+  if (x <= 0 || x >= l.span) return 0
+  const top = sample(l, x, 0)
+  if (top >= 0 || top <= -60) return 0
+  let width = 0
+  for (const a of l.anchors)
+    if (a.x === x && (!deckOnly || a.y === 0)) width = Math.max(width, Math.abs(a.z))
+  return width
+}
+// A template or imported level has its own ID. Only move points that
+// still match the generated profile after an editor stroke.
+function shelfSide(l: Level, x: number, z: number, deckOnly: boolean) {
+  const y = sample(l, x, z)
+  if (y <= -60 || y >= 0) return 0
+  for (const distance of [-5, 5, -10, 10]) {
+    const centre = x - distance
+    if (sample(l, centre, z) <= y) continue
+    const width = pierWidth(l, centre, deckOnly)
+    if (!width) continue
+    const flank = shelfHeight(sample(l, centre, 0), distance, z, width)
+    if (flank !== undefined && Math.abs(y - flank) < 1e-6) return Math.sign(distance)
+  }
+  return 0
 }
 export function bankX(l: Level, x: number, z: number) {
-  if (x !== 0 && x !== l.span) {
-    if (x > 0 && x < l.span && sample(l, x, z) > -60) {
-      for (const distance of [-5, 5, -10, 10]) {
-        const centre = x - distance
-        if (landing(l, centre) && sample(l, x, z) < sample(l, centre, z))
-          return x - Math.sign(distance) * shelfSetback
-      }
-    }
-    return x
-  }
+  if (x < 0 || x > l.span) return x
+  if (x > 0 && x < l.span) return x - shelfSide(l, x, z, true) * shelfSetback
+  if (sample(l, x, z) !== 0) return x
   const side = x === 0 ? -1 : 1
-  if (sample(l, x, z) !== 0 || sample(l, x - 5 * side, z) !== -60) return x
+  const toe = x - 5 * side
+  // On Shale Shelf the first cell ends at the foot of a submerged pier.
+  const bed = sample(l, toe, z)
+  if (bed !== -60 && (bed > -40 || !shelfSide(l, toe, z, false))) return x
   return x + side * bankSetback
 }
 
@@ -49,9 +60,10 @@ export function escarpment(
 ) {
   if (bankX(l, x, z) === x || bankX(l, x, z + 5) === x) return
   const r = random(731 + x * 1403 + z * 397)
-  // Shared boundary samples keep adjacent strips watertight. All points
-  // inside the bridge corridor stay behind the contact slope by at least
-  // 0.9 m through the first 23 m (the longest possible deck is 22.5 m).
+  // Shared boundary samples keep adjacent strips watertight. Use the
+  // actual slope when a submerged shelf meets the foot of the cliff.
+  const toe = x - 5 * side
+  const raised = sample(l, toe, z) !== -60 || sample(l, toe, z + 5) !== -60
   const layers = [
     0, 0.36, 0.74, 1.2, 2.4, 2.65, 4.7, 6.3, 6.7, 9.3, 12.5, 12.9, 17, 20, 20.45, 24, 29, 30, 36, 43, 51,
     60,
@@ -72,7 +84,8 @@ export function escarpment(
       const ledge =
         factor * outer * (0.83 + Math.sin(d * 0.73 + t * 0.25) * 0.37 + noise(0, cut ? 0.18 : 1.04))
       const zz = t + (col && col < detail ? noise(-0.25, 0.25) * factor : 0)
-      return vec(x + side * (face - depth / 12 - relief - ledge), -depth, zz)
+      const y = raised ? elevation(l, x - (side * depth) / 12, zz) : -depth
+      return vec(x + side * (face - depth / 12 - relief - ledge), y, zz)
     })
     for (let i = 1; i < row.length && prev.length; i++) {
       const depth = layers[i]
@@ -176,7 +189,7 @@ export function pylon(s: Shape, l: Level, a: Point) {
   const left = joins(-10),
     right = joins(10)
   const portal = y >= 12 && (left || right)
-  const pier = y === 0 && (left || right) && landing(l, x)
+  const pier = y === 0 && (left || right) && pierWidth(l, x) > 0
   const side = portal || pier ? Number(left) - Number(right) : 0
   const z = a.z + side * 2.1
   const foot = elevation(l, x, z),
@@ -215,7 +228,7 @@ export function pylon(s: Shape, l: Level, a: Point) {
     let bottom = foot
     for (const dx of [-size / 2, 0, size / 2])
       for (const dz of [-size / 2, 0, size / 2]) bottom = Math.min(bottom, elevation(l, x + dx, z + dz))
-    const depth = foot - bottom + 0.6 + (landing(l, x) ? shelfSetback : 0)
+    const depth = foot - bottom + 0.6 + (pierWidth(l, x) ? shelfSetback : 0)
     s.box(x, foot - depth / 2, z, size, depth + 0.21, size, 0x746e64)
   } else if (portal && bankX(l, x, z) !== x) {
     const dir = x === 0 ? -1 : 1

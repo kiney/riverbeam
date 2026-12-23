@@ -6,6 +6,13 @@ export function land(type: VehicleType, start: number, end: number, z = 0, wagon
 }
 export const traffic = (...groups: number[]): Phase => ({ type: 'traffic', groups })
 export const freight = (a: number, b: number, z = 0) => land('train', a, b, z, [250000, 250000])
+// Rounded rock shelf below an island pier. The renderer uses the same
+// profile to distinguish an original flank from a sculpted grid point.
+export function shelfHeight(top: number, dx: number, z: number, width: number) {
+  const r = Math.hypot(dx, Math.max(Math.abs(z) - width, 0))
+  if (r <= 10) return top - r * (1.8 + r * 0.13)
+}
+
 export function baseLevel(span: number): Level {
   return {
     id: 'custom',

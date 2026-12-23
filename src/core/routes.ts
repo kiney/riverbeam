@@ -1,5 +1,5 @@
 import { point, type Group, type Level, type Phase, unlimited } from './model'
-import { baseLevel, freight, land, pair, traffic } from './site'
+import { baseLevel, freight, land, pair, shelfHeight, traffic } from './site'
 
 const twin = (x: number, y = 0) => [10, 0, -10].map((z) => point(x, y, z))
 const quake = (strength: number): Phase => ({ type: 'quake', strength })
@@ -16,8 +16,8 @@ function shelf(cx: number, top: number, width = 5) {
   const heights: Level['heights'] = {}
   for (let x = -10; x <= 10; x += 5)
     for (let z = -width - 10; z <= width + 10; z += 5) {
-      const r = Math.hypot(x, Math.max(Math.abs(z) - width, 0))
-      if (r <= 10) heights[cx + x + ',' + z] = top - r * (1.8 + r * 0.13)
+      const y = shelfHeight(top, x, z, width)
+      if (y !== undefined) heights[cx + x + ',' + z] = y
     }
   return heights
 }
