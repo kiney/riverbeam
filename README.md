@@ -4,7 +4,7 @@
 
 Riverbeam is a single-player bridge builder for desktop browsers with **24 crossings in four chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
-Open **`dist/Riverbeam.html`** after building. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
+After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
 Riverbeam starts in **Classic**. For a tougher engineering challenge, select **Clearance → Enable clearance**. You can inspect each vehicle’s path while building, then put the bridge through a test with physical impacts. Each mode saves its own designs and best runs.
 
@@ -26,8 +26,8 @@ npm run build
 npm run preview
 ```
 
-- **Standalone** — Open `dist/Riverbeam.html` directly to play offline. The file includes the game, fonts and licenses.
-- **Web** — Serve the static files in `dist/`. Relative URLs allow deployment in a subdirectory.
+- **Local play** — Opening `dist/index.html` from disk takes you to `dist/Riverbeam.html`, so both shortcuts use the same local saves. To take the game with you, copy just `Riverbeam.html`. It includes the game, fonts and licenses.
+- **Web hosting** — Serve the contents of `dist/`. The server opens `index.html` by default and the browser loads scripts, styles and fonts from `assets/`. Relative URLs also work in a subdirectory.
 
 The browser stores drafts, named variants, best runs, settings and custom levels under `riverbeam:1` in local storage. Use the same browser profile and address to resume. Browsers can isolate local files, different paths, ports and web origins. Moving the standalone file may change which saves are visible. If storage is blocked or full, new changes stay in the current tab.
 
@@ -121,7 +121,7 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The portable test opens the file with networking disabled. `npm run report` prints dispatch, arrival, peak and break data for all 24 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 24 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 

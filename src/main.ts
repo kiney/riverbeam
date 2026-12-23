@@ -14,6 +14,11 @@ function start() {
   requestAnimationFrame(() => document.getElementById('boot')?.remove())
 }
 
-// Give the browser a first paint before allocating the WebGL context,
-// including when all script and font data comes from one local file.
-requestAnimationFrame(() => requestAnimationFrame(start))
+// The web entry can finish loading while the browser is still parsing
+// the canvases. Give the complete loading screen a paint before WebGL starts.
+function showLoadingScreen() {
+  requestAnimationFrame(() => requestAnimationFrame(start))
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', showLoadingScreen, { once: true })
+} else showLoadingScreen()
