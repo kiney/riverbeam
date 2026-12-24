@@ -14,5 +14,6 @@ Use `MAJOR.MINOR.PATCH` for batches of player-facing changes.
 
 - Start with the affected crossing. Treat `spezifikation/` as a reference and preserve the game's depth.
 - Keep UI and docs in English. Check visible changes in a desktop browser.
-- Pick relevant tests. Try physics and level changes in Classic and Clearance. For a full release check, use `npm run test:all`.
+- Pick relevant tests. Try physics and level changes in Classic and Clearance.
+- Run CPU-intensive tests with `nice -n 15` to keep the desktop responsive. This includes simulation sweeps and browser tests. For a full release check, use `nice -n 15 npm run test:all`.
 - Prefer focused local commits. Push, change remotes or deploy only on request.
