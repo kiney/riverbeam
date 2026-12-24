@@ -16,12 +16,13 @@ import {
   clamp,
   properties,
   rail,
+  stoneWidth,
   type Design,
   type Level,
   type Material,
   type Point,
 } from '../core/model'
-import type { Link, Structure } from '../physics/network'
+import { STEP, type Link, type Structure } from '../physics/network'
 import { girderWidth } from '../core/profiles'
 import type { Simulation } from '../physics/simulation'
 import { disposeTree, group, Shape, vec } from './geometry'
@@ -105,6 +106,50 @@ function cord() {
   return s.build()
 }
 
+// Chamfered ashlar with a recessed mortar bed at each end. One instance
+// per course lets the blocks separate individually when a joint opens.
+function ashlar() {
+  const s = new Shape()
+  const ring = (x: number, r: number) => [vec(x, -r, -r), vec(x, r, -r), vec(x, r, r), vec(x, -r, r)]
+  const rings = [
+    ring(-0.5, 0.451),
+    ring(-0.476, 0.451),
+    ring(-0.438, 0.5),
+    ring(0.438, 0.5),
+    ring(0.476, 0.451),
+    ring(0.5, 0.451),
+  ]
+  for (let i = 0; i < 5; i++) {
+    const a = rings[i],
+      b = rings[i + 1]
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 1) % 4
+      s.quad(a[j], a[k], b[k], b[j], [0x948e88, 0xe9e5e0, 0xffffff, 0xeee9df, 0x948e88][i])
+    }
+  }
+  for (const [a, b, c, d] of [rings[0].reverse(), rings[5]]) s.quad(a, b, c, d, 0xd3cfc5)
+  return s.build()
+}
+
+// A dressed stone at the meeting of two ribs closes the wedge between
+// their cut ends. Keep the top and bottom courses clear of the lane.
+function impost() {
+  const s = new Shape()
+  s.box(0, 0, 0, 1.65, 1.45, 1.86, 0xdfd5c8)
+  for (const sign of [-1, 1]) {
+    s.box(0, sign * 0.65, 0, 1.77, 0.16, 1.91, 0x9b8c7c)
+    s.box(0, sign * 0.81, 0, 1.96, 0.21, 1.99, 0xfff9eb)
+    s.box(0, 0, sign * 0.95, 1.25, 0.83, 0.08, 0xfff9eb)
+  }
+  return s.build()
+}
+
+const courses = (length: number) => Math.max(1, Math.round(length / 1.45))
+const shades = [1, 0.88, 0.95, 1.05, 0.9, 1.02, 0.97]
+const blockColor = new Color()
+const spin = new Quaternion()
+const spinAxis = vec(0.31, 0.74, 0.6).normalize()
+
 interface Span {
   corners: Point[]
   id: number
@@ -176,6 +221,9 @@ export class BridgeView {
   private root: Group
   private beams: Batch
   private cables: Batch
+  private stones?: Batch
+  private caps?: Batch
+  private stoneJoints = new Set<number>()
   private bolts: Batch
   private roads: Pavement[] = []
   private bodies: VehicleModel[] = []
@@ -197,7 +245,25 @@ export class BridgeView {
     this.bolts = new Batch(this.root, pivot(), design.nodes.length * 2 + 10)
     this.batches = [this.beams, this.cables, this.bolts]
     for (const n of design.nodes) this.map.set(n.id, vec().copy(n))
-    for (const e of design.edges) this.mats.set(e.id, e.mat)
+    const ends = new Set<number>()
+    let blocks = 0
+    for (const e of design.edges) {
+      this.mats.set(e.id, e.mat)
+      if (e.mat !== 'stone') continue
+      blocks += courses(this.map.get(e.a)!.distanceTo(this.map.get(e.b)!))
+      for (const id of [e.a, e.b]) {
+        if (ends.has(id)) this.stoneJoints.add(id)
+        ends.add(id)
+      }
+    }
+    if (blocks) {
+      this.stones = new Batch(this.root, ashlar(), blocks)
+      this.batches.push(this.stones)
+    }
+    if (this.stoneJoints.size) {
+      this.caps = new Batch(this.root, impost(), this.stoneJoints.size * 2)
+      this.batches.push(this.caps)
+    }
     const nodes = byId(design.nodes)
     for (const f of design.decks) {
       const corners = f.corners.map((id) => nodes.get(id)!)
@@ -207,8 +273,37 @@ export class BridgeView {
       this.roads.push(new Pavement(this.root, { corners, rail: isRail, id: f.id, length }))
     }
   }
-  private member(a: V, b: V, mat: Material, thin: boolean, deck: boolean, color: Color) {
-    if (mat === 'hydraulic') {
+  private joint(id: number, p: V, fixed: boolean, split: boolean, radius: number) {
+    if (!fixed && !split && this.stoneJoints.has(id)) {
+      this.caps!.instance(p, q.identity(), size.setScalar(1), new Color(properties.stone.color))
+      return
+    }
+    this.bolts.instance(p, q.identity(), size.setScalar(radius), new Color(split ? 0xffcc34 : 0xffffff))
+  }
+  private masonry(a: V, b: V, color: Color, length: number, age = 0) {
+    const count = courses(length)
+    const step = (age ? length : a.distanceTo(b)) / count
+    // Orient consistently even when an almost horizontal rib was drawn
+    // from right to left. Keep the dressed faces parallel to the lane.
+    if (a.x - b.x > length * 0.9) [a, b] = [b, a]
+    q.setFromUnitVectors(xAxis, mid.subVectors(b, a).normalize())
+    for (let i = 0; i < count; i++) {
+      const j = this.stones!.mesh.count
+      const shade = shades[j % shades.length]
+      mid.lerpVectors(a, b, (i + 0.5) / count)
+      size.set(step, stoneWidth, stoneWidth * (0.98 + (shade - 0.88) * 0.1))
+      if (age) {
+        mid.x += age * Math.sin(j * 3.2) * 1.4
+        mid.z += age * Math.cos(j * 4.3)
+        mid.y -= 4.9 * age * age + age * (shade - 0.9) * 6
+        spin.setFromAxisAngle(spinAxis, age * 3 * Math.sin(j + 1)).multiply(q)
+      }
+      this.stones!.instance(mid, age ? spin : q, size, blockColor.copy(color).multiplyScalar(shade))
+    }
+  }
+  private member(a: V, b: V, mat: Material, thin: boolean, deck: boolean, color: Color, length?: number) {
+    if (mat === 'stone') this.masonry(a, b, color, length ?? a.distanceTo(b))
+    else if (mat === 'hydraulic') {
       this.cables.line(a, b, 0.41, new Color(0xc9d5dc))
       this.cables.line(a, tempC.lerpVectors(a, b, 0.53), 0.84, color)
       this.cables.line(
@@ -242,12 +337,7 @@ export class BridgeView {
       )
     }
     for (const n of this.design.nodes)
-      this.bolts.instance(
-        this.map.get(n.id)!,
-        q.identity(),
-        size.setScalar(n.fixed ? 0.68 : 0.47),
-        new Color(n.split ? 0xffcc34 : 0xffffff),
-      )
+      this.joint(n.id, this.map.get(n.id)!, !!n.fixed, !!n.split, n.fixed ? 0.68 : 0.47)
     for (const r of this.roads) r.place(r.span.corners.map((p) => vec().copy(p)))
     for (const b of this.batches) b.update()
     if (!showGhost || this.ghost) return
@@ -286,16 +376,18 @@ export class BridgeView {
         view === 'off'
           ? new Color(properties[mat].color)
           : stressColor(view === 'live' ? link.stress : link.peak)
-      if (!link.broken) this.member(tempA, tempB, mat, link.thin, link.faces.length > 0, color)
+      if (!link.broken)
+        this.member(tempA, tempB, mat, link.thin, link.faces.length > 0, color, link.length0)
       else if (link.edge && s.tick - link.broken < 260) this.debris(link, s.tick, mat, color)
     }
     for (const p of bridge.particles) {
       if (!p.node) continue
-      this.bolts.instance(
+      this.joint(
+        p.node,
         tempA.lerpVectors(p.prev, p, alpha),
-        q.identity(),
-        size.setScalar(p.fixed ? 0.7 : 0.45),
-        new Color(bridge.joints.includes(p) ? 0xffcc34 : 0xffffff),
+        p.fixed,
+        bridge.joints.includes(p),
+        p.fixed ? 0.7 : 0.45,
       )
     }
     for (let i = 0; i < this.roads.length; i++) {
@@ -329,7 +421,14 @@ export class BridgeView {
     for (const b of this.batches) b.update()
   }
   private debris(link: Link, tick: number, mat: Material, color: Color) {
-    const age = (tick - link.broken) * 0.02
+    const age = (tick - link.broken) * STEP
+    if (link.stoneBreak) {
+      const { a, b, velocity } = link.stoneBreak
+      tempA.copy(a).addScaledVector(velocity, age)
+      tempB.copy(b).addScaledVector(velocity, age)
+      this.masonry(tempA, tempB, color, link.length0, age)
+      return
+    }
     const angle = Math.min(1, age * age * 1.7)
     const fraction = 0.3 + ((link.edge * 617) % 400) / 1000
     const start = this.map.get(link.a.node),

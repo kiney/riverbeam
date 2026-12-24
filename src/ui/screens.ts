@@ -91,6 +91,7 @@ function siteLabel(l: Level) {
   if (trackCenter(l) !== undefined)
     return icon('TrainFront', 17) + (l.groups.every((g) => rail(g.type)) ? ' Two tracks' : ' Road & rail')
   if (l.phases.some((p) => p.type === 'quake')) return icon('Activity', 17) + ' Earthquake'
+  if (l.stock.stone) return icon('Blocks', 17) + ' Stonework'
   if (l.stock.main) return icon('Mountain', 17) + ' Suspension'
   if (l.groups.length > 1)
     return (
@@ -304,7 +305,7 @@ function build(g: Game) {
       const name = properties[m].name
       const active = p.mat === m && !b.split && !b.sides
       const note = m === 'hydraulic' ? (p.push ? 'Push' : 'Pull') : name
-      return `<button class="material ${active ? 'chosen' : ''}" data-action="mat:${i}" aria-label="${name}" data-tip="${name} · $${properties[m].cost}/m${m === 'hydraulic' ? ' · Click again to reverse' : ''}">
+      return `<button class="material ${active ? 'chosen' : ''}" data-action="mat:${i}" aria-label="${name}" data-tip="${name} · $${properties[m].cost}/m${m === 'hydraulic' ? ' · Click again to reverse' : m === 'stone' ? ' · Compression only · Under ' + properties.stone.limit + ' m' : ''}">
       <kbd>${i + 1}</kbd>${materialIcon(m, p.push)}<span>${note}${stock}</span>
     </button>`
     })
@@ -318,7 +319,7 @@ function build(g: Game) {
         : 'Auto road'
   const modeInfo = b.sides
     ? `${b.sides.joints.length > 1 ? 'Linked' : 'Single'} · Z ${b.sides.joints.map((n) => n.z).join(' / ')} m`
-    : `${p.both ? 'Both tracks' : p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}`
+    : `${p.both ? 'Both tracks' : p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : p.mat === 'stone' ? ' · Compression only' : ''}`
   return `${
     g.playtest || lane || b.advanced
       ? `<div class="build-side">
@@ -413,7 +414,7 @@ function test(g: Game) {
       crack || s.collision
         ? `<div class="dock failure"><div class="row"><strong class="grow">${icon('TriangleAlert', 17)} ${s.blocked ? 'Test failed' : crack ? '<span id="damage-count">' + s.breaks + ' broken</span>' : 'Collision'}</strong>${button('build', 'Repair', 'Hammer', 'text')}</div>
       ${impact}
-      ${crack ? '<p>First crack at ' + (crack.tick / 50).toFixed(2) + ' s. ' + (damage?.part ?? 'Member') + ' under ' + (crack.link!.stress < 0 ? 'compression' : 'tension') + '.</p>' : ''}
+      ${crack ? '<p>First crack at ' + (crack.tick / 50).toFixed(2) + ' s. ' + (damage?.load === 'open joint' ? 'Stone joint pulled apart' : (damage?.part ?? 'Member') + ' under ' + (crack.link!.stress < 0 ? 'compression' : 'tension')) + '.</p>' : ''}
       ${crack && !g.experiment ? button('rewind', hit?.vehicle ? 'Replay first crack' : 'Replay in slow motion', 'RotateCcw', 'soft') : ''}
       ${hit && !hit.vehicle ? '<p>Hull impact at ' + (hit.tick / 50).toFixed(2) + ' s. Check the ship clearance.</p>' + (!g.experiment ? button('impact', 'Replay impact', 'Ship', 'soft') : '') : ''}
       ${(g.record.failed ?? 0) > 1 && !g.tutorial && g.hint < 0 ? button('hint', 'Show a hint', 'Lightbulb', 'text') : ''}</div>`

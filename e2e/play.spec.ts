@@ -361,7 +361,7 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('The Catenary')
 })
-for (const size of [24, 36]) {
+for (const size of [24, 36, 42]) {
   test(`an original ${size}-site campaign resumes in the expansion and retains the other bookmark`, async ({
     page,
   }) => {
@@ -412,7 +412,18 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
   await cmd(page, 'sandbox')
   await expect(page.locator('.level-card:enabled')).toHaveCount(6)
   await expect(page.locator('.level-grid')).toBeInViewport({ ratio: 1 })
+  expect(
+    await page
+      .locator('.chapters button')
+      .evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth)),
+  ).toBe(true)
   await cmd(page, 'level:' + (campaign.length - 1))
+  await expect(page.locator('.title-button')).toContainText('Cathedral')
+  await cmd(page, 'overview')
+  await expect(page.locator('.dialog')).toContainText('two-tier stone viaduct')
+  await cmd(page, 'return')
+  await cmd(page, 'chapter:6')
+  await cmd(page, 'level:41')
   await expect(page.locator('.title-button')).toContainText('Floating Spires')
   await cmd(page, 'overview')
   await expect(page.locator('.dialog')).toContainText('tensegrity')
@@ -424,6 +435,29 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
   await expect(page.locator('.dialog')).toContainText('Open · Y 0 → 10 m')
   await expect(page.locator('.dialog')).toContainText('Close · Y 10 → 0 m')
   expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+})
+test('stone shortcut, open joint diagnosis and draft survive a round trip through repair', async ({
+  page,
+}) => {
+  await cmd(page, 'sandbox')
+  await cmd(page, 'chapter:7')
+  await cmd(page, 'level:42')
+  await cmd(page, 'dismiss')
+  await press(page, '7')
+  await expect(page.getByRole('button', { name: 'Stone', exact: true })).toHaveClass(/chosen/)
+  await chain(page, [
+    [0, 0],
+    [5, -10],
+  ])
+  await expect(page.locator('.money')).toContainText('$67')
+  await cmd(page, 'test')
+  await expect(page.locator('.failure')).toContainText('Stone joint pulled apart')
+  await cmd(page, 'build')
+  expect(await page.evaluate(() => window.riverbeam.damage?.load)).toBe('open joint')
+  await cmd(page, 'undo')
+  await expect(page.locator('.money')).toContainText('$0')
+  await cmd(page, 'redo')
+  await expect(page.locator('.money')).toContainText('$67')
 })
 test('Skyhook shows the lift envelope, approach and live height during a lift', async ({ page }) => {
   await cmd(page, 'clearance')

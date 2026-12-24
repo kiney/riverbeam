@@ -130,7 +130,7 @@ class Transaction {
     const limit = properties[m].limit * (thin && !required ? 10 / 9 : 1)
     if (length >= limit)
       this.fail((thin && !required ? 'Brace' : properties[m].name) + ' too long · under ' + limit + ' m')
-    if (!deck && metal(m) && this.overlaps(a, b)) {
+    if (!deck && (metal(m) || m === 'stone') && this.overlaps(a, b)) {
       if (required) this.fail('The road already braces this joint')
       return
     }

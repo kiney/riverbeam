@@ -10,10 +10,11 @@ export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.mi
 export const round = (x: number, step: number) => Math.floor(x / step + 0.5) * step
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
-export const materials = ['iron', 'steel', 'cable', 'main', 'heavy', 'hydraulic'] as const
+export const materials = ['iron', 'steel', 'cable', 'main', 'heavy', 'hydraulic', 'stone'] as const
 export type Material = (typeof materials)[number]
 export type Inventory = Partial<Record<Material, number>>
 export const metal = (m: Material) => m === 'iron' || m === 'heavy' || m === 'steel'
+export const stoneWidth = 1.8
 export const properties = {
   iron: {
     name: 'Iron',
@@ -64,6 +65,16 @@ export const properties = {
     tolerance: 0.06,
     drag: 0.6,
     color: 0x52596c,
+  },
+  stone: {
+    name: 'Stone',
+    cost: 3,
+    mass: 5500,
+    limit: 22.5,
+    period: 4,
+    tolerance: 0.045,
+    drag: stoneWidth,
+    color: 0xe7cd9f,
   },
   hydraulic: {
     name: 'Hydraulic',
@@ -180,6 +191,7 @@ export const biomes = [
   'Fjord',
   'Badlands',
   'Dusk',
+  'Tuscany',
 ] as const
 export type Biome = (typeof biomes)[number]
 export const decorTypes = [

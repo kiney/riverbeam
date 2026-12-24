@@ -46,6 +46,8 @@ export class Lens {
       ...l.anchors.map((a) => a.y),
       ...roadGuides(l).flatMap(({ a, b }) => [a.y, b.y]),
     ]
+    // A tied arch needs headroom even when all bearings are below the road.
+    if (l.stock.stone && l.stock.cable) heights.push(Math.min(35, l.span / 3))
     const top = Math.max(...heights)
     const bottom = Math.min(...heights)
     const left = Math.min(0, ...l.anchors.map((a) => a.x))

@@ -1,7 +1,7 @@
 import { clamp, type Level } from '../core/model'
 import { bankHeight } from '../core/terrain'
 import { mix, random, Shape, tint, vec } from './geometry'
-import { pine } from './props'
+import { cypress, pine } from './props'
 import { arid, palettes } from './sky'
 
 // Start beyond the last height sample and traffic waypoint. Two continuous
@@ -11,7 +11,13 @@ export function distantValley(l: Level, zStart: number, menu: boolean, initialBe
     pal = palettes[l.biome]
   const dry = arid(l.biome),
     alpine = l.biome === 'Alpine'
-  const relief = menu ? 0.34 : dry || l.biome === 'Fjord' ? 1.25 : l.biome === 'Estuary' ? 0.59 : 1
+  const relief = menu
+    ? 0.34
+    : dry || l.biome === 'Fjord'
+      ? 1.25
+      : l.biome === 'Estuary' || l.biome === 'Tuscany'
+        ? 0.59
+        : 1
   const r = random(937 + l.span),
     forest = random(745),
     rocks = random(14313)
@@ -99,17 +105,19 @@ export function distantValley(l: Level, zStart: number, menu: boolean, initialBe
             .multiplyScalar(1 - u - v)
             .addScaledVector(c, v)
             .addScaledVector(forest() < 0.5 ? b : h, u)
-          pine(
-            shape,
-            forest,
-            p.x,
-            p.y - 0.38,
-            p.z,
-            forest(4, 17) * relief * (dry ? 0.5 : 1),
-            pal,
-            0,
-            alpine,
-          )
+          if (l.biome === 'Tuscany') cypress(shape, forest, p.x, p.y - 0.38, p.z, forest(5, 14), pal)
+          else
+            pine(
+              shape,
+              forest,
+              p.x,
+              p.y - 0.38,
+              p.z,
+              forest(4, 17) * relief * (dry ? 0.5 : 1),
+              pal,
+              0,
+              alpine,
+            )
         }
       }
       last = row

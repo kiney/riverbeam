@@ -32,6 +32,22 @@ const green = {
 export type Palette = typeof green
 export const palettes: Record<Biome, Palette> = {
   Evergreen: green,
+  Tuscany: {
+    ...green,
+    sky: 0x599dc5,
+    haze: 0xffe6bc,
+    mist: 0xd7c7ac,
+    ridge: 0x777e8e,
+    forest: 0x817c48,
+    pine: 0x284f39,
+    birch: 0x949c53,
+    grass: 0xc3ac59,
+    stone: 0x907865,
+    rock: 0xd9b687,
+    water: 0x207c80,
+    wave: 0x96d5b9,
+    sun: 0xffda9b,
+  },
   Canyon: {
     ...green,
     sky: 0x6da3c6,
@@ -259,7 +275,7 @@ export class Sky {
         detail = layer < 3 ? 15 : 7
       const snow = biome === 'Alpine' ? 0.085 : arid(biome) ? 1 : biome === 'Fjord' ? 0.185 : 0.17
       const biomeScale =
-        biome === 'Estuary'
+        biome === 'Estuary' || biome === 'Tuscany'
           ? 0.48
           : arid(biome)
             ? 0.85

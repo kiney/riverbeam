@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-All 42 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](../spezifikation/07-eigene-aufgaben.md) exactly. All 42 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
+All 48 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](../spezifikation/07-eigene-aufgaben.md) exactly. All 48 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
 
 The largest change on an intact campaign bridge is the load immediately after the drawbridge locks. Conserving both halves of a joint raises peak utilization to **56.34%**. The design still passes at the specified time in both opening directions. Local coordinates, contact response and secondary damage account for other timing differences discussed below.
 
@@ -10,7 +10,7 @@ The largest change on an intact campaign bridge is the load immediately after th
 
 - `npm test` exercises the shared construction code, mass and load calculations, vehicle motion, failure modes, authoring, camera projection and persistence. It reads the 15 bridge rows and seven machine-readable cases directly from [chapter 06](../spezifikation/06-abnahme.md).
 - `npm run report` prints the cost, dispatch, arrival, peak, sign and tick for each reference run. [Fixtures](../tests/fixtures.ts) build through the same construction operations used for ordinary play.
-- `npm run report -- --clearance` runs the 126 Clearance cases with vehicle collisions active. `npm run report:clearance` reproduces the [geometry study](clearance.md#classic-geometry-study) on Classic trajectories.
+- `npm run report -- --clearance` runs the 144 Clearance cases with vehicle collisions active. `npm run report:clearance` reproduces the [geometry study](clearance.md#classic-geometry-study) on Classic trajectories.
 - `npm run test:balance` evaluates 48 designs of *Extra Freight* at three start times each.
 - `npm run test:all` builds the web and offline versions, runs the headless checks and budget sweep, and drives Chromium. See [the setup instructions](../README.md#verification) for the Playwright browser installation.
 
@@ -62,6 +62,12 @@ Time starts when the bridge begins carrying its own weight. The command at tick 
 | Sky Crane | 9,927 / 11,300 | 1,938 · 23.68% | 2,038 · 23.68% | 2,188 · 23.68% |
 | Double Weave | 23,557 / 26,100 | 1,265 · 70.46% | 1,365 · 70.61% | 1,515 · 69.37% |
 | Floating Spires | 7,286 / 8,300 | 868 · 67.96% | 966 · 68.10% | 1,118 · 66.81% |
+| Roman Road | 2,266 / 2,600 | 652 · 17.37% | 752 · 17.37% | 902 · 17.37% |
+| The Aqueduct | 4,712 / 5,350 | 1,776 · 19.65% | 1,876 · 19.65% | 2,026 · 19.65% |
+| Flying Buttress | 3,874 / 4,450 | 1,538 · 49.45% | 1,638 · 49.45% | 1,788 · 49.45% |
+| Devil’s Bridge | 4,070 / 4,750 | 1,259 · 57.36% | 1,359 · 57.36% | 1,509 · 57.36% |
+| Bowstring | 4,804 / 5,450 | 863 · 76.61% | 963 · 76.61% | 1,113 · 76.61% |
+| Cathedral | 5,732 / 6,700 | 2,309 · 76.62% | 2,409 · 76.62% | 2,559 · 76.62% |
 
 With the two-second pre-roll, the unbraced three-panel road on *Short Gorge* first breaks on tick 23. The tutorial bridge reaches its highest load on tick 9, well before traffic. On *Extra Freight*, the weaker iron truss fails in compression at tick 641. The taller design reaches its highest compression on that very tick and finishes at tick 922. The first six levels also have tests that reverse the deck edges.
 
@@ -69,7 +75,7 @@ The [budget sweep](../tests/balance.ts) finds 32 reliable trusses at the regular
 
 ## Clearance campaign results
 
-The [Clearance checks](../tests/clearance.test.ts) test each reference solution against the guide and the moving vehicle shapes. All 126 runs finish without impacts or bridge breaks. Thirteen Classic bridges need extra room. The table shows alternative designs for those crossings and a low-cost variation for *Short Gorge*. Results use the immediate dispatch request. The other 28 crossings keep their original bridges.
+The [Clearance checks](../tests/clearance.test.ts) test each reference solution against the guide and the moving vehicle shapes. All 144 runs finish without impacts or bridge breaks. Thirteen Classic bridges need extra room. The table shows alternative designs for those crossings and a low-cost variation for *Short Gorge*. Results use the immediate dispatch request. The other 34 crossings keep their original bridges.
 
 | Crossing | Classic cost | Clearance cost | Arrival tick | Peak load |
 | --- | ---: | ---: | ---: | ---: |
@@ -109,6 +115,14 @@ The [six designs](../tests/tension-fixtures.ts) use the default mirrored tools a
 On *Floating Spires*, the train crosses four connected track panels. The two steel frames have no fixed joints and share no joints with the track or each other. The test verifies that cables support the frames and all four uprights reach their peak load in compression. Players can use any design that passes the crossing.
 
 An extra Clearance sweep on crossings 37–42 requested traffic at ticks 0, 50, 100, 150, 200, 201, 250, 375, 467, 500, 700, 729, 1,100, 1,107, 1,500 and 2,500. All 96 runs finished with intact bridges and couplers and no collisions. The highest load was 72.95% on *Double Weave*.
+
+## Keystone
+
+The [six stone bridges](../tests/keystone-fixtures.ts) use mirrored strokes on the 5 m grid. Their iron goes into connected deck panels. On *Flying Buttress* a diagonal pushes back against the west pier. On *Bowstring* a horizontal cable ties the tops of the piers together. The [stone tests](../tests/keystone.test.ts) remove these restraints separately and verify that each bridge fails under its own weight.
+
+Each stone stroke models a solid member between joints. Individual dressed blocks and falling fragments are visual details. Under compression the solver limits the transverse correction to 30% of the axial reaction, representing friction across a seated joint. A gap releases both forces immediately. A joint can reseat until the gap exceeds 10 cm. Compression beyond 4.5 cm crushes the member. These distances calibrate the game’s fixed-step solver. The stress display reports compression and the repair view identifies an open joint separately.
+
+An extra Clearance sweep on crossings 43–48 requested traffic at ticks 0, 50, 100, 200, 250, 500, 1,100 and 2,500. All 48 runs finished with intact bridges and couplers and no collisions. The highest load was 76.62% on *Cathedral*.
 
 ## Implementation choices and differences
 
@@ -154,7 +168,7 @@ For a motion check, Chromium rendered 96 frames of the same pass at 30 Hz. Sampl
 
 ## Browser coverage
 
-The [browser tests](../e2e/play.spec.ts) build all 42 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume profiles with 6, 24 and 36 completed crossings, inspect a lift in motion, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. Only the development server exposes the test handle.
+The [browser tests](../e2e/play.spec.ts) build all 48 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume profiles with 6, 24, 36 and 42 completed crossings, inspect a lift in motion, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. Only the development server exposes the test handle.
 
 The [launch tests](../e2e/portable.spec.ts) open `dist/index.html` from disk, confirm that it reaches the same saved settings as `Riverbeam.html` and complete the first level in both modes offline. When served under `/games/riverbeam/`, the same index loads scripts, styles and fonts from that directory’s `assets/` folder. Separate checks in Firefox covered both paths in a folder with spaces in its name.
 

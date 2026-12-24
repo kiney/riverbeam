@@ -1,3 +1,4 @@
+import { keystoneDesign } from './keystone-fixtures'
 import { point, type Level } from '../src/core/model'
 import type { rig } from './fixtures'
 
@@ -84,6 +85,6 @@ export function tensionDesign(l: Level, tools: ReturnType<typeof rig>) {
       for (const y of [10, 30]) line(25, y, 55, y)
       break
     default:
-      throw new Error('Missing reference for ' + l.id)
+      keystoneDesign(l, tools)
   }
 }

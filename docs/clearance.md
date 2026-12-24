@@ -4,7 +4,7 @@
 
 **Classic** preserves the original crossings, scores and timed replays. Select **Clearance → Enable clearance** to add physical collisions with bridge members. An impact by a road vehicle, locomotive or wagon fails the test. The mode keeps its own records. Reloading opens the main menu in Classic. Choose **Resume Clearance** to return to the crossing shown on the button.
 
-Thirteen Classic reference bridges have conflicts. All 42 crossings have a tested Clearance design that meets the optional savings target. On *Passing Trains* a higher truss clears the roof within budget. A truss below the deck also meets the savings target. Removing every diagonal makes this bridge collapse.
+Thirteen Classic reference bridges have conflicts. All 48 crossings have a tested Clearance design that meets the optional savings target. On *Passing Trains* a higher truss clears the roof within budget. A truss below the deck also meets the savings target. Removing every diagonal makes this bridge collapse.
 
 ## Build and inspect
 
@@ -26,7 +26,7 @@ Static inspection counts each obstructing member once and shows the first affect
 
 ## What happens at impact
 
-The [vehicle profiles](../src/core/profiles.ts) approximate the model using several boxes for bodywork, wheels, mirrors and roof equipment. A rounded tube surrounds each structural segment, including the flange corners on girders. Hydraulic cylinders have a wider barrel and a narrower rod. These conservative shapes can register very close passes before the visible surfaces overlap.
+The [vehicle profiles](../src/core/profiles.ts) approximate the model using several boxes for bodywork, wheels, mirrors and roof equipment. A rounded tube surrounds each structural segment, including the flange corners on girders. Stone uses the corner radius of a 1.8 m square section in both the build guide and the moving contact test. Hydraulic cylinders have a wider barrel and a narrower rod. These conservative shapes can register very close passes before the visible surfaces overlap.
 
 On each 20 ms step the [contact solver](../src/physics/clearance.ts) checks moving members against the moving vehicle. It splits large changes in orientation into short arcs. A [sweep](../src/core/segment.ts) tests the two moving endpoints in the vehicle frame, including contacts between ticks. Each vehicle and link pair receives one response per step. The contact transfers impulse and sliding friction to the eight vehicle masses and the member endpoints. A position correction separates the bodies and respects fixed anchors. Broken links leave the contact set. Driving surfaces and ship contacts use their existing rules.
 
@@ -34,7 +34,7 @@ The first strike blocks a successful result even if the member gives way. The si
 
 ![A rail impact and the following structural failure in the test view](impact.jpg)
 
-Run `npm run report -- --clearance` to simulate all 42 Clearance designs at three dispatch times. With immediate traffic on *Passing Trains*, the original $6,507 bridge registers 24 risks. The express strikes a brace at 6.48 s. The first member breaks at 6.50 s. The $6,889 version with 17.5 m peaks passes at tick 821. Putting the truss 12.5 m below the rails costs $6,143 and passes at tick 823 with a 71.05% peak load. The savings target is $6,600.
+Run `npm run report -- --clearance` to simulate all 48 Clearance designs at three dispatch times. With immediate traffic on *Passing Trains*, the original $6,507 bridge registers 24 risks. The express strikes a brace at 6.48 s. The first member breaks at 6.50 s. The $6,889 version with 17.5 m peaks passes at tick 821. Putting the truss 12.5 m below the rails costs $6,143 and passes at tick 823 with a 71.05% peak load. The savings target is $6,600.
 
 ## Classic geometry study
 
@@ -47,7 +47,7 @@ The measurements below explain the reason for offering a separate challenge. The
 
 ### Observations
 
-Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) samples the [reference designs](../tests/fixtures.ts) with traffic requested at tick zero. All 42 bridges finish intact. Nine use no cross braces and are excluded from the following counts. The second table in the report gives alternate designs for *Short Gorge* and *Passing Trains*. Both are excluded from all totals.
+Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) samples the [reference designs](../tests/fixtures.ts) with traffic requested at tick zero. All 48 bridges finish intact. Fifteen use no cross braces and are excluded from the following counts. The second table in the report gives alternate designs for *Short Gorge* and *Passing Trains*. Both are excluded from all totals.
 
 The first three measurements count **distinct diagonals** over the whole run. *Hull* uses the member axis against the six deforming simulation faces. *Mesh* uses the axis against rendered vehicle triangles. *Profile* adds the four longitudinal edges of the two outer flanges to that sample. *Eye* is the closest approach from a driver-camera position to a member axis in metres, considering all road and rail bodies.
 

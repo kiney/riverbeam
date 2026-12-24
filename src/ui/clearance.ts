@@ -105,7 +105,7 @@ export function modeDialog(g: Game): [string, string, string] {
     ${
       active
         ? '<p>Classic lets road and rail traffic pass through structural members. Your Clearance bridges stay saved.</p><p>Crossings unlocked in either mode stay open in both.</p>'
-        : '<p>Keep the cyan space free. Red marks potential obstructions. Cars, trucks and trains can hit beams, cables and hydraulic arms. An impact fails the test and can break the bridge.</p><p>Both modes unlock the same crossings. Clearance saves designs and scores separately. Reloading starts in Classic.</p>'
+        : '<p>Keep the cyan space free. Red marks potential obstructions. Cars, trucks and trains can hit beams, stone, cables and hydraulic arms. An impact fails the test and can break the bridge.</p><p>Both modes unlock the same crossings. Clearance saves designs and scores separately. Reloading starts in Classic.</p>'
     }
     <div class="row">${button('close', active ? 'Stay in Clearance' : 'Keep Classic', undefined, 'soft')}
     ${active ? button('use-classic', 'Use Classic', 'RotateCcw', 'primary') : button('enable-clearance', 'Enable clearance', 'ScanLine', 'primary')}</div>`,

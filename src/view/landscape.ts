@@ -2,7 +2,7 @@ import { type BufferGeometry, DirectionalLight, Fog, HemisphereLight, Scene, typ
 import { clamp, rail, type Level } from '../core/model'
 import { bankHeight, elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
-import { birch, pine, prop, tracks } from './props'
+import { birch, cypress, pine, prop, tracks } from './props'
 import { distantValley } from './valley'
 import { arid, palettes } from './sky'
 import { abutment, bankX, escarpment, pylon } from './banks'
@@ -254,7 +254,10 @@ export class Landscape {
         if (!menu && Math.hypot(x - l.span - 13, z + 14) < 6.8) continue
         if (l.decor.some((p) => Math.hypot(p.x - x, p.z - z) < 4 * p.size)) continue
         const h = r(4, 17) * (dry ? 0.53 : l.biome === 'Redwoods' ? 1.42 : 1)
-        if (l.biome === 'Badlands' && detail && r() < 0.83) {
+        if (l.biome === 'Tuscany') {
+          if (r() < 0.25) birch(shape, r, xx, y - 0.2, z, h * 0.45, pal)
+          else cypress(shape, r, xx, y - 0.2, z, h, pal)
+        } else if (l.biome === 'Badlands' && detail && r() < 0.83) {
           if (r() < 0.36) cactus(shape, r, xx, y, z, h * 0.61)
           else shape.rock(xx, y, z, r(1, 6), h * r(0.13, 0.68), r(1, 6), tint(pal.rock, r(0.51, 0.91)), r)
         } else if (detail && r() < (l.biome === 'Autumn' ? 0.5 : l.biome === 'Redwoods' ? 0.16 : 0.08))

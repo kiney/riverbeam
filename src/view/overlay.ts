@@ -4,6 +4,7 @@ import {
   dist,
   point,
   properties,
+  stoneWidth,
   vehicleSpecs,
   round,
   type Design,
@@ -176,10 +177,11 @@ export class Overlay {
       const u = l.project(a),
         v = l.project(p)
       if (!u.visible || !v.visible) continue
+      const stone = e.mat === 'stone'
       const w = clamp(
-        l.scale * (e.deck ? 0.82 : e.thin ? 0.35 : e.mat === 'cable' ? 0.28 : 0.65),
+        l.scale * (stone ? stoneWidth : e.deck ? 0.82 : e.thin ? 0.35 : e.mat === 'cable' ? 0.28 : 0.65),
         e.deck ? 7 : e.thin ? 2.3 : 4,
-        e.deck ? 16 : 10,
+        e.deck || stone ? 16 : 10,
       )
       ctx.save()
       if (!front && !(color && b.sides)) ctx.globalAlpha = color ? 0.56 : 0.19
@@ -192,6 +194,18 @@ export class Overlay {
             : hex(properties[e.mat].color))
       if (outline) this.line(u, v, dark, w + 3)
       this.line(u, v, shade, w)
+      if (stone && !color) {
+        const dx = v.x - u.x,
+          dy = v.y - u.y
+        const len = Math.hypot(dx, dy)
+        const count = Math.round(len / Math.max(8, l.scale * 1.45))
+        ctx.translate(u.x, u.y)
+        ctx.rotate(Math.atan2(dy, dx))
+        ctx.fillStyle = '#72583899'
+        for (let i = 1; i < count; i++) ctx.fillRect((i * len) / count, -w / 2, 1.2, w)
+        ctx.fillStyle = '#fff6db99'
+        ctx.fillRect(0, -w / 2, len, 1.5)
+      }
       if (e.deck) {
         this.line(u, v, dark, w * 0.57)
         this.line(u, v, color || light, 1.3, [7, 7])

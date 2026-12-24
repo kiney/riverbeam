@@ -1,5 +1,5 @@
 import { Box3, Vector3 as V } from 'three'
-import { rail, vehicleSpecs, type Group, type Material, type VehicleType } from './model'
+import { rail, stoneWidth, vehicleSpecs, type Group, type Material, type VehicleType } from './model'
 
 export type LandVehicle = Exclude<VehicleType, 'ship'> | 'wagon'
 export type Ruleset = 'classic' | 'clearance'
@@ -80,6 +80,7 @@ const section = {
   ],
   main: whole(0.29),
   cable: whole(0.135),
+  stone: whole(stoneWidth * Math.SQRT1_2),
 }
 const steel = (heavy: boolean) =>
   [false, true].map((thin) => whole(girderWidth(heavy ? 'heavy' : 'iron', thin) * Math.hypot(0.5, 0.455)))
@@ -90,6 +91,7 @@ export function memberSections(mat: Material, thin = false): readonly Section[] 
     case 'cable':
     case 'main':
     case 'hydraulic':
+    case 'stone':
       return section[mat]
     default:
       return (mat === 'heavy' ? heavy : plain)[+thin]

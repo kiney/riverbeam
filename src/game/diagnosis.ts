@@ -3,6 +3,7 @@ import {
   byId,
   cableParticles,
   dist,
+  metal,
   movesRight,
   properties,
   type Design,
@@ -35,13 +36,13 @@ export function splitPreview(design: Design, joint: Joint) {
 export interface Diagnosis {
   edges: Edge[]
   part: string
-  load: 'compression' | 'tension'
+  load: 'compression' | 'tension' | 'open joint'
   tick: number
 }
 export function partName(design: Design, edge: Edge) {
   if (edge.deck) return 'Road deck'
   const material = properties[edge.mat].name
-  if (edge.mat === 'main' || edge.mat === 'cable' || edge.mat === 'hydraulic') return material
+  if (!metal(edge.mat)) return material
   const map = byId(design.nodes)
   return map.get(edge.a)!.z !== map.get(edge.b)!.z ? 'Cross brace' : material + ' beam'
 }
@@ -58,5 +59,6 @@ export function diagnose(design: Design, event?: SimEvent): Diagnosis | undefine
       )
   if (!edges.length) return
   const part = edge ? partName(design, edge) : 'Road deck'
-  return { edges, part, load: link.stress < 0 ? 'compression' : 'tension', tick: event.tick }
+  const load = link.stress < 0 ? 'compression' : link.kind === 'stone' ? 'open joint' : 'tension'
+  return { edges, part, load, tick: event.tick }
 }

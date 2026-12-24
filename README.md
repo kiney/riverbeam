@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with **42 crossings in seven chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **48 crossings in eight chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -51,10 +51,19 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Moving Ground | 25–30 | Climb between uneven banks, lift a van, carry trains through tremors and bring a truck down on a return trip. |
 | Outer Reaches | 31–36 | Suspend a railway from one mast, lift a 700-tonne locomotive, carry two trains over 240 m and operate twin lifts above a shipping lane. |
 | Under Tension | 37–42 | Balance unequal spans, sling a railway from below and hang a working lift from a main cable. Try a tensegrity design in the finale. |
+| Keystone | 43–48 | Raise stone piers, brace an arch against sideways thrust and carry freight over two tiers of vaults. |
 
 Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
-If you finished *The Skyway*, *Backstay* is open in **Under Tension**. Your original designs, scores and replays stay with their crossings.
+If you finished *Floating Spires*, **Keystone** opens at *Roman Road*. Your earlier designs, scores and replays stay with their crossings.
+
+### Building with stone
+
+Select **Stone** with **7**. Draw from an anchor or joint, just as you would with a beam. Each mirrored stroke builds two solid stone members, one on each side of the road. They cost $3 per metre each and must be shorter than 22.5 m. Use iron or steel for the deck.
+
+Stone carries compression. A gap takes the load off a joint and a wide gap breaks it apart. Start an arch steeply at each foot and flatten it towards the crown. If the feet spread, brace them against the valley walls or tie them together with a cable. **Repair** distinguishes an open joint from a crushed member.
+
+Try stone on earlier crossings with **Sandbox → Sandbox rules → All materials**. The level editor also offers stone stock and the **Tuscany** landscape.
 
 ### Grades and vehicle lifts
 
@@ -97,7 +106,7 @@ Riverbeam uses a mouse and keyboard. The menus, tutorial and field guide are in 
 | End the current action, remove a highlighted joint or beam when idle | Right-click |
 | Select, copy, flip, paste, remove selected free joints | Drag a box on empty space, C, X, V, Delete |
 | Undo, redo, save a named design | U, O, F9 |
-| Select a material, toggle fine grid | 1–6, G |
+| Select a material, toggle fine grid | 1–7, G |
 | Open build planes, mirror, cross braces, thin metal, cycle road mode | F2, M, B, Tab, backtick |
 | Narrow or widen the planes, shift both, adjust the rear plane | R / F, Shift + R / F, Ctrl + R / F |
 | Restore 10 m width, mark a split joint | Space, J |
@@ -154,12 +163,13 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 42 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 48 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 
 ## Project layout
 
+- [Chapter ideas](docs/ideas.md) collects construction puzzles and possible mechanics for future crossings.
 - `src/core/` contains the campaign, level format, terrain, construction limits, pricing and edit history.
 - `src/physics/` contains the fixed-step simulation, particle networks, contacts, vehicles, moving joints and phase rules.
 - `src/view/` contains procedural landscapes and models, 3D rendering, camera controls and drawing overlays.

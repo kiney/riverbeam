@@ -601,8 +601,8 @@ button.start {
 .chapters {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 7px;
+  grid-auto-columns: auto;
+  gap: clamp(4px, 0.48vw, 7px);
   margin-bottom: clamp(12px, 2.2vh, 22px);
   padding: 5px;
   border: 1px solid var(--line);
@@ -614,9 +614,9 @@ button.start {
   grid-template-columns: 1fr auto;
   align-items: center;
   text-align: left;
-  font-size: clamp(12px, 1.25vw, 15px);
+  font-size: clamp(12px, 1.18vw, 14px);
   gap: 4px;
-  padding: 8px clamp(7px, 0.94vw, 14px);
+  padding: 8px clamp(4px, 0.6vw, 10px);
   color: #d3e2e5;
 }
 .chapters button b {
@@ -1845,6 +1845,12 @@ summary {
 * {
   scrollbar-color: #65818e #122530;
   scrollbar-width: thin;
+}
+@media (max-width: 1140px) {
+  .materials:has(.material:nth-child(8)) .material {
+    min-width: clamp(62px, calc(8vw - 12px), 84px);
+    padding-inline: 5px;
+  }
 }
 @media (max-width: 1100px) {
   :root {

@@ -97,7 +97,11 @@ function backdrop(l: Level, index: number, water: number, banks: number[]) {
         if (i > 2) break
       } else {
         const color = hex(r() < 0.7 ? pal.forest : pal.birch)
-        foliage += `<path fill="${color}" transform="translate(${x} 85) scale(${px} ${h})" d="M0 -1L.76 -.42 .46 -.46 1 -.21 .65 -.21 1.22 0H-1.22L-.65 -.21 -1 -.21 -.46 -.46 -.76 -.42Z"/>`
+        const tree =
+          l.biome === 'Tuscany'
+            ? 'M0 -1Q.65 -.3 .24 0H-.24Q-.65 -.3 0 -1'
+            : 'M0 -1L.76 -.42 .46 -.46 1 -.21 .65 -.21 1.22 0H-1.22L-.65 -.21 -1 -.21 -.46 -.46 -.76 -.42Z'
+        foliage += `<path fill="${color}" transform="translate(${x} 85) scale(${px} ${h})" d="${tree}"/>`
       }
     }
     const height = banks[dir === 1 ? 0 : 1]
@@ -174,7 +178,7 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
       g.type === 'ship' ? ship(x(g.points[0]), water) : engine(g, banks[g.heading === 0 ? 0 : 1]),
     )
     .join('')
-  return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMid${l.stock.stone ? 'YMax' : 'YMid'} slice" aria-hidden="true">
     ${backdrop(l, index, water, banks)}
     <path d="${route}" stroke="white" opacity=".6" stroke-width="1.5" stroke-dasharray="4 4"/>
     ${lifts}

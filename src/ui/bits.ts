@@ -284,10 +284,13 @@ export const mark = `<svg viewBox="0 0 80 46" fill="none" stroke="currentColor" 
 export function materialIcon(m: Material, push = true) {
   const col = '#' + properties[m].color.toString(16).padStart(6, '0')
   const cable = m === 'main' || m === 'cable'
-  const inner = cable
-    ? `<path d="M5 8Q20 ${m === 'main' ? 40 : 23} 35 8" stroke="#b6dce5" stroke-width="${m === 'main' ? 4 : 2.5}" fill="none"/><circle cx="5" cy="8" r="3" fill="#ecf4eb"/><circle cx="35" cy="8" r="3" fill="#ecf4eb"/>`
-    : m === 'hydraulic'
-      ? `<path d="M7 25L33 6" stroke="silver" stroke-width="5"/><path d="M7 25L23 14" stroke="#ffb434" stroke-width="10"/><path d="M${push ? '25 4l9 1-2 9' : '34 14l-9-1 2-9'}" fill="none" stroke="white" stroke-width="2"/>`
-      : `<g transform="translate(20 16) rotate(-31)"><path fill="${col}" d="M-17 -8h34v16h-34z"/><path d="M-17 -5h34v10h-34z" fill="#000" opacity=".23"/><path stroke="#fff" opacity=".65" d="M-17 -7h34"/><path stroke="#261d16" opacity=".4" d="M-17 -4h34"/><circle cx="-12" r="1.45" fill="#f3e7d6"/><circle cx="12" r="1.45" fill="#f3e7d6"/></g>`
+  const inner =
+    m === 'stone'
+      ? `<g transform="translate(20 16) rotate(-23)" stroke="#87715b" stroke-width=".8" fill="${col}"><path d="M-16 -10h32V9h-32z"/><path d="M-16 -4h32v7h-32z" fill="#c6a77d"/><path d="M-6 -10v6m12 -6v6M0 -4v7m-6 0v6M6 3v6" fill="none"/><path d="M-16 -9h32" stroke="#fff0d3"/></g>`
+      : cable
+        ? `<path d="M5 8Q20 ${m === 'main' ? 40 : 23} 35 8" stroke="#b6dce5" stroke-width="${m === 'main' ? 4 : 2.5}" fill="none"/><circle cx="5" cy="8" r="3" fill="#ecf4eb"/><circle cx="35" cy="8" r="3" fill="#ecf4eb"/>`
+        : m === 'hydraulic'
+          ? `<path d="M7 25L33 6" stroke="silver" stroke-width="5"/><path d="M7 25L23 14" stroke="#ffb434" stroke-width="10"/><path d="M${push ? '25 4l9 1-2 9' : '34 14l-9-1 2-9'}" fill="none" stroke="white" stroke-width="2"/>`
+          : `<g transform="translate(20 16) rotate(-31)"><path fill="${col}" d="M-17 -8h34v16h-34z"/><path d="M-17 -5h34v10h-34z" fill="#000" opacity=".23"/><path stroke="#fff" opacity=".65" d="M-17 -7h34"/><path stroke="#261d16" opacity=".4" d="M-17 -4h34"/><circle cx="-12" r="1.45" fill="#f3e7d6"/><circle cx="12" r="1.45" fill="#f3e7d6"/></g>`
   return '<svg width="40" height="32" viewBox="0 0 40 32" aria-hidden="true">' + inner + '</svg>'
 }

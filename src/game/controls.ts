@@ -1,4 +1,4 @@
-import { clamp, dist, point, round, type Level, type Point } from '../core/model'
+import { clamp, dist, materials, point, round, type Level, type Point } from '../core/model'
 import { sculpt, elevation } from '../core/terrain'
 import { setAnchors } from '../core/author'
 import type { Pixel } from '../view/camera'
@@ -393,7 +393,7 @@ export class Controls {
     } else if (hot('undo')) action = e.shiftKey ? 'redo' : 'undo'
     else if (hot('redo')) action = 'redo'
     else if (g.screen === 'build') {
-      if (/^[1-6]$/.test(code)) action = 'mat:' + (+code - 1)
+      if (/^[1-9]$/.test(code) && +code <= materials.length) action = 'mat:' + (+code - 1)
       else if (hot('test')) action = e.shiftKey ? 'quick' : 'test'
       else if (hot('narrow') || hot('wide')) {
         const sign = hot('narrow') ? -1 : 1

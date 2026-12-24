@@ -4,6 +4,7 @@ import {
   decorTypes,
   dist,
   materials,
+  unlimited,
   point,
   rail,
   round,
@@ -25,7 +26,7 @@ export function newLevel(span = 60) {
     Array.from(crypto.getRandomValues(new Uint32Array(4)), (x) => x.toString(16).padStart(8, '0')).join('')
   l.budget = 9000
   l.water = -15
-  l.stock = { iron: 10000, steel: 10000, cable: 10000, main: 10000, heavy: 10000, hydraulic: 10000 }
+  l.stock = Object.fromEntries(materials.map((m) => [m, unlimited]))
   return l
 }
 export function resizeLevel(l: Level, span: number) {

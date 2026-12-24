@@ -52,7 +52,8 @@ function help(g: Game) {
     <h3>Space and materials</h3>
     <p>On a double crossing, Both links the tracks. Front and Back let you build separately. Press ${key('tracks')} to cycle. The two bars show road coverage. If one track is empty, Copy fills it from the other track.</p>
     <p>Scroll to zoom. Middle-drag to pan. Shift + middle-drag to orbit. ${key('up')}${key('left')}${key('down')}${key('right')} pans and arrows rotate. ${key('side')} returns to the side. In a test, drag to orbit and press 2–9 to follow a vehicle. ${key('inside')} switches to its front view.</p>
-    <p>1–6 choose materials. ${key('fine')} halves grid spacing. ${key('detail')} opens plane settings. ${key('narrow')} / ${key('wide')} move the planes together or apart, Shift moves both and Ctrl moves the rear plane. Road building needs a 10 m lane. Use the road switch for inclines. To build across planes, turn Mirror off, click a joint and choose the end depth on the strip above the plane controls.</p>
+    <p>1–${materials.length} choose materials. ${key('fine')} halves grid spacing. ${key('detail')} opens plane settings. ${key('narrow')} / ${key('wide')} move the planes together or apart, Shift moves both and Ctrl moves the rear plane. Road building needs a 10 m lane. Use the road switch for inclines. To build across planes, turn Mirror off, click a joint and choose the end depth on the strip above the plane controls.</p>
+    <p>Stone carries compression only. Use it for piers and arches. Pressure keeps the joints seated. If an arch spreads, push back with a buttress or pull its feet together with a cable. Use iron or steel for the deck.</p>
     <p>Cables carry tension only. Click both ends of a main cable and a third point to bend it. Use short hangers to connect its joints to the road. To make a drawbridge, split the middle joints with ${key('split')}. Select Hydraulic again to reverse the stroke.</p>
     <p>To change which half a part follows, choose Advanced tools → Split sides or Shift-click a pink diamond with Split active. Pick Left (mint), Right (orange) or Auto for each part. Auto follows the geometry, so a vertical arm normally lifts the left half. Turn off Link mirrored parts to edit one side of the road at a time.</p>
     <h3>Vehicle lifts and tremors</h3>
@@ -173,7 +174,7 @@ function content(g: Game): [string, string, string] {
       <p>Change materials and budget independently. This draft is separate from the campaign.</p>
       ${toggle('rule:freeBudget', 'Unlimited budget', !!b.rules.freeBudget)}
       ${toggle('rule:freeStock', 'Unlimited stock', !!b.rules.freeStock, 'Remove quantity limits on available parts.')}
-      ${toggle('rule:allTools', 'All materials', !!b.rules.allTools, 'Use all six materials without limits.')}
+      ${toggle('rule:allTools', 'All materials', !!b.rules.allTools, 'Use every material without limits.')}
       <p>Open Experiments during a test to drive vehicles, pull joints, trigger earthquakes or advance phases.</p>
       ${button('close', 'Back to the bridge', 'Check', 'primary wide')}`,
       ]

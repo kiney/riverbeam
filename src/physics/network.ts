@@ -41,6 +41,8 @@ export class Link {
   limit: number
   width: number
   rope: boolean
+  private readonly bed?: V
+  stoneBreak?: { a: V; b: V; velocity: V }
   broken = 0
   stress = 0
   peak = 0
@@ -59,7 +61,8 @@ export class Link {
     const p = kind === 'body' || kind === 'coupler' ? properties.steel : properties[kind]
     this.period = p.period
     this.rope = kind === 'main' || kind === 'cable'
-    this.k = this.rope ? 0.5 : 0.2
+    if (kind === 'stone') this.bed = new V().subVectors(b, a)
+    this.k = this.rope ? 0.5 : this.bed ? 0.15 : 0.2
     this.limit = kind === 'body' ? 1e6 : kind === 'coupler' ? 0.4 : p.tolerance * (thin ? 0.75 : 1)
     this.width = p.drag - (thin ? 0.15 : 0)
   }
@@ -71,7 +74,7 @@ export class Link {
       y = b.y - a.y + (b.q.y - a.q.y),
       z = b.z - a.z + (b.q.z - a.q.z)
     const length = Math.sqrt(x * x + y * y + z * z)
-    if (!length || (this.rope && length <= this.rest)) return
+    if (!length || (this.rope && length <= this.rest) || (this.bed && length >= this.rest)) return
     const f = (this.k * (length - this.rest)) / length
     const fa = a.fixed ? 0 : b.fixed ? f : (f * b.mass) / (a.mass + b.mass),
       fb = f - fa
@@ -81,6 +84,16 @@ export class Link {
     b.v.x -= x * fb
     b.v.y -= y * fb
     b.v.z -= z * fb
+    if (this.bed) {
+      // A seated block resists sliding across its bed. Project the offset
+      // from its laid position onto the current cross section. Cap static
+      // friction by the compressive reaction so a gap transmits no force.
+      normal.set(x, y, z).multiplyScalar(1 / length)
+      tangent.copy(this.bed).addScaledVector(normal, -normal.dot(this.bed))
+      tangent.multiplyScalar(this.k).clampLength(0, -0.3 * f * length)
+      a.v.addScaledVector(tangent, -fa / f)
+      b.v.addScaledVector(tangent, fb / f)
+    }
   }
   check(tick: number, phase: number) {
     const a = this.a,
@@ -89,13 +102,14 @@ export class Link {
       y = b.y - a.y + (b.v.y - a.v.y),
       z = b.z - a.z + (b.v.z - a.v.z)
     const e = Math.sqrt(x * x + y * y + z * z) - this.rest
-    this.stress = clamp(e / this.limit, this.rope ? 0 : -1, 1)
+    this.stress = clamp(e / this.limit, this.rope ? 0 : -1, this.bed ? 0 : 1)
     if (Math.abs(this.stress) > Math.abs(this.peak)) {
       this.peak = this.stress
       this.peakTick = tick
       this.peakPhase = phase
     }
-    return e > this.limit || (!this.rope && e < -this.limit)
+    // A small opening can close again. After 10 cm the stone falls out.
+    return e > (this.bed ? 0.1 : this.limit) || (!this.rope && e < -this.limit)
   }
   drive(open: boolean) {
     const ratio = this.rest / this.length0
@@ -228,6 +242,14 @@ export class Network {
     }
     for (const link of breaks) {
       link.broken = tick
+      // Capture the displaced rib for falling blocks, including in replays
+      // that skip over the instant of separation.
+      if (link.kind === 'stone')
+        link.stoneBreak = {
+          a: new V().copy(link.a),
+          b: new V().copy(link.b),
+          velocity: new V().lerpVectors(link.a.v, link.b.v, 0.5).multiplyScalar(1 / STEP),
+        }
       for (const face of link.faces) face.active = false
     }
     return breaks

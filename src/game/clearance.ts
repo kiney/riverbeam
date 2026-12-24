@@ -131,14 +131,16 @@ export class Passage {
   conflict(edge: Edge, a: Point, b: Point, query: SegmentQuery): Conflict | undefined {
     const from = this.local(a),
       to = this.local(b)
+    const sections = memberSections(edge.mat, edge.thin)
+    const margin = sections.reduce((r, s) => Math.max(r, s.radius), 1)
     if (
-      Math.min(from.y, to.y) > this.profile.top + 1 ||
-      Math.max(from.y, to.y) < -1 ||
-      Math.min(from.z, to.z) > this.profile.halfWidth + 1 ||
-      Math.max(from.z, to.z) < -this.profile.halfWidth - 1
+      Math.min(from.y, to.y) > this.profile.top + margin ||
+      Math.max(from.y, to.y) < -margin ||
+      Math.min(from.z, to.z) > this.profile.halfWidth + margin ||
+      Math.max(from.z, to.z) < -this.profile.halfWidth - margin
     )
       return
-    for (const { start, end, radius } of memberSections(edge.mat, edge.thin)) {
+    for (const { start, end, radius } of sections) {
       const p = new V().lerpVectors(from, to, start),
         q = new V().lerpVectors(from, to, end)
       for (const { box, vehicle } of this.sections) {

@@ -3,6 +3,20 @@ import { Shape, mix, random, TAU, tint, vec, type Ink } from './geometry'
 import type { Palette } from './sky'
 
 export type Rand = ReturnType<typeof random>
+export function cypress(s: Shape, r: Rand, x: number, y: number, z: number, h: number, pal: Palette) {
+  const width = h * r(0.06, 0.1)
+  const green = tint(pal.pine, r(0.68, 1.24))
+  const crown = mix(green, pal.birch, 0.34)
+  const base = vec(x, y + h * 0.13, z)
+  const waist = vec(x, y + h * 0.32, z)
+  const neck = vec(x + r(-0.15, 0.15), y + h * 0.75, z)
+  const angle = r(0, TAU)
+  s.cylinder(x, y + h * 0.1, z, h * 0.016, h * 0.2, 0x61422c, 5)
+  s.tube(base, waist, 0, width, tint(green, 0.46), 7, false, green, angle)
+  s.tube(waist, neck, width, width * 0.65, green, 7, false, green, angle)
+  s.tube(neck, vec(x, y + h, z), width * 0.65, 0, green, 7, false, crown, angle)
+}
+
 export function pine(
   s: Shape,
   r: Rand,
