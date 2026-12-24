@@ -6,9 +6,9 @@ import { bill } from '../src/core/model'
 import { Simulation } from '../src/physics/simulation'
 import { reference } from './fixtures'
 
-test('all four chapters have unique sites, traffic, hints and complete authoring data', () => {
+test('all six chapters have unique sites, traffic, hints and complete authoring data', () => {
   assert.equal(campaign.length, chapters.length * chapterSize)
-  assert.equal(campaign.length, 24)
+  assert.equal(campaign.length, 36)
   for (const key of ['id', 'name'] as const)
     assert.equal(new Set(campaign.map((l) => l[key])).size, campaign.length)
   for (const l of campaign) {
@@ -39,8 +39,20 @@ for (let i = chapterSize; i < campaign.length; i++) {
           Array.from({ length: sim.phase }, (_, j) => j + 1),
         )
         const count = (kind: string) => sim.events.filter((e) => e.kind === kind).length
-        assert.equal(count('split'), l.phases.filter((p) => p.type === 'open').length)
-        assert.equal(count('lock'), l.phases.filter((p) => p.type === 'close').length)
+        const triggers = l.phases.flatMap((p) =>
+          p.type === 'traffic'
+            ? p.groups.flatMap((j) => l.groups[j].points.flatMap(({ event }) => (event ? [event] : [])))
+            : [],
+        )
+        const stops = triggers.filter((e) => e.type === 'lift')
+        const strokes = (drive: 'open' | 'close') =>
+          l.phases.filter((p) => p.type === drive).length + stops.filter((e) => e.drive === drive).length
+        assert.equal(count('board'), stops.length)
+        assert.equal(count('depart'), stops.length)
+        assert.equal(count('quake'), [...l.phases, ...triggers].filter((e) => e.type === 'quake').length)
+        const split = d.nodes.some((n) => n.split)
+        assert.equal(count('split'), split ? strokes('open') : 0)
+        assert.equal(count('lock'), split ? strokes('close') : 0)
       }
     },
   )

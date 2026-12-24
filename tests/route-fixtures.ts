@@ -1,5 +1,6 @@
 import { point, type Level, type Material } from '../src/core/model'
 import type { rig } from './fixtures'
+import { frontierDesign } from './frontier-fixtures'
 
 // Each reference uses the same paid, mirrored strokes as a player. These
 // blueprints help to tune the contracts and are excluded from the game.
@@ -167,6 +168,6 @@ export function routeDesign(l: Level, tools: ReturnType<typeof rig>, clearance =
       gate(40)
       break
     default:
-      throw new Error('Missing reference for ' + l.id)
+      frontierDesign(l, tools, clearance)
   }
 }

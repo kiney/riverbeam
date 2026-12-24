@@ -28,6 +28,7 @@ function sceneryKey(l: Level) {
     l.current,
     l.biome,
     l.bands,
+    l.banks,
     l.heights,
     l.decor,
     l.anchors,

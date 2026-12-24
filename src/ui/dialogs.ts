@@ -1,5 +1,5 @@
 import { campaign, chapterSize, chapters } from '../core/levels'
-import { bill, materials, properties } from '../core/model'
+import { bill, materials, properties, type Level } from '../core/model'
 import { solverVersion } from '../physics/simulation'
 import { modeDialog } from './clearance'
 import type { Game } from '../game/game'
@@ -39,8 +39,8 @@ function help(g: Game) {
   const key = (name: ActionKey) => escape(g.key(name))
   return `<div class="help-list">
     <h3>Build a crossing</h3>
-    <p>Click a square anchor, then a grid point. Each click extends the chain. Level iron or steel at road height makes a deck. Sloped beams support it. Use triangles to keep joints from folding.</p>
-    <p>Each stroke builds both sides, plus thin braces on metal frames. The preview includes all new parts. A 20 m iron road costs $600. The same length as one beam costs $100, or $442 for a full frame.</p>
+    <p>Click a square anchor, then a grid point. Each click extends the chain. Iron or steel along the dashed road guide makes a deck, including marked slopes. Use triangles to keep joints from folding.</p>
+    <p>Each stroke builds both sides, plus thin braces on metal frames. Press ${key('cross')} to toggle X braces. The preview includes all new parts. A 20 m iron road costs $600. The same length as one beam costs $100, or $442 for a full frame.</p>
     <p>Hold Shift to keep the starting joint. Right-click once to finish a chain, then right-click a joint or beam to remove it. Select with a box on empty space. ${key('copy')} copies, ${key('flip')} flips and ${key('paste')} pastes again. Delete removes selected joints and their beams.</p>
     <h3>Test and repair</h3>
     <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. ${key('test')} starts each step. Shift + ${key('test')} starts both. Press ${key('pause')} to pause or ${key('step')} to advance by 0.02 s. Esc returns to your intact design.</p>
@@ -54,7 +54,40 @@ function help(g: Game) {
     <p>Scroll to zoom. Middle-drag to pan. Shift + middle-drag to orbit. ${key('up')}${key('left')}${key('down')}${key('right')} pans and arrows rotate. ${key('side')} returns to the side. In a test, drag to orbit and press 2–9 to follow a vehicle. ${key('inside')} switches to its front view.</p>
     <p>1–6 choose materials. ${key('fine')} halves grid spacing. ${key('detail')} opens plane settings. ${key('narrow')} / ${key('wide')} move the planes together or apart, Shift moves both and Ctrl moves the rear plane. Road building needs a 10 m lane. Use the road switch for inclines. To build across planes, turn Mirror off, click a joint and choose the end depth on the strip above the plane controls.</p>
     <p>Cables carry tension only. Click both ends of a main cable and a third point to bend it. Use short hangers to connect its joints to the road. To make a drawbridge, split the middle joints with ${key('split')}. Select Hydraulic again to reverse the stroke.</p>
+    <h3>Vehicle lifts and tremors</h3>
+    <p>A gold arrow marks a lift stop. Build a level platform under the arrow. The driver brakes and the hydraulics run automatically. The vehicle stays on your deck and drives on when it settles at the marked height.</p>
+    <p>Open extends every Push arm by half and shortens every Pull arm by half. Close restores their original lengths and reconnects split joints. The level briefing lists the exact stops. A quake marker triggers a tremor when the vehicle reaches it.</p>
     <p>Press ${key('help')} to reopen this guide during play. Most shortcuts can be changed in Settings.</p></div>`
+}
+function sequence(l: Level) {
+  return l.phases
+    .map((p, i) => {
+      const title =
+        p.type === 'traffic'
+          ? p.groups.map((j) => vehicle(l.groups[j])).join(' + ')
+          : p.type === 'open'
+            ? 'Open the bridge'
+            : p.type === 'close'
+              ? 'Close and lock the bridge'
+              : 'Earthquake'
+      const stops =
+        p.type !== 'traffic'
+          ? ''
+          : p.groups
+              .flatMap((j) =>
+                l.groups[j].points.map(({ x, y, event }) => {
+                  if (!event) return ''
+                  const label =
+                    event.type === 'quake'
+                      ? 'Earthquake'
+                      : (event.drive === 'open' ? 'Open' : 'Close') + ' · Y ' + y + ' → ' + event.to + ' m'
+                  return `<small class="row route-stop">${icon(event.type === 'quake' ? 'Activity' : event.to > y ? 'ArrowUp' : 'ArrowDown', 15)} X ${x} m · ${label}</small>`
+                }),
+              )
+              .join('')
+      return `<p class="row"><span class="step">${number(i + 1)}</span>${title}</p>${stops}`
+    })
+    .join('')
 }
 function content(g: Game): [string, string, string] {
   const { library: lib, settingsData: config, level: l, builder: b } = g
@@ -156,7 +189,7 @@ function content(g: Game): [string, string, string] {
       ${g.clearance ? '<p class="mint">Clearance is on. Keep vehicles and wagons clear of bridge members throughout the run.</p>' : ''}
       <div class="row metrics"><div>Span<b>${l.span} m</b></div><div>Wind<b>${l.wind}</b></div><div>Current<b>${l.current}</b></div><div>Budget<b>${b.rules.freeBudget ? '∞' : money(l.budget)}</b></div></div>
       <h4>Test sequence</h4>
-      ${l.phases.map((p, i) => `<p class="row"><span class="step">${number(i + 1)}</span>${p.type === 'traffic' ? p.groups.map((j) => vehicle(l.groups[j])).join(' + ') : p.type === 'open' ? 'Open the bridge' : p.type === 'close' ? 'Close and lock the bridge' : 'Earthquake'}</p>`).join('')}
+      ${sequence(l)}
       <h4>Materials</h4>
       <p>${materials
         .filter((m) => b.rules.allTools || l.stock[m])

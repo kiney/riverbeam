@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { Game } from '../src/game/game'
-import { campaign, chapterSize } from '../src/core/levels'
+import { campaign, chapters, chapterSize } from '../src/core/levels'
 import { bill, materials } from '../src/core/model'
 import { trackCenter } from '../src/game/tracks'
 import { reference } from '../tests/fixtures'
@@ -229,6 +229,7 @@ async function buildReference(page: Page, fixture: ReturnType<typeof reference>)
   const middle = trackCenter(l)
   let lane = 'both',
     material = '',
+    cross = true,
     push = true
   await cmd(page, 'fine')
   for (const stroke of strokes) {
@@ -247,6 +248,10 @@ async function buildReference(page: Page, fixture: ReturnType<typeof reference>)
     const tool = 'mat:' + materials.indexOf(pen.mat)
     if (material !== pen.mat) await cmd(page, tool)
     material = pen.mat
+    if (pen.cross !== cross) {
+      await press(page, 'b')
+      cross = pen.cross
+    }
     if (pen.mat === 'hydraulic' && push !== pen.push) {
       await cmd(page, tool)
       push = pen.push
@@ -263,7 +268,7 @@ for (const rules of ['classic', 'clearance'] as const)
   test(
     rules + ' · all campaign transitions unlock in order and the full cost record survives reload',
     async ({ page }) => {
-      test.setTimeout(420_000)
+      test.setTimeout(630_000)
       await page.setViewportSize({ width: 1024, height: 640 })
       if (rules === 'clearance') {
         await cmd(page, 'clearance')
@@ -289,8 +294,8 @@ for (const rules of ['classic', 'clearance'] as const)
         expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(i + 1)
         await cmd(page, 'next')
       }
-      await expect(page.locator('.finish')).toContainText('All 24 crossings')
-      await expect(page.locator('.chapter-results details')).toHaveCount(4)
+      await expect(page.locator('.finish')).toContainText('All ' + campaign.length + ' crossings')
+      await expect(page.locator('.chapter-results details')).toHaveCount(chapters.length)
       await page.locator('.chapter-results summary').first().click()
       await expect(page.locator('.chapter-results .versions').first()).toBeVisible()
       for (const price of prices) await expect(page.locator('.finish')).toContainText(price)
@@ -303,8 +308,10 @@ for (const rules of ['classic', 'clearance'] as const)
         await cmd(page, 'enable-clearance')
       }
       await cmd(page, 'campaign')
-      await expect(page.locator('.level-intro')).toContainText('24 / 24 complete')
-      await expect(page.locator('.chapters [aria-current]')).toContainText('Grand Traverse')
+      await expect(page.locator('.level-intro')).toContainText(
+        campaign.length + ' / ' + campaign.length + ' complete',
+      )
+      await expect(page.locator('.chapters [aria-current]')).toContainText(chapters.at(-1)!)
       await expect(page.locator('.level-grid .passed')).toHaveCount(6)
       await cmd(page, 'sandbox')
       await expect(page.locator('.level-grid .passed')).toHaveCount(0)
@@ -344,7 +351,7 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   })
   await cmd(page, 'pause-menu')
   await cmd(page, 'return')
-  await expect(page.locator('.level-intro')).toContainText('6 / 24 complete')
+  await expect(page.locator('.level-intro')).toContainText('6 / ' + campaign.length + ' complete')
   await expect(page.locator('[data-action="level:7"]')).toBeDisabled()
   await cmd(page, 'chapter:0')
   await expect(page.locator('.level-grid .passed')).toHaveCount(6)
@@ -354,21 +361,122 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('The Catenary')
 })
+test('an original 24-site campaign resumes at Cliff Road without overwriting the other bookmark', async ({
+  page,
+}) => {
+  const records = Object.fromEntries(
+    campaign.slice(0, 24).map((level, i) => {
+      const design = reference(i).d
+      return [
+        'campaign/' + level.id + '/' + level.version,
+        {
+          draft: design,
+          best: { design, cost: bill(design).cost, solver: 1, peak: 0.6, tick: 600 },
+        },
+      ]
+    }),
+  )
+  const saved = reference(23).d
+  await page.evaluate((records) => {
+    const data = window.riverbeam.library.data
+    localStorage.setItem(
+      'riverbeam:1',
+      JSON.stringify({ ...data, records, last: 23, clearanceLast: 6, tutorial: false }),
+    )
+  }, records)
+  await page.reload()
+  await expect(page.locator('.start.classic')).toContainText('25 · Cliff Road')
+  await expect(page.locator('.start.clearance')).toContainText('07 · Needle Run')
+  await cmd(page, 'continue')
+  await expect(page.locator('.title-button')).toContainText('Cliff Road')
+  await cmd(page, 'pause-menu')
+  await cmd(page, 'return')
+  await expect(page.locator('.level-intro')).toContainText('24 / 36 complete')
+  await expect(page.locator('[data-action="level:25"]')).toBeDisabled()
+  await cmd(page, 'chapter:3')
+  await cmd(page, 'level:23')
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(saved)
+  await page.reload()
+  await expect(page.locator('.start.classic')).toContainText('24 · Last Light')
+})
 test('all chapters are browsable and the sandbox opens the finale directly on a compact desktop', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1024, height: 640 })
   await cmd(page, 'campaign')
-  await cmd(page, 'chapter:3')
+  await cmd(page, 'chapter:' + (chapters.length - 1))
   await expect(page.locator('.level-card:disabled')).toHaveCount(6)
   await cmd(page, 'sandbox')
   await expect(page.locator('.level-card:enabled')).toHaveCount(6)
   await expect(page.locator('.level-grid')).toBeInViewport({ ratio: 1 })
-  await cmd(page, 'level:23')
-  await expect(page.locator('.title-button')).toContainText('Last Light')
+  await cmd(page, 'level:' + (campaign.length - 1))
+  await expect(page.locator('.title-button')).toContainText('The Skyway')
   await cmd(page, 'overview')
-  await expect(page.locator('.dialog')).toContainText('Earthquake')
+  await expect(page.locator('.dialog')).toContainText('Open · Y 0 → 10 m')
+  await expect(page.locator('.dialog')).toContainText('Close · Y 10 → 0 m')
   expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+})
+test('Skyhook shows the lift envelope, approach and live height during a lift', async ({ page }) => {
+  await cmd(page, 'clearance')
+  await cmd(page, 'enable-clearance')
+  await cmd(page, 'sandbox')
+  await cmd(page, 'chapter:4')
+  await cmd(page, 'level:25')
+  await cmd(page, 'dismiss')
+  await cmd(page, 'profile')
+  await cmd(page, 'profile:1')
+  await expect(page.locator('.profile-body')).toContainText('10 m of vertical travel')
+  await cmd(page, 'profile')
+  await buildReference(page, reference(25, 'clearance'))
+  await page.evaluate(() => {
+    const g = window.riverbeam
+    g.run(true)
+    g.clock.paused = true
+    while (g.sim!.tick < 300) g.sim!.step()
+    g.ui.render()
+  })
+  await expect(page.locator('#distance')).toContainText('to lift')
+  await page.evaluate(() => {
+    const g = window.riverbeam
+    while (g.sim!.tick < 700) g.sim!.step()
+    g.ui.render()
+  })
+  await expect(page.locator('#phase-name')).toHaveText('Lifting vehicle')
+  await expect(page.locator('#distance')).toHaveText(/Y [4-6]\.\d → 10 m/)
+  await cmd(page, 'build')
+  await expect(page.locator('.money')).toContainText('$3,685')
+})
+test('the editor can reverse a lift and convert a stop into a traffic-triggered quake', async ({
+  page,
+}) => {
+  const field = (name: string) => page.locator('[data-field="' + name + '"]')
+  await cmd(page, 'library')
+  await cmd(page, 'new')
+  await field('template').selectOption('25')
+  await field('new-name').fill('Shifting Banks')
+  await cmd(page, 'create')
+  await cmd(page, 'section:terrain')
+  await expect(field('bank.1')).toHaveValue('10')
+  await cmd(page, 'section:vehicles')
+  await field('w.waypoint').selectOption('1')
+  await expect(field('event')).toHaveValue('lift')
+  await expect(field('landing')).toHaveValue('10')
+  await cmd(page, 'clone-route')
+  await cmd(page, 'reverse-route')
+  await field('w.waypoint').selectOption('1')
+  await expect(field('landing')).toHaveValue('0')
+  await expect(field('point.y')).toHaveValue('10')
+  await expect(field('drive')).toHaveValue('close')
+  await field('event').selectOption('quake')
+  await field('shock').fill('4')
+  await field('shock').blur()
+  await page.reload()
+  await cmd(page, 'library')
+  await cmd(page, 'edit:0')
+  expect(await page.evaluate(() => window.riverbeam.level.groups.map((g) => g.points[1].event))).toEqual([
+    { type: 'lift', drive: 'open', to: 10 },
+    { type: 'quake', strength: 3 },
+  ])
 })
 test('editor persists terrain, traffic, phase order and a custom draft', async ({ page }) => {
   await cmd(page, 'library')
@@ -459,6 +567,7 @@ test('sandbox rules, paused single ticks and manual phase changes stay outside t
   await cmd(page, 'skip')
   await expect(page.locator('.stats')).toContainText('Phases held')
   await expect(page.locator('.stats')).toContainText('Rally car')
+  await expect(page.locator('#traffic-quake')).toBeVisible()
   await cmd(page, 'skip')
   await expect(page.locator('.won')).toContainText('Run ended')
   expect(await tick()).toBe(initial + 2)
@@ -588,10 +697,8 @@ test('Tidal Window keeps its ship guide after simulation and clearing the bridge
     }, reference(3, 'clearance').d)
     await cmd(page, view)
     await press(page, 'Shift+t')
-    await page.evaluate(() => {
-      window.riverbeam.clock.rate = 64
-    })
-    await expect(page.locator('.stats')).toContainText('Ship')
+    await press(page, 'f')
+    await expect(page.locator('.stats')).toContainText('Ship', { timeout: 35000 })
     await cmd(page, 'build')
     await cmd(page, 'clear')
     await cmd(page, 'confirm')

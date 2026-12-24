@@ -1,7 +1,7 @@
 import type { Level, Point } from '../core/model'
 import { clamp } from '../core/model'
 import { shelfHeight } from '../core/site'
-import { elevation, sample } from '../core/terrain'
+import { bankHeight, elevation, sample } from '../core/terrain'
 import { mix, random, Shape, tint, vec } from './geometry'
 import type { Palette } from './sky'
 
@@ -40,7 +40,7 @@ function shelfSide(l: Level, x: number, z: number, deckOnly: boolean) {
 export function bankX(l: Level, x: number, z: number) {
   if (x < 0 || x > l.span) return x
   if (x > 0 && x < l.span) return x - shelfSide(l, x, z, true) * shelfSetback
-  if (sample(l, x, z) !== 0) return x
+  if (sample(l, x, z) !== bankHeight(l, x)) return x
   const side = x === 0 ? -1 : 1
   const toe = x - 5 * side
   // On Shale Shelf the first cell ends at the foot of a submerged pier.
@@ -64,6 +64,9 @@ export function escarpment(
   // actual slope when a submerged shelf meets the foot of the cliff.
   const toe = x - 5 * side
   const raised = sample(l, toe, z) !== -60 || sample(l, toe, z + 5) !== -60
+  const rim = bankHeight(l, x)
+  const scale = (60 + rim) / 60
+  const waterDepth = (rim - l.water) / scale
   const layers = [
     0, 0.36, 0.74, 1.2, 2.4, 2.65, 4.7, 6.3, 6.7, 9.3, 12.5, 12.9, 17, 20, 20.45, 24, 29, 30, 36, 43, 51,
     60,
@@ -84,7 +87,7 @@ export function escarpment(
       const ledge =
         factor * outer * (0.83 + Math.sin(d * 0.73 + t * 0.25) * 0.37 + noise(0, cut ? 0.18 : 1.04))
       const zz = t + (col && col < detail ? noise(-0.25, 0.25) * factor : 0)
-      const y = raised ? elevation(l, x - (side * depth) / 12, zz) : -depth
+      const y = raised ? elevation(l, x - (side * depth) / 12, zz) : rim - depth * scale
       return vec(x + side * (face - depth / 12 - relief - ledge), y, zz)
     })
     for (let i = 1; i < row.length && prev.length; i++) {
@@ -96,7 +99,7 @@ export function escarpment(
           : depth <= 1.2
             ? mix(pal.stone, 0x513b2c, 0.52)
             : mix(pal.rock, pal.stone, clamp(depth / 34 + 0.12 * Math.sin(depth * 2.7), 0.12, 0.91))
-      const shade = tint(base, (seam ? 0.58 : 1) * r(0.78, 1.08) * (depth > -l.water ? 0.64 : 1))
+      const shade = tint(base, (seam ? 0.58 : 1) * r(0.78, 1.08) * (depth > waterDepth ? 0.64 : 1))
       s.quad(
         side === 1 ? prev[i - 1] : row[i - 1],
         side === 1 ? prev[i] : row[i],
@@ -112,11 +115,11 @@ export function escarpment(
   }
   if (Math.abs(z + 2.5) <= width + 5) return
   // Scattered outcrops break up the bands beyond the shoulders.
-  for (let d = r(2.5, 6); d < Math.min(55, -l.water + 4); d += r(5, 11)) {
+  for (let d = r(2.5, 6); d < Math.min(55, waterDepth + 4); d += r(5, 11)) {
     const xx = x + side * (0.8 - d / 12)
     s.rock(
       xx,
-      -d,
+      rim - d * scale,
       z + 2.5,
       r(3.2, 6.6),
       Math.min(d * 1.4, r(6, 15)),
@@ -128,7 +131,7 @@ export function escarpment(
   }
   // Loose boulders belong to the shoreline outside the fall path.
   for (let i = 0; i < 4; i++) {
-    const xx = x - side * (Math.max(0, -l.water) / 12 + r(1, 3.8))
+    const xx = x - side * (Math.max(0, waterDepth) / 12 + r(1, 3.8))
     s.rock(
       xx,
       l.water - 0.6,
@@ -188,9 +191,11 @@ export function pylon(s: Shape, l: Level, a: Point) {
   const joins = (dz: number) => l.anchors.some((p) => p.x === x && p.y === y && p.z === a.z + dz)
   const left = joins(-10),
     right = joins(10)
-  const portal = y >= 12 && (left || right)
+  const higher = l.anchors.some((p) => p.x === x && p.z === a.z && p.y > y)
+  const bracket = y > 0 && (higher || (!!l.stock.hydraulic && y < 12)) && (left || right)
+  const portal = !bracket && y >= 12 && (left || right)
   const pier = y === 0 && (left || right) && pierWidth(l, x) > 0
-  const side = portal || pier ? Number(left) - Number(right) : 0
+  const side = portal || pier || bracket ? Number(left) - Number(right) : 0
   const z = a.z + side * 2.1
   const foot = elevation(l, x, z),
     h = y - foot,
@@ -199,7 +204,15 @@ export function pylon(s: Shape, l: Level, a: Point) {
   const gray = 0x9b9891,
     pale = 0xc3bcae,
     dark = 0x53595c
-  if (pier) {
+  if (bracket) {
+    // A landing or a guide pivot shares the outboard tower. Leave the
+    // vertical path underneath the bearing free for the travelling deck.
+    if (!side) return
+    s.box(x, y - 0.18, z - side * 0.76, 1.52, 0.73, 2.1, dark)
+    s.tube(vec(x, y, a.z), vec(x, y, z), 0.38, 0.38, 0xe59032, 12)
+    s.box(x, y - 0.2, z, 2.65, 0.72, 2.66, 0xe59032)
+    if (higher) return
+  } else if (pier) {
     // Let both spans rotate about a narrow axle. A broad cap under the
     // rails would cut through the first sleepers when the span falls.
     if (left) s.tube(vec(x, -0.23, a.z - 10), vec(x, -0.23, a.z), 0.16, 0.16, dark, 10)
@@ -207,7 +220,7 @@ export function pylon(s: Shape, l: Level, a: Point) {
     const tip = a.z + side * 1.05
     s.box(x, -0.34, tip, 1.84, 0.33, 1.47, dark)
     s.box(x, -0.12, tip, 1.64, 0.24, 1.21, 0x343b3e)
-    if (l.anchors.some((p) => p.x === x && p.z === a.z && p.y >= 12)) return
+    if (higher) return
   } else {
     s.box(x, y - 0.34, a.z, 1.84, 0.33, 1.84, dark)
     s.box(x, y - 0.12, a.z, 1.64, 0.24, 1.62, 0x343b3e)
@@ -220,6 +233,23 @@ export function pylon(s: Shape, l: Level, a: Point) {
     if (!side) return
     s.beam(vec(x, y - 4.25, z), vec(x, y - 1.83, z - side * 4.15), 0.77, 1.14, pale)
     s.box(x, y - 1.37, a.z + side, 1.84, 1.42, 2.2, gray)
+    if (l.stock.hydraulic && y >= 20) {
+      // Outboard hoist housings and warning stripes sit clear of the arms.
+      s.box(x, y + 0.35, z, 2.72, 1.3, 2.82, 0x354854)
+      s.box(x, y + 1, z, 2.86, 0.21, 2.98, 0xe99a36)
+      s.cylinder(x, y + 1.31, z, 0.31, 0.47, 0xffd469, 8)
+      for (const dir of [-1, 1]) {
+        const face = z + 1.42 * dir
+        for (let i = -1; i <= 1; i++)
+          s.beam(
+            vec(x + i * 0.76 - 0.22, y - 0.08, face),
+            vec(x + i * 0.76 + 0.22, y + 0.79, face),
+            0.34,
+            0.05,
+            0xffbc47,
+          )
+      }
+    }
   }
   // Embed the entire footing in the sloping island. Taking only the
   // elevation at the centre leaves the corners suspended over the rock.
@@ -232,7 +262,7 @@ export function pylon(s: Shape, l: Level, a: Point) {
     s.box(x, foot - depth / 2, z, size, depth + 0.21, size, 0x746e64)
   } else if (portal && bankX(l, x, z) !== x) {
     const dir = x === 0 ? -1 : 1
-    s.box(x + dir * 1.02, -2.13, z, 4.36, 4.7, size, 0x837b6e)
+    s.box(x + dir * 1.02, foot - 2.13, z, 4.36, 4.7, size, 0x837b6e)
   }
   if (h <= 1.2) {
     s.box(x, y - 0.89, z, size, 0.82, size, pale)

@@ -83,15 +83,20 @@ export class Library {
               shortcuts: restoreKeys(settings.shortcuts),
             },
           }
-          // A profile created before Branch Lines has no record for the
-          // first new site. Check before the map populates empty records.
-          const next = campaign[chapterSize]
-          if (
-            this.data.last === chapterSize - 1 &&
-            !this.data.records['campaign/' + next.id + '/' + next.version] &&
-            this.completed(this.data.last, 'classic')
-          )
-            this.data.last = chapterSize
+          // A save at a former campaign finale can continue directly in
+          // the expansion. Keep bookmarks on revisits and in the other mode.
+          for (const rules of ['classic', 'clearance'] as const) {
+            const field = rules === 'classic' ? 'last' : 'clearanceLast'
+            const index = this.data[field]
+            if (index === undefined || ![chapterSize, 4 * chapterSize].includes(index + 1)) continue
+            const next = campaign[index + 1]
+            if (
+              next &&
+              this.completed(index, rules) &&
+              !this.data.records[recordKey(next, 'campaign', rules)]
+            )
+              this.data[field] = index + 1
+          }
         }
       }
     } catch {

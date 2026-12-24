@@ -3,8 +3,9 @@ import { clamp, round, type Level, type Point } from './model'
 
 // Render mesh, ray contacts, builder and sculpting tools share the same triangular height field.
 export const cellSize = 5
+export const bankHeight = (l: Level, x: number) => l.banks?.[x <= 0 ? 0 : 1] ?? 0
 export const sample = (l: Level, x: number, z: number) =>
-  l.heights[x + ',' + z] ?? (x > 0 && x < l.span ? -60 : 0)
+  l.heights[x + ',' + z] ?? (x > 0 && x < l.span ? -60 : bankHeight(l, x))
 export function elevation(l: Level, x: number, z: number, normal?: Vector3) {
   const x0 = Math.floor(x / 5) * 5,
     z0 = Math.floor(z / 5) * 5,

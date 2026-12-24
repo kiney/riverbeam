@@ -23,6 +23,7 @@ import {
   unlimited,
 } from './model'
 import { buried } from './terrain'
+import { followsRoad } from './alignment'
 
 export interface Pen {
   mat: Material
@@ -207,7 +208,7 @@ class Transaction {
     if (a === b) this.fail('Move at least 5 m from the start')
     const road =
       (m === 'iron' || m === 'steel') &&
-      (pen.road === 'on' || (pen.road === 'auto' && pen.mirror && Math.abs(a.y) < 1 && Math.abs(b.y) < 1))
+      (pen.road === 'on' || (pen.road === 'auto' && pen.mirror && followsRoad(this.level, a, b)))
     const mirror = pen.mirror && pen.back !== pen.front
     if (road && (!mirror || pen.front - pen.back !== 10 || a.z !== pen.front || b.z !== pen.front))
       this.fail('Roads need a mirrored 10 m lane')

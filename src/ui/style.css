@@ -570,7 +570,7 @@ button.start {
   height: 1.28em;
 }
 .menu-action:hover:not(:disabled) {
-  transform: translateX(4px);
+  box-shadow: inset 3px 0 var(--gold);
   color: var(--gold);
   background: #10233188;
 }
@@ -600,7 +600,7 @@ button.start {
 }
 .chapters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 7px;
   margin-bottom: clamp(12px, 2.2vh, 22px);
   padding: 5px;
@@ -609,18 +609,27 @@ button.start {
   background: #04162273;
 }
 .chapters button {
-  font-size: clamp(13px, 1.16vw, 15px);
-  gap: 9px;
-  padding: 9px clamp(8px, 1vw, 16px);
-  justify-content: flex-start;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  font-size: clamp(12px, 1.25vw, 15px);
+  gap: 4px;
+  padding: 8px clamp(7px, 0.94vw, 14px);
   color: #d3e2e5;
 }
+.chapters button b {
+  grid-column: 1/-1;
+}
 .chapters button span {
-  font-size: 0.9em;
+  font-size: 0.85em;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }
 .chapters small {
+  display: flex;
+  align-items: center;
+  height: 17px;
   margin-left: auto;
   color: var(--muted);
 }
@@ -696,17 +705,17 @@ button.start {
   background: var(--mint);
   color: var(--ink);
 }
-@media (max-width: 1030px) {
-  .chapters button {
-    gap: 6px;
-  }
-  .chapters button span {
-    display: none;
-  }
-}
-@media (max-width: 850px) {
+@media (max-width: 920px) {
   .chapters {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .chapters button {
+    display: flex;
+    justify-content: flex-start;
+    gap: 7px;
+  }
+  .chapters small {
+    order: 1;
   }
 }
 .empty {
@@ -1404,6 +1413,11 @@ button.start {
   font-size: 12px;
   color: var(--muted);
 }
+.route-stop {
+  margin: 4px 0 4px 36px;
+  color: var(--gold);
+  font-weight: 650;
+}
 .metrics b {
   display: block;
   color: white;
@@ -1854,7 +1868,7 @@ summary {
     bottom: 40px;
   }
   .level-intro {
-    margin: 15px 0;
+    margin: 12px 0;
   }
   .level-intro h2 {
     font-size: 28px;

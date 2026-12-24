@@ -278,7 +278,7 @@ test('the first express obstruction is real, stops the win and survives slow rep
   assert.equal(high.collision, undefined)
 })
 
-test('all 24 clearance designs meet their savings target and clear traffic at three dispatch times', () => {
+test('all clearance designs meet their savings target and clear traffic at three dispatch times', () => {
   for (const i of campaign.keys()) {
     const { l, d } = reference(i, 'clearance')
     assert.ok(bill(d).cost <= l.target!, l.name)

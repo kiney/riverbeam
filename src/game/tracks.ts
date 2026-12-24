@@ -1,5 +1,6 @@
 import { copy, erase, paste, type Rules } from '../core/build'
 import { byId, clamp, key, type Design, type Level } from '../core/model'
+import { bankHeight } from '../core/terrain'
 
 export type Track = 'both' | 'front' | 'back'
 
@@ -18,7 +19,7 @@ export function trackCenter(l: Level) {
     if (
       [0, l.span].every((x) =>
         [c - 10, c, c + 10].every((depth) =>
-          l.anchors.some((n) => n.z === depth && n.x === x && n.y === 0),
+          l.anchors.some((n) => n.z === depth && n.x === x && n.y === bankHeight(l, x)),
         ),
       )
     )

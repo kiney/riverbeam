@@ -272,7 +272,7 @@ export class Controls {
         const v = l.groups[w.vehicle]
         if (!v) return
         if (remove && v.points.length > 2) v.points.splice(w.waypoint, 1)
-        else if (!remove) v.points[w.waypoint] = p
+        else if (!remove) Object.assign(v.points[w.waypoint], p)
       } else {
         const index = l.decor.findIndex((obj) => dist(obj, p) < 4)
         if (remove) {

@@ -1,11 +1,12 @@
 import { byId, rail, type Design, type Group, type Level, type Point } from '../core/model'
+import { roadGuides } from '../core/alignment'
 import { arid, palettes } from '../view/sky'
 import { random } from '../view/geometry'
 
 // Miniature illustrations of the site. The only bridge geometry we draw on
 // a card comes from the current player's saved draft in this mode.
 const hex = (v: number) => '#' + v.toString(16).padStart(6, '0')
-function engine(g: Group) {
+function engine(g: Group, height: number) {
   const train = rail(g.type)
   const paint =
     g.type === 'express'
@@ -38,7 +39,7 @@ function engine(g: Group) {
         `<circle cx="${x}" r="2.55" fill="#18252e"/><circle cx="${x}" r="1.2" fill="#a2aab0" stroke="none"/>`,
     )
     .join('')
-  return `<g transform="translate(${g.heading === 0 ? 8 : 312} 80) scale(${g.heading === 0 ? 1 : -1} 1)" fill="${paint}" stroke="#192e36" stroke-width="1.1" stroke-linejoin="round">${shape}${tires}</g>`
+  return `<g transform="translate(${g.heading === 0 ? 8 : 312} ${height - 5}) scale(${g.heading === 0 ? 1 : -1} 1)" fill="${paint}" stroke="#192e36" stroke-width="1.1" stroke-linejoin="round">${shape}${tires}</g>`
 }
 
 function ship(x: number, water: number) {
@@ -52,7 +53,7 @@ function ship(x: number, water: number) {
   </g>`
 }
 
-function backdrop(l: Level, index: number, water: number) {
+function backdrop(l: Level, index: number, water: number, banks: number[]) {
   const pal = palettes[l.biome],
     r = random(index * 9323 + 1769)
   const dry = arid(l.biome),
@@ -99,10 +100,12 @@ function backdrop(l: Level, index: number, water: number) {
         foliage += `<path fill="${color}" transform="translate(${x} 85) scale(${px} ${h})" d="M0 -1L.76 -.42 .46 -.46 1 -.21 .65 -.21 1.22 0H-1.22L-.65 -.21 -1 -.21 -.46 -.46 -.76 -.42Z"/>`
       }
     }
-    const transform = dir === 1 ? '' : 'translate(320) scale(-1 1)'
+    const height = banks[dir === 1 ? 0 : 1]
+    const transform =
+      'translate(0 ' + (height - 85) + ') ' + (dir === 1 ? '' : 'translate(320) scale(-1 1)')
     trees += `<g transform="${transform}">${foliage}</g>`
     scree += `<g transform="${transform}">
-      <path fill="${hex(pal.stone)}" d="M0 85H62L67 97L66 104L79 112L86 140H0Z"/>
+      <path fill="${hex(pal.stone)}" d="M0 85H62L67 97L66 104L79 112L86 140V200H0Z"/>
       <path fill="${hex(pal.rock)}" d="M3 88L17 108L28 88ZM28 88L42 112L49 105L46 88ZM49 109L62 122L57 98ZM66 104L79 112L76 136Z"/>
       <path fill="#132c35" opacity=".34" d="M0 88L17 108L26 142H0ZM21 111L28 88L42 112L43 138ZM46 88L52 108L62 88ZM59 122L66 105L71 134Z"/>
       <path d="M0 86H60" stroke="${hex(pal.grass)}" stroke-width="6"/><path d="M0 84H62" stroke="#313d49" stroke-width="4"/>
@@ -132,7 +135,19 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   const nodes = draft?.nodes ?? l.anchors
   const scale = Math.min(200 / l.span, 52 / Math.max(1, ...nodes.map((n) => n.y)))
   const below = Math.min(scale, 25 / Math.max(1, ...nodes.map((n) => -n.y)))
-  const y = (p: Point) => Math.round(85 - p.y * (p.y < 0 ? below : scale))
+  const y = (p: Pick<Point, 'y'>) => Math.round(85 - p.y * (p.y < 0 ? below : scale))
+  const banks = (l.banks ?? [0, 0]).map((h) => y({ y: h }))
+  const route = roadGuides(l)
+    .map(({ a, b }) => 'M' + x(a) + ' ' + y(a) + 'L' + x(b) + ' ' + y(b))
+    .join('')
+  const lifts = l.groups
+    .flatMap((g) => g.points)
+    .map((p) => {
+      if (p.event?.type !== 'lift') return ''
+      const dir = p.event.to > p.y ? -1 : 1
+      return `<path d="M${x(p)} ${y(p)}V${y({ y: p.event.to })}m-4 ${-dir * 4}l4 ${dir * 4}l4 ${-dir * 4}" stroke="#ffb951" stroke-width="2.6" fill="none"/>`
+    })
+    .join('')
   let geometry = '',
     anchors = ''
   if (draft?.edges.length) {
@@ -148,18 +163,21 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   for (const a of l.anchors) {
     if (a.z <= 0) continue
     if ((a.x > 0 && a.x < l.span) || a.y > 0) {
-      const base = a.x > 0 && a.x < l.span ? 120 : 85
+      const base = a.x > 0 && a.x < l.span ? 120 : banks[a.x === 0 ? 0 : 1]
       anchors += `<path d="M${x(a)} ${base}V${y(a)}" stroke="#d4c3a9" stroke-width="5"/><path d="M${x(a) - 3} ${base}V${y(a)}" stroke="#5d5153" stroke-width="2"/>`
     }
     anchors += `<rect x="${x(a) - 3.5}" y="${y(a) - 3.5}" width="7" height="7" rx="1" stroke="#14272c" stroke-width="2" fill="#ffb951"/>`
   }
   const traffic = l.groups
     .filter((g, i) => g.type === 'ship' || l.groups.findIndex((h) => g.heading === h.heading) === i)
-    .map((g) => (g.type === 'ship' ? ship(x(g.points[0]), water) : engine(g)))
+    .map((g) =>
+      g.type === 'ship' ? ship(x(g.points[0]), water) : engine(g, banks[g.heading === 0 ? 0 : 1]),
+    )
     .join('')
   return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    ${backdrop(l, index, water)}
-    <path d="M64 85H256" stroke="white" opacity=".6" stroke-width="1.5" stroke-dasharray="4 4"/>
+    ${backdrop(l, index, water, banks)}
+    <path d="${route}" stroke="white" opacity=".6" stroke-width="1.5" stroke-dasharray="4 4"/>
+    ${lifts}
     ${traffic}
     <g fill="none" stroke="#522f27" stroke-width="4" stroke-linejoin="round">${geometry}</g>
     <g fill="none" stroke="#ff9b52" stroke-width="2">${geometry}</g>${anchors}</svg>`

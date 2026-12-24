@@ -10,9 +10,11 @@ import {
   vehicleSpecs,
   type Level,
   type Point,
+  type Waypoint,
 } from './model'
 import { baseLevel, land, pair, traffic } from './levels'
-import { elevation } from './terrain'
+import { bankHeight, elevation } from './terrain'
+import { hasLift } from './alignment'
 import { History } from './build'
 
 export function newLevel(span = 60) {
@@ -37,10 +39,20 @@ export function resizeLevel(l: Level, span: number) {
   l.span = span
 }
 export function addRoute(l: Level) {
-  l.groups.push(land('train', -45, l.span + 45))
+  const g = land('train', -45, l.span + 45)
+  for (const p of g.points) p.y = bankHeight(l, p.x)
+  l.groups.push(g)
   const phase = l.phases.find((p) => p.type === 'traffic')
   if (phase?.type === 'traffic') phase.groups.push(l.groups.length - 1)
   else if (l.phases.length < 32) l.phases.push(traffic(l.groups.length - 1))
+}
+export function setBank(l: Level, side: 0 | 1, height: number) {
+  const banks = (l.banks ??= [0, 0])
+  const old = banks[side]
+  for (const p of [...l.anchors, ...l.groups.filter((g) => g.type !== 'ship').flatMap((g) => g.points)]) {
+    if ((side ? p.x >= l.span : p.x <= 0) && p.y === old) p.y = height
+  }
+  banks[side] = height
 }
 export function removeRoute(l: Level, index: number) {
   l.groups.splice(index, 1)
@@ -84,7 +96,7 @@ export function inspect(l: Level) {
   if (
     l.decor.some((a) => !position(a)) ||
     l.anchors.some((a) => !position(a)) ||
-    l.groups.some((g) => g.points.some((p) => !position(p)))
+    l.groups.some((g) => g.points.some((p) => !waypoint(p)))
   )
     errors.push('Move the affected route or anchor back within the map.')
   if (Object.keys(l.heights).length > 30000) errors.push('Limit terrain changes to 30,000 grid points.')
@@ -94,6 +106,15 @@ export function inspect(l: Level) {
       warnings.push('Phase ' + (i + 1) + ' has no vehicles and will be skipped.')
     if (p.type === 'traffic') {
       const used = p.groups.map((k) => l.groups[k])
+      const lifts = used.filter((g) => g && hasLift(g))
+      if (lifts.length > 1) errors.push('Put routes with lift stops in separate traffic phases.')
+      for (const g of lifts)
+        for (const { event } of g.points) {
+          if (event?.type !== 'lift') continue
+          if (open === (event.drive === 'open'))
+            warnings.push('Phase ' + (i + 1) + ' asks the lift to ' + event.drive + ' again.')
+          open = event.drive === 'open'
+        }
       if (
         used.some((g, j) =>
           used.some((v, k) => k < j && v?.points[0] && g?.points[0] && dist(v.points[0], g.points[0]) < 4),
@@ -112,6 +133,16 @@ export function inspect(l: Level) {
   })
   for (const [i, g] of l.groups.entries()) {
     const name = vehicleSpecs[g.type].name + ' ' + (i + 1)
+    if (g.points.some((p, j) => p.event && (j === 0 || j === g.points.length - 1 || g.type === 'ship')))
+      errors.push('Choose an intermediate land waypoint for a lift or tremor.')
+    for (const [j, p] of g.points.entries()) {
+      if (p.event?.type !== 'lift') continue
+      if (Math.abs(p.event.to - p.y) < 2.5) errors.push('Separate lift stops by at least 2.5 m vertically.')
+      const prev = g.points[j - 1]
+      if (prev && Math.hypot(p.x - prev.x, p.z - prev.z) < 5)
+        errors.push('Leave at least 5 m to approach the lift.')
+      if (!l.stock.hydraulic) warnings.push('Enable hydraulics to operate the lift.')
+    }
     if (!l.phases.some((p) => p.type === 'traffic' && p.groups.includes(i)))
       warnings.push(name + ' has no phase.')
     const [a, b] = g.points
@@ -147,6 +178,15 @@ const num = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
 const int = (v: unknown, lo: number, hi: number) => Number.isInteger(v) && num(v, lo, hi)
 const position = (p: Point) => p && num(p.x, -800, 1200) && num(p.y, -120, 180) && num(p.z, -500, 500)
+function waypoint(p: Waypoint) {
+  if (!position(p)) return false
+  const e = p.event
+  return (
+    e === undefined ||
+    (e?.type === 'quake' && int(e.strength, 0, 7)) ||
+    (e?.type === 'lift' && (e.drive === 'open' || e.drive === 'close') && num(e.to, -120, 180))
+  )
+}
 const str = (v: unknown, max: number) => typeof v === 'string' && v.length <= max
 const list = <T>(a: T[], n: number, test: (v: T) => boolean) =>
   Array.isArray(a) && a.length <= n && a.every(test)
@@ -168,6 +208,7 @@ export function readLevel(raw: string): Level {
       biomes.includes(l.biome) &&
       int(l.span, 10, 400) &&
       l.span % 5 === 0 &&
+      (l.banks === undefined || (list(l.banks, 2, (v) => num(v, -40, 120)) && l.banks.length === 2)) &&
       int(l.budget, 0, 1000000) &&
       num(l.water, -100, 60) &&
       num(l.wind, -30, 30) &&
@@ -191,7 +232,7 @@ export function readLevel(raw: string): Level {
           Object.hasOwn(vehicleSpecs, g.type) &&
           int(g.heading, 0, 3) &&
           list(g.wagons, 12, (v) => rail(g.type) && int(v, 10000, 500000)) &&
-          list(g.points, 80, position) &&
+          list(g.points, 80, waypoint) &&
           g.points.length >= 2,
       ) &&
       list(
@@ -235,6 +276,7 @@ function playableData(l: Level) {
     l.water,
     l.current,
     l.wind,
+    l.banks,
     l.heights,
     l.stock,
     l.budget,
@@ -285,4 +327,5 @@ export class Workshop extends History<Level> {
     this.decor = Math.min(this.decor, this.value.decor.length - 1)
   }
 }
-export const resetAnchors = (l: Level) => (l.anchors = [...pair(0), ...pair(l.span)])
+export const resetAnchors = (l: Level) =>
+  (l.anchors = [...pair(0, bankHeight(l, 0)), ...pair(l.span, bankHeight(l, l.span))])

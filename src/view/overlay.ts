@@ -13,7 +13,8 @@ import {
   type Point,
 } from '../core/model'
 import { routeName } from '../core/levels'
-import { elevation } from '../core/terrain'
+import { departure, roadGuides } from '../core/alignment'
+import { bankHeight, elevation } from '../core/terrain'
 import type { Game } from '../game/game'
 import { splitPreview } from '../game/diagnosis'
 import { lineDistance } from '../game/blueprint'
@@ -330,8 +331,42 @@ export class Overlay {
       ctx.stroke()
     }
     ctx.restore()
-    const [a, b] = visible.reduce((u, v) => (u[0].y + u[1].y < v[0].y + v[1].y ? u : v))
-    this.label({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, 'Ship clearance', '#a4e5fd', 0, -16)
+    const [a, b, c] = visible.reduce((u, v) => (u[0].y + u[1].y < v[0].y + v[1].y ? u : v))
+    // On a fixed high crossing the deck runs just above the outline.
+    const underRoad = roadGuides(level).some(({ a, b }) => a.x <= x && x <= b.x && Math.min(a.y, b.y) > top)
+    const offset = underRoad ? (c.y - b.y) / 2 : -16
+    this.label({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, 'Ship clearance', '#a4e5fd', 0, offset)
+  }
+  private stops(l: Level, z: number) {
+    const project = (p: Point) => this.lens.project({ ...p, z })
+    const stops = l.groups.flatMap((g) => g.points.filter((p) => p.event))
+    const marked = new Set<number>()
+    for (const p of stops) {
+      if (marked.has(p.x)) continue
+      marked.add(p.x)
+      const a = project(p)
+      if (!a.visible || a.x < 0 || a.x > innerWidth) continue
+      if (p.event?.type === 'quake') {
+        this.line(a, { x: a.x, y: a.y - 40 }, gold, 1.8, [4, 4])
+        this.label(a, 'Quake', gold, 0, -52, dark, 12)
+        continue
+      }
+      const b = project(departure(p))
+      if (!b.visible) continue
+      const both = stops.some((q) => q.x === p.x && q.y !== p.y)
+      for (const v of [a, b]) this.line({ x: v.x - 13, y: v.y }, { x: v.x + 13, y: v.y }, gold, 2.4)
+      this.arrow(a, b, gold, 2.6)
+      if (both) this.arrow(b, a, gold, 2.6)
+      this.label(
+        a.y > b.y ? a : b,
+        'Lift · ' + metric(Math.abs(p.y - departure(p).y)),
+        gold,
+        0,
+        24,
+        dark,
+        12,
+      )
+    }
   }
   private plan() {
     const { builder: b, level: l } = this.game
@@ -381,9 +416,16 @@ export class Overlay {
     }
     if (l.anchors.some((n) => n.y < l.water))
       this.line(project(point(0, l.water, b.z)), project(point(l.span, l.water, b.z)), '#72d3ed', 2, [9, 8])
-    const left = project(point(0, 0, b.z)),
-      right = project(point(l.span, 0, b.z))
-    this.line(left, right, '#fff6dc99', 1.7, [5, 8])
+    const left = project(point(0, bankHeight(l, 0), b.z)),
+      right = project(point(l.span, bankHeight(l, l.span), b.z))
+    const lines = new Set<string>()
+    for (const { a, b: end } of roadGuides(l)) {
+      const id = [a.x, a.y, end.x, end.y].join(',')
+      if (lines.has(id)) continue
+      lines.add(id)
+      this.line(project({ ...a, z: b.z }), project({ ...end, z: b.z }), '#fff6dcc7', 1.8, [5, 8])
+    }
+    this.stops(l, b.z)
     if (lens.side && l.groups[0] && left.x > 115 && right.x < innerWidth - 108) {
       const route =
         b.track && b.track !== 'both' ? l.groups.find((g) => g.points[0]?.z === b.z - 5) : l.groups[0]
@@ -397,13 +439,27 @@ export class Overlay {
       else this.flag({ x: g.x + 36 * dir, y: g.y })
     }
     if (lens.side && right.x - left.x > 95 && left.x > -10 && right.x < innerWidth + 10) {
-      const y = left.y + Math.min(89, innerHeight * 0.118)
-      ctx.save()
-      ctx.globalAlpha = 0.85
-      this.line({ x: left.x, y }, { x: right.x, y }, '#f0fbffb0', 1)
-      for (const p of [left, right]) this.line({ x: p.x, y: y - 6 }, { x: p.x, y: y + 6 }, '#f0fbffb0', 1.5)
-      this.label({ x: (left.x + right.x) / 2, y }, l.span + ' m', light, 0, 0, '#1a333d', 12)
-      ctx.restore()
+      const base = Math.max(left.y, right.y)
+      const limit = innerHeight - (innerHeight <= 740 ? 148 : 164)
+      const low = d.nodes.reduce((v, n) => Math.min(v, n.y), 0)
+      const y = Math.min(
+        limit,
+        Math.max(base + Math.min(89, innerHeight * 0.118), project(point(0, low, b.z)).y + 26),
+      )
+      if (y > base + 42) {
+        const middle = (left.x + right.x) / 2
+        const obstructed = d.nodes.some((n) => {
+          const p = project(n)
+          return Math.abs(p.x - middle) < 40 && p.y >= y - 24
+        })
+        ctx.save()
+        ctx.globalAlpha = 0.85
+        this.line({ x: left.x, y }, { x: right.x, y }, '#f0fbffb0', 1)
+        for (const p of [left, right])
+          this.line({ x: p.x, y: y - 6 }, { x: p.x, y: y + 6 }, '#f0fbffb0', 1.5)
+        this.label({ x: middle + (obstructed ? 68 : 0), y }, l.span + ' m', light, 0, 0, '#1a333d', 12)
+        ctx.restore()
+      }
     }
     for (const ship of l.groups)
       if (ship.type === 'ship' && ship.points.length) this.shipGuide(ship.points[0].x)
@@ -663,7 +719,7 @@ export class Overlay {
         )
       }
     }
-    if (sim.current?.type === 'close')
+    if (sim.current?.type === 'close' || sim.lift?.convoy.lift?.drive === 'close')
       for (const s of sim.bridge.splits) {
         const a = project(s.left),
           b = project(s.right)
@@ -674,8 +730,17 @@ export class Overlay {
       right = 0
     for (const c of sim.traffic)
       if (!c.finished) {
-        const p = project(c.targets[c.index])
-        if (p.visible) this.flag(p)
+        const target = c.targets[c.index],
+          event = c.group.points[c.index].event
+        const p = project(target)
+        if (event?.type === 'lift') {
+          const end = project(point(target.x, event.to, target.z))
+          if (end.visible && l.follow < 0) {
+            this.line({ x: end.x - 19, y: end.y }, { x: end.x + 19, y: end.y }, gold, 2.5, [6, 4])
+            if (!c.parked && p.visible) this.arrow(p, end, gold, 2)
+          }
+        } else if (p.visible && event?.type === 'quake') this.label(p, 'Quake', gold, 0, -45)
+        else if (p.visible) this.flag(p)
         const lead = project(c.lead.center)
         const hidden =
           !lead.visible || lead.x < 5 || lead.x > innerWidth - 5 || lead.y < 0 || lead.y > innerHeight
@@ -698,7 +763,7 @@ export class Overlay {
             13,
           )
         }
-        if (sim.stalled)
+        if (sim.stalled && !c.parked)
           this.label(
             project(c.lead.center),
             'Goal ' + metric(c.remaining) + ' · ' + c.lead.contacts + ' wheel contacts',
@@ -723,7 +788,10 @@ export class Overlay {
         const active = w.vehicle === i
         const color = active ? aqua : light
         for (let j = 1; j < g.points.length; j++) {
-          this.arrow(project(g.points[j - 1]), project(g.points[j]), color, active ? 2.5 : 1.5)
+          const previous = g.points[j - 1]
+          if (previous.event?.type === 'lift')
+            this.arrow(project(previous), project(departure(previous)), gold, 3)
+          this.arrow(project(departure(previous)), project(g.points[j]), color, active ? 2.5 : 1.5)
         }
         g.points.forEach((v, j) => {
           const p = project(v)
@@ -733,7 +801,15 @@ export class Overlay {
           ctx.fill()
           if (w.section === 'vehicles' && active && j === w.waypoint) this.ring(p, gold, 11)
           if (!j || w.section === 'vehicles')
-            this.label(p, j ? 'P' + j : propertiesLabel(g.type, i), color, 0, -27)
+            this.label(
+              p,
+              j
+                ? 'P' + j + (v.event?.type === 'lift' ? ' · Lift' : v.event ? ' · Quake' : '')
+                : propertiesLabel(g.type, i),
+              color,
+              0,
+              -27,
+            )
         })
       }
     }

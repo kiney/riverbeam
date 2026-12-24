@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 as V } from 'three'
 import { clamp, lerp, type Level, type Point } from '../core/model'
+import { departure, roadGuides } from '../core/alignment'
 import type { Section } from '../core/author'
 import { terrainHit } from '../core/terrain'
 import type { Vehicle } from '../physics/vehicles'
@@ -40,8 +41,13 @@ export class Lens {
     return copyView(this.view)
   }
   setup(l: Level, mode: 'build' | 'test' | 'edit', reserveBelow = false): View {
-    const top = Math.max(0, ...l.anchors.map((a) => a.y))
-    const bottom = Math.min(0, ...l.anchors.map((a) => a.y))
+    const heights = [
+      ...(l.banks ?? [0, 0]),
+      ...l.anchors.map((a) => a.y),
+      ...roadGuides(l).flatMap(({ a, b }) => [a.y, b.y]),
+    ]
+    const top = Math.max(...heights)
+    const bottom = Math.min(...heights)
     const left = Math.min(0, ...l.anchors.map((a) => a.x))
     const right = Math.max(l.span, ...l.anchors.map((a) => a.x))
     const near = l.anchors.length ? Math.max(...l.anchors.map((a) => a.z)) : 5
@@ -70,13 +76,13 @@ export class Lens {
         yaw: 0.26,
         perspective: 0.35,
       }
-    if (reserveBelow) {
-      // Clearance builds often put their truss under the driving surface.
-      // Fit both a lower chord and high peaks between the actual toolbars.
-      const upper = Math.max(top, Math.min(20, l.span / 2))
-      const lower = Math.min(bottom, -Math.min(15, l.span / 3))
-      const header = this.height <= 740 ? 82 : 94
-      const footer = this.height <= 740 ? 144 : 160
+    // Keep the anchors between the toolbars. Clearance also needs room for
+    // a lower chord. Allow for the second row only near the side controls.
+    const upper = reserveBelow ? Math.max(top, Math.min(20, l.span / 2)) : top
+    const lower = reserveBelow ? Math.min(bottom, -Math.min(15, l.span / 3)) : bottom
+    const compact = this.height <= 740
+    const footer = compact ? 144 : 160
+    const fit = (header: number) => {
       const free = Math.max(0.45, 1 - (header + footer) / this.height)
       h = Math.max(h, (upper - lower) / free)
       center.y = clamp(
@@ -85,6 +91,18 @@ export class Lens {
         lower + (0.5 - footer / this.height) * h,
       )
     }
+    fit(compact ? 82 : 94)
+    const scale = this.height / h
+    let header = 0
+    for (const a of l.anchors) {
+      const x = this.width / 2 + (a.x - center.x) * scale
+      const side = x > this.width - (reserveBelow ? 242 : 196)
+      const tracks = x < 280 && depth >= 20
+      if (!side && !tracks) continue
+      const space = (compact ? 136 : 154) + (reserveBelow && side ? 30 : tracks ? 16 : 0)
+      header = Math.max(header, space - (upper - a.y) * scale)
+    }
+    if (header > 0) fit(header)
     return { focus: center, height: h, pitch: 0, yaw: 0, perspective: 0 }
   }
   editorView(l: Level, section: Section) {
@@ -95,8 +113,9 @@ export class Lens {
     if (section === 'anchors') {
       const xa = Math.min(0, ...l.anchors.map((a) => a.x)),
         xb = Math.max(l.span, ...l.anchors.map((a) => a.x))
-      const ya = Math.min(0, ...l.anchors.map((a) => a.y)),
-        yb = Math.max(0, ...l.anchors.map((a) => a.y))
+      const heights = [...(l.banks ?? [0, 0]), ...l.anchors.map((a) => a.y)]
+      const ya = Math.min(...heights),
+        yb = Math.max(...heights)
       target.focus.set((xa + xb) / 2, (ya + yb) / 2, target.focus.z)
       target.height = Math.max(65, (yb - ya + 20) * 1.44, (xb - xa + 26) / aspect)
     } else if (section === 'vehicles' || section === 'phases') {
@@ -106,7 +125,7 @@ export class Lens {
         const start = g.points[0]
         if (!start) return []
         return [
-          ...g.points,
+          ...g.points.flatMap((p) => [p, departure(p)]),
           vec()
             .copy(start)
             .addScaledVector(vec(Math.cos(angle), 0, Math.sin(angle)), -tail),

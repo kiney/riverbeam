@@ -1,5 +1,15 @@
 import { Box3, Vector3 as V } from 'three'
-import { byId, clamp, rail, type Design, type Edge, type Level, type Point } from '../core/model'
+import { departure } from '../core/alignment'
+import {
+  byId,
+  clamp,
+  rail,
+  vehicleSpecs,
+  type Design,
+  type Edge,
+  type Level,
+  type Point,
+} from '../core/model'
 import { memberSections, profiles, routeOffset, type LandVehicle } from '../core/profiles'
 import { SegmentQuery } from '../core/segment'
 import type { Simulation } from '../physics/simulation'
@@ -67,6 +77,7 @@ export class Passage {
     target: V,
     wagons: number,
     span: number,
+    public liftHeight = 0,
   ) {
     this.length = this.end = this.forward.subVectors(target, origin).length()
     this.forward.normalize()
@@ -74,7 +85,13 @@ export class Passage {
     this.up.crossVectors(this.side, this.forward).normalize()
     // Limit the drawing to the bridge on straight through routes. The
     // intersection test still covers the approaches and trailing wagons.
-    if (Math.abs(this.forward.x) > 1e-6) {
+    if (liftHeight) {
+      // During a stop the same vehicle moves vertically. Keep its heading
+      // and sweep each body section between the two stopping heights.
+      this.length = 0
+      this.start = -vehicleSpecs[type].length / 2 - 12 * wagons
+      this.end = vehicleSpecs[type].length / 2
+    } else if (Math.abs(this.forward.x) > 1e-6) {
       const a = -origin.x / this.forward.x
       const b = (span - origin.x) / this.forward.x
       const lo = clamp(Math.min(a, b), 0, this.length)
@@ -87,6 +104,7 @@ export class Passage {
     const add = (vehicle: LandVehicle, first: number, last: number) => {
       for (const shape of profiles[vehicle]) {
         const box = shape.clone()
+        box.max.y += liftHeight
         box.min.x += first
         box.max.x += last
         if (rail(vehicle)) box.translate(new V(0, ride(vehicle), 0))
@@ -149,12 +167,28 @@ export class ClearancePlan {
       const g = level.groups[i]
       if (!g || g.type === 'ship') continue
       const offset = routeOffset(g)
-      const points = g.points.map((p) => new V().copy(p).add(offset))
-      for (let j = 1; j < points.length; j++) {
-        const a = points[j - 1],
-          b = points[j]
+      for (let j = 1; j < g.points.length; j++) {
+        const target = g.points[j]
+        const a = new V().copy(departure(g.points[j - 1])).add(offset),
+          b = new V().copy(target).add(offset)
         if (Math.hypot(a.x - b.x, a.z - b.z) < 1e-6) continue
         this.paths.push(new Passage(i, g.type, a, b, g.wagons.length, level.span))
+        if (target.event?.type === 'lift') {
+          const low = b.clone()
+          low.y = Math.min(target.y, target.event.to)
+          const facing = new V(b.x - a.x, 0, b.z - a.z).add(low)
+          this.paths.push(
+            new Passage(
+              i,
+              g.type,
+              low,
+              facing,
+              g.wagons.length,
+              level.span,
+              Math.abs(target.event.to - target.y),
+            ),
+          )
+        }
       }
     }
   }
@@ -197,6 +231,8 @@ export class ClearancePlan {
     ]
     const distance = (path: Passage) => {
       const { x, y, z } = path.local(impact.point)
+      if (path.liftHeight)
+        return Math.hypot(x - clamp(x, path.start, path.end), y - clamp(y, 0, path.liftHeight), z)
       return Math.hypot(x - clamp(x, 0, path.length), y, z)
     }
     const path = this.paths.filter((p) => p.group === group).sort((a, b) => distance(a) - distance(b))[0]

@@ -48,6 +48,7 @@ export class Vehicle {
   travel = 0
   steer = 0
   contacts = 0
+  deckContacts = 0
   onRail: boolean
   specs: (typeof vehicleSpecs)[keyof typeof vehicleSpecs]
   constructor(
@@ -93,6 +94,7 @@ export class Vehicle {
   }
   propel(gas: number, steering: number, last: boolean, l: Level, road: Surface[], brake = false) {
     this.contacts = 0
+    this.deckContacts = 0
     const { A, V: top, base, track, height } = this.specs
     this.steer = steering * 0.6
     if (this.type === 'ship') {
@@ -118,11 +120,17 @@ export class Vehicle {
         .addScaledVector(this.rear, ((i < 2 ? -1 : 1) * base) / 2 - (this.type === 'truck' ? 0.25 : 0))
         .addScaledVector(this.side, ((i % 2 === 0 ? -1 : 1) * track) / 2)
       tire.sample(this.points, wheel)
+      let onDeck = false
       for (const deck of road) {
         if (!deck.active) continue
         const t = intersect(deck, wheel, ray, n)
-        if (t < 1) this.touch(i, t, deck)
+        if (t < 1) {
+          this.touch(i, t, deck)
+          onDeck = true
+        }
       }
+      // A wheel on a seam may hit two deck faces.
+      if (onDeck) this.deckContacts++
       const t = terrainHit(l, wheel, ray, n)
       if (t < 1) this.touch(i, t)
     }
@@ -163,6 +171,22 @@ export class Convoy extends Network {
   targets: V[] = []
   index = 0
   remaining = Infinity
+  parked = false
+  get lift() {
+    const event = this.group.points[this.index]?.event
+    return event?.type === 'lift' ? event : undefined
+  }
+  get floor() {
+    return this.lead.center.y - this.lead.specs.height / 2 - (this.lead.onRail ? 0.25 : 0.2)
+  }
+  onPlatform(y: number) {
+    return this.remaining <= 2 && this.lead.deckContacts === 4 && Math.abs(this.floor - y) < 0.6
+  }
+  release() {
+    this.parked = false
+    this.index++
+    this.remaining = Infinity
+  }
   get lead() {
     return this.bodies[0]
   }
@@ -208,12 +232,14 @@ export class Convoy extends Network {
     const lead = this.lead
     for (const v of this.bodies) v.surroundings(l)
     let steering = 0,
-      gas = 0
+      gas = 0,
+      brake = false
     if (!this.finished) {
       D.subVectors(lead.center, this.targets[this.index])
       D.y = 0
       this.remaining = D.length()
-      if (this.remaining < 5) {
+      const event = this.group.points[this.index].event
+      if (event?.type !== 'lift' && this.remaining < (event?.type === 'quake' ? 1 : 5)) {
         this.index++
         if (!this.finished)
           this.remaining = Math.hypot(
@@ -227,8 +253,28 @@ export class Convoy extends Network {
         (this.remaining > 40 || this.index >= this.targets.length - 1 ? 1 : 0.5 + this.remaining / 80) -
           0.5 * Math.abs(steering),
       )
+      if (this.lift) {
+        // Slow the wheels on approach. The vehicle stays in the ordinary
+        // contact solve throughout the stop, including the hydraulic stroke.
+        const speed = lead.points.reduce((sum, p) => sum - p.v.dot(lead.rear), 0) / 8
+        const target = Math.sqrt(Math.max(0, this.remaining - 0.35)) * (lead.onRail ? 0.073 : 0.051)
+        if (this.remaining < 1 && Math.abs(speed) < 0.05 && this.onPlatform(this.targets[this.index].y))
+          this.parked = true
+        if (this.parked || speed > target) {
+          gas = 0
+          brake = true
+        }
+        if (this.parked) steering = 0
+      }
     }
-    lead.propel(driver?.gas ?? gas, driver?.steering ?? steering, false, l, structure.decks, driver?.brake)
+    lead.propel(
+      driver?.gas ?? gas,
+      driver?.steering ?? steering,
+      false,
+      l,
+      structure.decks,
+      driver?.brake ?? brake,
+    )
     for (let i = 1; i < this.bodies.length; i++)
       this.bodies[i].propel(0, 0, i === this.bodies.length - 1, l, structure.decks)
   }

@@ -1,4 +1,5 @@
 import { clamp, type Level } from '../core/model'
+import { bankHeight } from '../core/terrain'
 import { mix, random, Shape, tint, vec } from './geometry'
 import { pine } from './props'
 import { arid, palettes } from './sky'
@@ -40,7 +41,7 @@ export function distantValley(l: Level, zStart: number, menu: boolean, initialBe
           ? Math.max(0, -zStart - 10) *
             0.16 *
             (0.55 + 0.45 * Math.sin((x - initialBend) * 0.06 + zStart * 0.09))
-          : 0
+          : bankHeight(l, sign === 1 ? l.span : 0)
         row.push(vec(x, shoulder + approach * (1 - blend), z + (d ? r(-1.2, 1.2) : 0)))
       }
       const rim = row.at(-1)!

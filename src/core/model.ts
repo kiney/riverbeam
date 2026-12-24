@@ -148,9 +148,12 @@ export const vehicleSpecs = {
 }
 export type VehicleType = Exclude<keyof typeof vehicleSpecs, 'wagon'>
 export const rail = (t: VehicleType | 'wagon') => ['train', 'freight', 'express', 'wagon'].includes(t)
+export type Waypoint = Point & {
+  event?: { type: 'lift'; drive: 'open' | 'close'; to: number } | { type: 'quake'; strength: number }
+}
 export interface Group {
   type: VehicleType
-  points: Point[]
+  points: Waypoint[]
   wagons: number[]
   // Horizontal rotation in quarter turns, clockwise from +X towards +Z.
   heading: number
@@ -198,6 +201,8 @@ export interface Level {
   anchors: Point[]
   groups: Group[]
   phases: Phase[]
+  // Default ground elevation on the west and east approaches.
+  banks?: [number, number]
   // Sparse world-space samples at multiples of 5 m. Unmodified terrain is a gorge.
   heights: Record<string, number>
   bands?: [number, number, number, number]

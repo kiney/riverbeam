@@ -1,5 +1,5 @@
 import type { Level } from '../core/model'
-import { elevation } from '../core/terrain'
+import { bankHeight, elevation } from '../core/terrain'
 import { Shape, mix, random, tint, vec } from './geometry'
 import { pine, type Rand } from './props'
 import { arid, type Palette } from './sky'
@@ -37,10 +37,11 @@ export function verge(
 ) {
   const r = random(x * 719 + z * 7919 + 1911)
   const railColor = 0x9ca7a9
+  const y = bankHeight(l, x)
   for (let offset = 4; offset < 68; offset += 5) {
     const px = x + dir * offset,
       pz = z + side * 5.52
-    if (elevation(l, px, pz) !== 0) continue
+    if (elevation(l, px, pz) !== y) continue
     if (rail) {
       // Timber trackside marker with a diagonal high-visibility band.
       if (offset % 10 === 4) {
@@ -53,7 +54,7 @@ export function verge(
       s.box(px, 1.02, pz, 0.215, 0.31, 0.25, 0x393d3d)
       s.box(px, 1.07, pz, 0.24, 0.09, 0.2, 0xff963b)
       s.box(px, 0.1, pz, 0.27, 0.24, 0.32, 0x5d635f)
-      if (offset < 24 && elevation(l, px + 5 * dir, pz) === 0) {
+      if (offset < 24 && elevation(l, px + 5 * dir, pz) === y) {
         s.box(px + dir * 2.5, 0.64, pz - side * 0.125, 5, 0.284, 0.095, railColor)
         for (const y of [0.52, 0.76]) s.box(px + dir * 2.5, y, pz - side * 0.183, 5, 0.054, 0.072, 0x78838b)
       }
@@ -61,7 +62,7 @@ export function verge(
     for (let j = 0; j < 13; j++) {
       const dx = px + r(-2.28, 2.28),
         dz = z + side * r(5.03, 5.9)
-      if (elevation(l, dx, dz) !== 0) continue
+      if (elevation(l, dx, dz) !== y) continue
       const w = r(0.045, 0.24)
       s.tri(
         vec(dx - w, 0.022, dz),
@@ -71,7 +72,7 @@ export function verge(
       )
     }
   }
-  if (rail && side < 0 && elevation(l, x + dir * 8, z - 6.8) === 0) signal(s, x + dir * 8, 0, z - 6.8, dir)
+  if (rail && side < 0 && elevation(l, x + dir * 8, z - 6.8) === y) signal(s, x + dir * 8, 0, z - 6.8, dir)
 }
 
 // Continue a simplified road or track to the fog horizon. The extension
@@ -99,6 +100,7 @@ export function foothills(s: Shape, l: Level, pal: Palette, extent: number, widt
   const snow = l.biome === 'Alpine'
   for (const sign of [-1, 1]) {
     const bank = sign === 1 ? l.span : 0
+    const level = bankHeight(l, bank)
     for (const side of [-1, 1]) {
       const hill = (d: number, t: number) => {
         const lift = Math.min(1, Math.max(0, (d - extent) / 57)) * Math.min(1, Math.max(0, (t - 5) / 46))
@@ -122,7 +124,7 @@ export function foothills(s: Shape, l: Level, pal: Palette, extent: number, widt
         const row = []
         for (let i = 0; i <= 12; i++) {
           const t = i * 13
-          const v = vec(bank + sign * d, hill(d, t) - 0.25, (t + width) * side)
+          const v = vec(bank + sign * d, level + hill(d, t) - 0.25, (t + width) * side)
           row.push(v)
           if (i && last.length) {
             const base = tint(mix(pal.grass, dry ? pal.rock : pal.forest, 0.55), r(0.76, 1.06))
@@ -136,8 +138,8 @@ export function foothills(s: Shape, l: Level, pal: Palette, extent: number, widt
           t = r(2, 80)
         const x = bank + sign * d,
           z = side * (width + t)
-        const base = soil(d, t) - 0.6
-        if (d > extent || elevation(l, x, z) === 0)
+        const base = level + soil(d, t) - 0.6
+        if (d > extent || elevation(l, x, z) === level)
           pine(s, r, x, base, z, r(6, 23) * (dry ? 0.46 : 1), pal, 0, snow)
       }
     }

@@ -41,6 +41,12 @@ export const clearanceHints: Record<string, Record<number, string>> = {
   lastlight: {
     2: 'Split at 70 m. Keep the lifting trusses below the deck and leave a gap between them. Watch the lock under the first locomotive.',
   },
+  bascule: {
+    2: 'Split at X 30. Push from below at X 15. A shallow brace 7.5 m below the west leaf clears the truck and swings past the hull.',
+  },
+  lockkeeper: {
+    2: 'Split at X 30 and 70. Try three panels of 10, 20 and 10 m between them, with a truss just 5 m below the road. Pull at X 40 and 60.',
+  },
 }
 
 export function modeButton(g: Game) {
@@ -143,7 +149,7 @@ function inspector(g: Game) {
   const path = hit?.path ?? paths[i]
   if (!path)
     return `<div class="profile-body"><p>Only ships are scheduled. Use the channel guide to plan your opening.</p>${switchToClassic}</div>`
-  const name = vehicleSpecs[hit?.vehicle ?? path.type].name
+  const name = vehicleSpecs[hit?.vehicle ?? path.type].name + (path.liftHeight ? ' · Lift' : '')
   const profile = hit?.observed ? bodyEnvelope(hit.vehicle) : path.profile
   const p = hit?.at ?? path.world((path.start + path.end) / 2, 0, 0)
   return `<div class="profile-body">
@@ -156,7 +162,7 @@ function inspector(g: Game) {
     ${section(path, profile, hit)}
     <div class="row profile-size"><span>${icon('ArrowUp', 14)} ${metric(profile.top)} high</span><span>${icon('ArrowRight', 14)} ${metric(profile.halfWidth * 2)} wide</span></div>
     ${hit ? `<b class="risk-name">${icon('TriangleAlert', 15)} ${partName(g.builder.value, hit.edge)} · Z ${metric(p.z)}</b>` : '<b class="mint">No static obstructions</b>'}
-    <p>${hit?.observed ? 'End view at impact · ' + (hit.observed.tick / 50).toFixed(2) + ' s. The marker shows where contact began.' : 'End view at rest. Test for sag and sway under load.'}</p>
+    <p>${hit?.observed ? 'End view at impact · ' + (hit.observed.tick / 50).toFixed(2) + ' s. The marker shows where contact began.' : path.liftHeight ? 'Includes ' + metric(path.liftHeight) + ' of vertical travel. Allow room for sway.' : 'End view at rest. Test for sag and sway under load.'}</p>
     <div class="row profile-actions">${hit ? button('remove-risk:' + hit.edge.id, 'Remove', 'Trash2', 'soft', false, 'Remove only this member · Undo to restore') : ''}
     ${switchToClassic}</div>
     </div>`

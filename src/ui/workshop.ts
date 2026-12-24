@@ -5,6 +5,7 @@ import {
   removeRoute,
   resetAnchors,
   resizeLevel,
+  setBank,
   useTemplate,
   type Section,
 } from '../core/author'
@@ -25,6 +26,7 @@ import {
   type VehicleType,
 } from '../core/model'
 import { routeName, traffic } from '../core/levels'
+import { departure } from '../core/alignment'
 
 import type { Game } from '../game/game'
 import { button, escape, field, heading, icon, money, select, toggle, tool, type Icon } from './bits'
@@ -88,6 +90,7 @@ function controls(g: Game) {
     case 'terrain':
       return `
       <h3>Sculpt terrain</h3><p>Drag on the ground to paint. Each stroke is one undo step. Pan with the middle button.</p>
+      <div class="row">${numberField('bank.0', 'West bank (m)', l.banks?.[0] ?? 0, -40, 120, 2.5)}${numberField('bank.1', 'East bank (m)', l.banks?.[1] ?? 0, -40, 120, 2.5)}</div>
       ${select('w.brush', 'Brush', w.brush, [
         ['raise', 'Raise'],
         ['lower', 'Lower'],
@@ -121,6 +124,7 @@ function controls(g: Game) {
       ${button('bank-anchors', 'Restore bank anchors', 'RotateCcw', 'soft')}`
     case 'vehicles': {
       const v = l.groups[w.vehicle]
+      const event = v?.points[w.waypoint]?.event
       return `<div class="row"><h3 class="grow">Traffic</h3>${button('add-route', 'Add', 'Plus', 'soft', l.groups.length >= 16)}</div>
         ${
           v
@@ -147,7 +151,9 @@ function controls(g: Game) {
               'wagon.' + i,
               'Wagon ' + (i + 1),
               m,
-              [150000, 200000, 250000, 400000].map((v) => [v, v.toLocaleString('en-US')]),
+              [...new Set([150000, 200000, 250000, 400000, m])]
+                .sort((a, b) => a - b)
+                .map((v) => [v, v.toLocaleString('en-US')]),
             ),
           )
           .join('')}`
@@ -162,6 +168,26 @@ function controls(g: Game) {
           v.points.map((p, i) => [i, (i ? 'P' + i : 'Start') + ' · ' + p.x + ', ' + p.y + ', ' + p.z]),
         )}
         ${coords('point', v.points[w.waypoint])}
+        ${
+          event || (v.type !== 'ship' && w.waypoint > 0 && w.waypoint < v.points.length - 1)
+            ? select('event', 'At this point', event?.type ?? 'none', [
+                ['none', 'Drive through'],
+                ['lift', 'Hydraulic stop'],
+                ['quake', 'Trigger earthquake'],
+              ])
+            : ''
+        }
+        ${
+          event?.type === 'lift'
+            ? `<div class="row">${select('drive', 'Hydraulics', event.drive, [
+                ['open', 'Open'],
+                ['close', 'Close'],
+              ])}${numberField('landing', 'Exit height (m)', event.to, -120, 180, 0.5)}</div>
+             <p>The driver stops on the deck. All arms move together, then the driver continues at the exit height.</p>`
+            : event?.type === 'quake'
+              ? numberField('shock', 'Strength', event.strength + 1, 1, 8)
+              : ''
+        }
         <div class="row">${button('point+', 'Add point', 'Plus', 'soft', v.points.length >= 80)}${tool('point-', 'Trash2', 'Remove point', false, v.points.length <= 2)}</div>
         ${button('remove-route', 'Remove group', 'Trash2', 'soft')}`
             : '<p>Add a vehicle, then choose its route.</p>'
@@ -295,6 +321,13 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       w.update((l) => {
         const route = l.groups[v]
         route.points.reverse()
+        for (const p of route.points)
+          if (p.event?.type === 'lift') {
+            const entry = p.y
+            p.y = p.event.to
+            p.event.to = entry
+            p.event.drive = p.event.drive === 'open' ? 'close' : 'open'
+          }
         route.heading = (route.heading + 2) % 4
         w.waypoint = 0
       })
@@ -331,7 +364,7 @@ export function authorAction(g: Game, id: string, i: number, j: number) {
       w.update((l) => {
         const a = l.groups[v].points,
           idx = w.waypoint,
-          p = a[idx],
+          p = departure(a[idx]),
           next = a[idx + 1]
         if (next) a.splice(idx + 1, 0, point((p.x + next.x) / 2, (p.y + next.y) / 2, (p.z + next.z) / 2))
         else {
@@ -457,6 +490,9 @@ export function authorChange(g: Game, name: string, value: string) {
       case 'span':
         resizeLevel(l, round(n, 5))
         break
+      case 'bank':
+        setBank(l, k === '0' ? 0 : 1, round(n, 2.5))
+        break
       case 'biome':
         l.biome = value as Level['biome']
         break
@@ -469,6 +505,22 @@ export function authorChange(g: Game, name: string, value: string) {
       case 'point':
         route.points[w.waypoint][k as keyof Point] = n
         break
+      case 'event': {
+        const p = route.points[w.waypoint]
+        if (value === 'lift') p.event = { type: 'lift', drive: 'open', to: p.y + (p.y <= 170 ? 10 : -10) }
+        else if (value === 'quake') p.event = { type: 'quake', strength: 1 }
+        else delete p.event
+        break
+      }
+      case 'drive':
+      case 'landing':
+      case 'shock': {
+        const e = route.points[w.waypoint].event
+        if (e?.type === 'lift' && field === 'drive') e.drive = value === 'open' ? 'open' : 'close'
+        if (e?.type === 'lift' && field === 'landing') e.to = n
+        if (e?.type === 'quake' && field === 'shock') e.strength = n - 1
+        break
+      }
       case 'vehicle': {
         const wasShip = route.type === 'ship'
         route.type = value as VehicleType
@@ -478,7 +530,7 @@ export function authorChange(g: Game, name: string, value: string) {
           route.points = [point(l.span / 2, l.water, 70), point(l.span / 2, l.water, -70)]
         } else if (wasShip) {
           route.heading = 0
-          route.points = [point(-45), point(l.span + 45)]
+          route.points = [point(-45, l.banks?.[0]), point(l.span + 45, l.banks?.[1])]
         }
         break
       }

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { campaign } from '../src/core/levels'
+import { campaign, chapters } from '../src/core/levels'
 import { reference } from '../tests/fixtures'
 
 const click = (p: Page, action: string) =>
@@ -172,7 +172,7 @@ test('a Clearance player can keep the bridge on Crossing 07 and unlock 08 in Cla
   await expect(page.locator('.title-button')).toContainText(campaign[7].name)
   await page.reload()
   await click(page, 'campaign')
-  await expect(page.locator('.level-intro')).toContainText('7 / 24 complete')
+  await expect(page.locator('.level-intro')).toContainText('7 / ' + campaign.length + ' complete')
   await expect(page.locator('[data-action="level:7"]')).toBeEnabled()
   await expect(page.locator('[data-action="level:8"]')).toBeDisabled()
   await enable(page)
@@ -384,8 +384,8 @@ test('mixed campaign results count each crossing once and show the source of eac
   await quick(page)
   await expect(page.locator('.won [data-action="next"]')).toHaveText('Finish campaign')
   await click(page, 'next')
-  await expect(page.locator('.finish')).toContainText('All 24 crossings')
-  await expect(page.locator('.chapter-results .versions .row')).toHaveCount(24)
+  await expect(page.locator('.finish')).toContainText('All ' + campaign.length + ' crossings')
+  await expect(page.locator('.chapter-results .versions .row')).toHaveCount(campaign.length)
   await expect(page.locator('.chapter-results')).toContainText('Short Gorge · Classic')
   await expect(page.locator('.chapter-results')).toContainText('Extra Freight · Clearance')
   await expect(page.locator('.chapter-results')).not.toContainText('$0')
@@ -407,7 +407,7 @@ test('open Classic crossings allow out-of-order challenges without an early camp
   )
   await enable(page)
   await click(page, 'campaign')
-  await click(page, 'chapter:3')
+  await click(page, 'chapter:' + (chapters.length - 1))
   await expect(page.locator('.level-grid .passed')).toHaveCount(1)
   await expect(page.locator('.level-card').last()).toContainText('Classic')
   await click(page, 'level:' + last)
@@ -415,6 +415,6 @@ test('open Classic crossings allow out-of-order challenges without an early camp
   await quick(page)
   await expect(page.locator('.won [data-action="next"]')).toHaveText('Campaign map')
   await click(page, 'next')
-  await expect(page.locator('.level-intro')).toContainText('1 / 24 complete')
+  await expect(page.locator('.level-intro')).toContainText('1 / ' + campaign.length + ' complete')
   await expect(page.locator('.finish')).toHaveCount(0)
 })

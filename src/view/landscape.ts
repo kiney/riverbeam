@@ -1,6 +1,6 @@
 import { type BufferGeometry, DirectionalLight, Fog, HemisphereLight, Scene, type Group } from 'three'
 import { clamp, rail, type Level } from '../core/model'
-import { elevation, sample } from '../core/terrain'
+import { bankHeight, elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
 import { birch, pine, prop, tracks } from './props'
 import { distantValley } from './valley'
@@ -161,21 +161,22 @@ export class Landscape {
           for (let i = 0; i < 165; i++) {
             const x = (sign === 1 ? l.span : 0) + sign * outer(2, extent),
               zz = z + dir * outer(1, 145)
-            pine(shape, outer, x, -0.5, zz, outer(6, 19) * (dry ? 0.53 : 1), pal, 0, snow)
+            pine(shape, outer, x, bankHeight(l, x) - 0.5, zz, outer(6, 19) * (dry ? 0.53 : 1), pal, 0, snow)
           }
       }
       for (const sign of [-1, 1]) {
         const x = (sign === 1 ? l.span : 0) + sign * extent
+        const height = bankHeight(l, x)
         for (const [shape, a, b] of [
           [back, minZ, -width],
           [left, -width, width],
           [front, width, extentZ],
         ] as const) {
           shape.quad(
-            vec(x, 0, a),
-            vec(x, 0, b),
-            vec(x + sign * extentZ, 0, b),
-            vec(x + sign * extentZ, 0, a),
+            vec(x, height, a),
+            vec(x, height, b),
+            vec(x + sign * extentZ, height, b),
+            vec(x + sign * extentZ, height, a),
             pal.grass,
           )
         }
@@ -185,7 +186,7 @@ export class Landscape {
     for (const sign of [-1, 1]) {
       const x = sign === 1 ? l.span : 0
       for (let z = minZ; z < maxZ; z += 5) {
-        if (sample(l, x, z) !== 0 || sample(l, x - sign * 5, z) > -40) continue
+        if (sample(l, x, z) !== bankHeight(l, x) || sample(l, x - sign * 5, z) > -40) continue
         const near = z >= width,
           shape = near ? front : z < -width ? back : left
         if (!menu) {
@@ -291,15 +292,20 @@ export class Landscape {
         }
       }
     }
-    const hardware = new Shape()
-    for (const [z, isRail] of lanes)
-      for (const right of [false, true]) {
+    // Each approach is modelled in its own local road plane. The asphalt,
+    // bearings, guard rails and signal heads all share the same elevation.
+    for (const right of [false, true]) {
+      const hardware = new Shape()
+      const x = right ? l.span : 0,
+        m = right ? 1 : -1,
+        height = bankHeight(l, x)
+      for (const [z, isRail] of lanes) {
         const start = right ? l.span : -extent,
           end = right ? l.span + extent : 0
         if (!menu) approach(hardware, right ? end : start, right ? 1 : -1, z, isRail)
         let run = start
         for (let x = start; x <= end; x += 5) {
-          const flat = elevation(l, x, z) === 0 && elevation(l, x + 5, z) === 0
+          const flat = elevation(l, x, z) === height && elevation(l, x + 5, z) === height
           if (!flat || x === end) {
             if (x > run) {
               const a = run === l.span ? run + 0.62 : run,
@@ -310,9 +316,7 @@ export class Landscape {
             run = x + 5
           }
         }
-        const x = right ? l.span : 0,
-          m = right ? 1 : -1
-        if (elevation(l, x, z) === 0) {
+        if (elevation(l, x, z) === height) {
           if (!lanes.has(z - 10)) {
             let outer = z
             while (lanes.has(outer + 10)) outer += 10
@@ -324,6 +328,9 @@ export class Landscape {
           }
         }
       }
+      if (hardware.xyz.length) hardware.mesh(this.props, { finish: 'grit' }).position.y = height
+    }
+    const hardware = new Shape()
     for (const a of l.anchors) pylon(hardware, l, a)
     // Break the silhouette of island tips only outside the deck corridor.
     for (const x of new Set(l.anchors.map((a) => a.x))) {
@@ -362,7 +369,13 @@ export class Landscape {
           : l.biome === 'Autumn'
             ? 'Windmill'
             : 'Cabin'
-      prop(back, r, { x: l.span + 13, y: 0, z: -14, size: 1.1, kind, angle: -0.45 }, pal, snow)
+      prop(
+        back,
+        r,
+        { x: l.span + 13, y: elevation(l, l.span + 13, -14), z: -14, size: 1.1, kind, angle: -0.45 },
+        pal,
+        snow,
+      )
     }
     if (!menu) {
       const cut = new Shape()
@@ -386,9 +399,9 @@ export class Landscape {
           last = p
         }
         prev[strata.length - 1] = last!
-        if (y === 0 && x % 10 === 0 && (x < -10 || x > l.span + 10)) {
-          cut.rock(x, -6, z + 1, r(6, 14), r(6, 10), r(2, 5), tint(pal.rock, r(0.62, 0.85)), r, 6)
-          cut.rock(x + 3, -19, z + 1, r(6, 14), r(12, 21), r(2, 6), tint(pal.stone, r(0.6, 0.95)), r, 6)
+        if (y === bankHeight(l, x) && x % 10 === 0 && (x < -10 || x > l.span + 10)) {
+          cut.rock(x, y - 6, z + 1, r(6, 14), r(6, 10), r(2, 5), tint(pal.rock, r(0.62, 0.85)), r, 6)
+          cut.rock(x + 3, y - 19, z + 1, r(6, 14), r(12, 21), r(2, 6), tint(pal.stone, r(0.6, 0.95)), r, 6)
         }
       }
       cut.mesh(this.section, { cast: false, finish: 'rock' })

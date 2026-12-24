@@ -10,6 +10,7 @@ import {
   vehicleSpecs,
 } from '../core/model'
 import { allowance } from '../core/build'
+import { hasLift } from '../core/alignment'
 import type { Ruleset } from '../core/profiles'
 import type { Game } from '../game/game'
 import { matchTrack, trackCenter, trackInfo, type Track } from '../game/tracks'
@@ -68,8 +69,23 @@ export function home(g: Game) {
   </div>`
 }
 function siteLabel(l: Level) {
+  if (l.groups.some(hasLift))
+    return (
+      icon('ArrowUp', 17) +
+      (l.groups.some((g) => g.points.filter((p) => p.event?.type === 'lift').length > 1)
+        ? ' Two lifts'
+        : l.groups.some((g) => rail(g.type))
+          ? ' Rail lift'
+          : ' Vehicle lift')
+    )
   const ships = l.groups.filter((g) => g.type === 'ship').length
+  if (ships && !l.stock.hydraulic) return icon('Ship', 17) + ' Fixed channel'
   if (ships) return icon('Ship', 17) + (ships > 1 ? ' Twin drawbridge' : ' Drawbridge')
+  if (l.groups.some((g) => g.points.some((p) => p.event?.type === 'quake')))
+    return icon('Activity', 17) + ' Quake in transit'
+  if (l.banks) return icon('Mountain', 17) + ' Steep grade'
+  if (l.groups.length > 1 && l.groups.every((g) => g.heading === l.groups[0].heading))
+    return icon('TrainFront', 17) + ' Convoy'
   if (trackCenter(l) !== undefined)
     return icon('TrainFront', 17) + (l.groups.every((g) => rail(g.type)) ? ' Two tracks' : ' Road & rail')
   if (l.phases.some((p) => p.type === 'quake')) return icon('Activity', 17) + ' Earthquake'
@@ -104,7 +120,7 @@ export function levels(g: Game) {
           : !g.library.unlocked(first)
             ? icon('LockKeyhole', 15)
             : complete + ' / ' + chapterSize
-      return `<button data-action="chapter:${i}" ${g.chapter === i ? 'aria-current="page"' : ''}><span>${number(i + 1)}</span> ${title}<small>${progress}</small></button>`
+      return `<button data-action="chapter:${i}" ${g.chapter === i ? 'aria-current="page"' : ''}><span>${number(i + 1)}</span><small>${progress}</small><b>${title}</b></button>`
     })
     .join('')
   return `<div class="screen shade"><div class="catalog">
@@ -195,8 +211,10 @@ function hint(g: Game) {
   }
   if (lesson)
     return `<div class="lesson dock"><div class="row"><span class="step">${lesson.step}/6</span><b class="grow">${lesson.title}</b>${lesson.restore ? button('reset', 'Reset tools', undefined, 'text') : lesson.restart ? button('restart-guide', 'Restart', undefined, 'text') : ''}${button('skip-guide', 'Skip', undefined, 'text')}</div><p>${lesson.body}</p></div>`
-  if (g.intro && !g.sim)
-    return `<div class="lesson dock"><div class="row"><b class="grow">${vehicle(l.groups[0])} ${icon('ArrowRight', 17)} ${l.span} m</b>${tool('dismiss', 'X', 'Got it')}</div><p>${escape(notes[campaign.indexOf(l)] ?? l.brief)}</p></div>`
+  if (g.intro && !g.sim) {
+    const first = l.groups[0]
+    return `<div class="lesson dock"><div class="row"><b class="grow">${vehicle(first)} ${icon(first.heading === 2 ? 'ArrowLeft' : 'ArrowRight', 17)} ${l.span} m</b>${tool('dismiss', 'X', 'Got it')}</div><p>${escape(notes[campaign.indexOf(l)] ?? l.brief)}</p></div>`
+  }
   return ''
 }
 
@@ -324,10 +342,30 @@ export function phaseLabel(g: Game) {
   if (p.type === 'open') return 'Opening'
   if (p.type === 'close') return 'Closing'
   if (p.type === 'quake') return 'Earthquake'
+  if (s.lift) {
+    const c = s.lift.convoy
+    return c.lift!.to > c.targets[c.index].y ? 'Lifting vehicle' : 'Lowering vehicle'
+  }
   if (p.type !== 'traffic') return 'Testing'
   const vehicles = p.groups.map((i) => g.level.groups[i].type)
   if (vehicles.length === 1) return vehicleSpecs[vehicles[0]].name
   return vehicles.length + (vehicles.every(rail) ? ' trains' : ' vehicles')
+}
+function waitingFor(g: Game) {
+  const s = g.sim!
+  if (s.manual) return 'Phases are held in Experiments'
+  if (s.current?.type === 'close' || (s.lift?.convoy.lift?.drive === 'close' && s.bridge.splits.length))
+    return 'Waiting for the marked joint to lock'
+  if (s.lift) {
+    if (!s.bridge.links.some((l) => l.kind === 'hydraulic' && !l.broken))
+      return 'The lift needs working hydraulic arms'
+    if (!s.lift.powered) return 'Check the lift sequence. The arms are already in position.'
+    return 'Keep the vehicle on the platform and align it at Y ' + s.lift.convoy.lift!.to + ' m'
+  }
+  const arriving = s.traffic.find((c) => c.lift)
+  if (arriving)
+    return 'The driver needs a level deck at the lift stop · Y ' + arriving.targets[arriving.index].y + ' m'
+  return 'Waiting for traffic to reach the next flag'
 }
 function test(g: Game) {
   const s = g.sim!,
@@ -356,7 +394,11 @@ function test(g: Game) {
     button('peak', 'Peak', undefined, g.load === 'peak' ? 'active' : '')
   return `<div class="row test-tools">
     <div class="dock time-control row">${controls}<b>${t.paused ? 'Paused' : (t.rate === 0.25 ? '¼' : t.rate) + '×'}</b><i></i><span id="time">0.00 s</span></div>
-    <div class="dock stats"><span class="eyebrow">${s.phase ? 'Phase ' + Math.min(g.level.phases.length, s.phase) + ' / ' + g.level.phases.length : 'Bridge test'}</span><b id="phase-name">${phaseLabel(g)}</b><small id="distance"></small>${!s.won && (s.driver || s.manual) ? '<small class="mint">' + [s.driver && 'Driving', s.manual && 'Phases held'].filter(Boolean).join(' · ') + '</small>' : ''}</div>
+    <div class="dock stats">
+      <span class="eyebrow">${s.phase ? 'Phase ' + Math.min(g.level.phases.length, s.phase) + ' / ' + g.level.phases.length : 'Bridge test'}<span id="traffic-quake" hidden> · Quake</span></span>
+      <b id="phase-name">${phaseLabel(g)}</b><small id="distance"></small>
+      ${!s.won && (s.driver || s.manual) ? '<small class="mint">' + [s.driver && 'Driving', s.manual && 'Phases held'].filter(Boolean).join(' · ') + '</small>' : ''}
+    </div>
     <div class="dock loads"><div class="row"><span class="grow">Stress</span><b id="maximum">0%</b></div><div class="row segment">${view}</div></div>
     </div>
     ${g.load !== 'off' ? '<div class="legend dock row"><b></b> Compression <i></i> Tension</div>' : ''}
@@ -370,7 +412,7 @@ function test(g: Game) {
       ${(g.record.failed ?? 0) > 1 && !g.tutorial && g.hint < 0 ? button('hint', 'Show a hint', 'Lightbulb', 'text') : ''}</div>`
         : ''
     }
-    ${s.stalled && s.current?.type !== 'quake' ? '<div class="dock stalled">' + (s.manual ? 'Phases are held in Experiments' : s.current?.type === 'close' ? 'Waiting for the marked joint to lock' : 'Waiting for traffic to reach the next flag') + '</div>' : ''}
+    ${s.stalled && s.current?.type !== 'quake' ? '<div class="dock stalled">' + waitingFor(g) + '</div>' : ''}
     ${g.mode === 'sandbox' && g.lab ? lab(g) : ''}`
 }
 function lab(g: Game) {

@@ -16,6 +16,8 @@ export type EventKind =
   | 'split'
   | 'pass'
   | 'waypoint'
+  | 'board'
+  | 'depart'
   | 'quake'
   | 'skip'
 export interface SimEvent {
@@ -45,6 +47,7 @@ export class Simulation {
   pull?: { particle: Particle; target: Point }
   manualDrive?: 'open' | 'close'
   quake?: { start: number; strength: number; value: number }
+  lift?: { convoy: Convoy; start: number; powered: boolean; settled: number }
   private bestDistance = Infinity
   private members?: MemberContacts
   lastProgress = 0
@@ -91,6 +94,7 @@ export class Simulation {
       this.record('skip')
     }
     this.traffic = []
+    this.lift = undefined
     this.phase++
     this.phaseStart = this.tick
     this.lastProgress = this.tick
@@ -115,7 +119,10 @@ export class Simulation {
       }
     }
     for (const l of this.bridge.links) {
-      if (l.kind === 'hydraulic' && !l.broken && l.drive(open)) moved = true
+      if (l.kind === 'hydraulic' && !l.broken && l.drive(open)) {
+        moved = true
+        if (this.lift) this.lift.powered = true
+      }
     }
     for (const s of this.bridge.splits) s.distance = s.left.distanceTo(s.right)
     if (!moved && !open) {
@@ -127,6 +134,22 @@ export class Simulation {
     }
     if (moved) this.lastProgress = this.tick
     return !moved
+  }
+  private transfer(c: Convoy, group: number) {
+    const stop = c.lift!
+    if (!this.lift) {
+      this.lift = { convoy: c, start: this.tick, powered: false, settled: 0 }
+      this.record('board', undefined, { group, waypoint: c.index })
+    }
+    const age = this.tick - this.lift.start
+    if (age < 25 || !this.mechanism(stop.drive === 'open', age === 25) || !this.lift.powered) return
+    // Let the platform settle before the driver releases the brake.
+    if (!c.onPlatform(stop.to)) this.lift.settled = 0
+    else if (++this.lift.settled >= 15) {
+      this.record('depart', undefined, { group, waypoint: c.index })
+      this.lift = undefined
+      c.release()
+    }
   }
   step() {
     this.tick++
@@ -168,7 +191,10 @@ export class Simulation {
     for (const link of result.damage ?? []) this.record('coupler', link)
     for (let i = 0; i < this.traffic.length; i++) {
       const c = this.traffic[i]
+      if (c.parked && !this.blocked) this.transfer(c, i)
       if (indices[i] !== c.index) {
+        const event = c.group.points[indices[i]]?.event
+        if (event?.type === 'quake') this.tremor(event.strength)
         this.record('waypoint', undefined, { group: i, waypoint: indices[i] })
         this.bestDistance = Infinity
         this.lastProgress = this.tick

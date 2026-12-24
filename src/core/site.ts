@@ -6,11 +6,34 @@ export function land(type: VehicleType, start: number, end: number, z = 0, wagon
 }
 export const traffic = (...groups: number[]): Phase => ({ type: 'traffic', groups })
 export const freight = (a: number, b: number, z = 0) => land('train', a, b, z, [250000, 250000])
+export const twin = (x: number, y = 0) => [10, 0, -10].map((z) => point(x, y, z))
+export const quake = (strength: number): Phase => ({ type: 'quake', strength })
+export const sail = (x: number, z = 70, water = -6): Group => ({
+  type: 'ship',
+  points: [point(x, water, z), point(x, water, -z)],
+  heading: z > 0 ? 3 : 1,
+  wagons: [],
+})
+export const passage = (...groups: number[]): Phase[] => [
+  { type: 'open' },
+  traffic(...groups),
+  { type: 'close' },
+]
+
 // Rounded rock shelf below an island pier. The renderer uses the same
 // profile to distinguish an original flank from a sculpted grid point.
 export function shelfHeight(top: number, dx: number, z: number, width: number) {
   const r = Math.hypot(dx, Math.max(Math.abs(z) - width, 0))
   if (r <= 10) return top - r * (1.8 + r * 0.13)
+}
+export function shelf(cx: number, top: number, width = 5) {
+  const heights: Level['heights'] = {}
+  for (let x = -10; x <= 10; x += 5)
+    for (let z = -width - 10; z <= width + 10; z += 5) {
+      const y = shelfHeight(top, x, z, width)
+      if (y !== undefined) heights[cx + x + ',' + z] = y
+    }
+  return heights
 }
 
 export function baseLevel(span: number): Level {

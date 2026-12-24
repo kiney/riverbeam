@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with **24 crossings in four chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **36 crossings in six chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -47,9 +47,28 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | First Bridges | 01–06 | Build a truss, suspend a railway and open a passage for a ship. |
 | Branch Lines | 07–12 | Work with scarce materials, unequal spans, crosswinds and a road beside a railway. |
 | Mountain Division | 13–18 | Brace against tremors, carry five ore wagons and lift a bridge from overhead towers. |
-| Grand Traverse | 19–24 | Open two channels at once, span 200 m and combine freight, shipping and an earthquake in the final crossing. |
+| Grand Traverse | 19–24 | Open two channels at once, span 200 m and combine freight, shipping and an earthquake. |
+| Moving Ground | 25–30 | Climb between uneven banks, lift a van, carry trains through tremors and bring a truck down on a return trip. |
+| Outer Reaches | 31–36 | Suspend a railway from one mast, lift a 700-tonne locomotive, carry two trains over 240 m and operate twin lifts above a shipping lane. |
 
 Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
+
+If you finished *Last Light* on the previous map, *Cliff Road* is open in **Moving Ground**. Your original designs, scores and replays stay with their crossings.
+
+### Grades and vehicle lifts
+
+Follow the dashed grade with iron or steel in **Auto road**. Press **G** for the 2.5 m grid. A gold arrow marks a lift stop. Open the level briefing to see the entry height, exit height and hydraulic action at each stop.
+
+Build a level deck under the arrow. The driver brakes on the platform and starts the hydraulics. **Open** extends Push arms by half and shortens Pull arms by half. **Close** returns them to their original lengths and reconnects split joints. Every arm moves on the same command. Watch the live height during the ride. The vehicle needs support on all four wheels at the exit before it can drive on.
+
+On *Epicenter* and *The Incline*, a train triggers an earthquake when it reaches the marked point. Check **Peak** after the shock to find the members carrying the extra load.
+
+<details>
+<summary>See the train lift on <em>Ore Hoist</em> (partial solution)</summary>
+
+![A locomotive midway between the approach and the upper track on a suspended platform](docs/ore-hoist.jpg)
+
+</details>
 
 ## Clearance challenge
 
@@ -114,6 +133,8 @@ In **Sandbox**, the sliders open build rules or test experiments. Allow more mat
 
 Create a level from a blank valley or a campaign template. Edit rules, sculpt terrain, position anchors, add routes and wagons, order traffic and movement phases, and place scenery. Clicking a waypoint in the traffic controls selects it for placement. A single brush stroke is one undo operation. The editor saves drafts as you work.
 
+Set the west and east bank heights in **Terrain**. In the traffic controls, select an intermediate land waypoint and choose **Hydraulic stop** or **Trigger earthquake**. Only one route per traffic phase can control the hydraulics. That route can have several stops. To create a return trip, duplicate the route and reverse the copy. Reversing swaps the landing heights and hydraulic commands.
+
 **Build & test** checks the current revision. Finish the crossing within its budget and stock limits to enable export. Geometry, loads and rule changes require another successful test. Compatible working drafts can carry forward. Cosmetic edits preserve verification. Exported `.riverbeam.json` files carry the challenge, author, briefing and hints. Solutions, records and profile data stay on the original device. **Import level** creates an independent local copy.
 
 ## Verification
@@ -127,7 +148,7 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 24 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 36 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 

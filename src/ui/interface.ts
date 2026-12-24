@@ -132,20 +132,33 @@ export class UI {
         peak = $('#maximum'),
         distance = $('#distance')
       const broken = $('#damage-count')
+      const quake = $('#traffic-quake')
+      if (quake) quake.hidden = !s.quake || s.current?.type !== 'traffic' || s.blocked
       const phase = $('#phase-name')
-      if (phase && s.waiting) phase.textContent = phaseLabel(g)
+      if (phase) {
+        const label = phaseLabel(g)
+        if (phase.textContent !== label) phase.textContent = label
+      }
       if (broken) broken.textContent = s.breaks + ' broken'
       if (time) time.innerText = s.time.toFixed(2) + ' s'
       if (peak) peak.innerText = 'Peak ' + (s.bridge.peak * 100).toFixed(1) + '%'
       if (distance) {
         if (s.blocked) {
           distance.innerText = s.breaks ? s.breaks + (s.breaks === 1 ? ' break' : ' breaks') : 'No breaks'
+        } else if (s.lift) {
+          const c = s.lift.convoy
+          distance.innerText = 'Y ' + c.floor.toFixed(1) + ' → ' + c.lift!.to + ' m'
         } else if (s.current?.type === 'traffic') {
+          const arriving = s.traffic.find((c) => c.lift && Number.isFinite(c.remaining))
           const remaining = s.traffic
             .filter((c) => !c.finished)
             .map((c) => c.remaining)
             .filter(Number.isFinite)
-          distance.innerText = remaining.length ? metric(Math.max(...remaining)) + ' to flag' : ''
+          distance.innerText = arriving
+            ? metric(arriving.remaining) + ' to lift'
+            : remaining.length
+              ? metric(Math.max(...remaining)) + ' to flag'
+              : ''
         } else if (s.current?.type === 'open' || s.current?.type === 'close') {
           const drives = s.bridge.links.filter((l) => l.kind === 'hydraulic' && !l.broken)
           const stroke = Math.max(0, ...drives.map((l) => Math.abs(l.rest / l.length0 - 1) * 200))

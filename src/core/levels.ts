@@ -1,9 +1,17 @@
 import { point, type Group, type Level, unlimited } from './model'
 import { baseLevel, freight, land, pair, traffic } from './site'
 import { newCrossings } from './routes'
+import { frontier } from './frontier'
 export { baseLevel, land, pair, traffic } from './site'
 
-export const chapters = ['First Bridges', 'Branch Lines', 'Mountain Division', 'Grand Traverse'] as const
+export const chapters = [
+  'First Bridges',
+  'Branch Lines',
+  'Mountain Division',
+  'Grand Traverse',
+  'Moving Ground',
+  'Outer Reaches',
+] as const
 export const chapterSize = 6
 
 export const campaign: Level[] = [
@@ -115,6 +123,7 @@ export const campaign: Level[] = [
     ],
   },
   ...newCrossings,
+  ...frontier,
 ]
 export function routeName(g: Group) {
   return (

@@ -1,26 +1,5 @@
-import { point, type Group, type Level, type Phase, unlimited } from './model'
-import { baseLevel, freight, land, pair, shelfHeight, traffic } from './site'
-
-const twin = (x: number, y = 0) => [10, 0, -10].map((z) => point(x, y, z))
-const quake = (strength: number): Phase => ({ type: 'quake', strength })
-const sail = (x: number, z = 70): Group => ({
-  type: 'ship',
-  points: [point(x, -6, z), point(x, -6, -z)],
-  heading: z > 0 ? 3 : 1,
-  wagons: [],
-})
-const passage = (...groups: number[]): Phase[] => [{ type: 'open' }, traffic(...groups), { type: 'close' }]
-
-// A narrow rock shelf below a central pier, fading into the default river bed.
-function shelf(cx: number, top: number, width = 5) {
-  const heights: Level['heights'] = {}
-  for (let x = -10; x <= 10; x += 5)
-    for (let z = -width - 10; z <= width + 10; z += 5) {
-      const y = shelfHeight(top, x, z, width)
-      if (y !== undefined) heights[cx + x + ',' + z] = y
-    }
-  return heights
-}
+import { type Level, unlimited } from './model'
+import { baseLevel, freight, land, pair, passage, quake, sail, shelf, traffic, twin } from './site'
 
 export const newCrossings: Level[] = [
   // Branch Lines
