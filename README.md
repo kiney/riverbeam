@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with **36 crossings in six chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **42 crossings in seven chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -50,10 +50,11 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Grand Traverse | 19–24 | Open two channels at once, span 200 m and combine freight, shipping and an earthquake. |
 | Moving Ground | 25–30 | Climb between uneven banks, lift a van, carry trains through tremors and bring a truck down on a return trip. |
 | Outer Reaches | 31–36 | Suspend a railway from one mast, lift a 700-tonne locomotive, carry two trains over 240 m and operate twin lifts above a shipping lane. |
+| Under Tension | 37–42 | Balance unequal spans, sling a railway from below and hang a working lift from a main cable. Try a tensegrity design in the finale. |
 
 Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
-If you finished *Last Light* on the previous map, *Cliff Road* is open in **Moving Ground**. Your original designs, scores and replays stay with their crossings.
+If you finished *The Skyway*, *Backstay* is open in **Under Tension**. Your original designs, scores and replays stay with their crossings.
 
 ### Grades and vehicle lifts
 
@@ -153,7 +154,7 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 36 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 42 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 

@@ -361,44 +361,47 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('The Catenary')
 })
-test('an original 24-site campaign resumes at Cliff Road without overwriting the other bookmark', async ({
-  page,
-}) => {
-  const records = Object.fromEntries(
-    campaign.slice(0, 24).map((level, i) => {
-      const design = reference(i).d
-      return [
-        'campaign/' + level.id + '/' + level.version,
-        {
-          draft: design,
-          best: { design, cost: bill(design).cost, solver: 1, peak: 0.6, tick: 600 },
-        },
-      ]
-    }),
-  )
-  const saved = reference(23).d
-  await page.evaluate((records) => {
-    const data = window.riverbeam.library.data
-    localStorage.setItem(
-      'riverbeam:1',
-      JSON.stringify({ ...data, records, last: 23, clearanceLast: 6, tutorial: false }),
+for (const size of [24, 36]) {
+  test(`an original ${size}-site campaign resumes in the expansion and retains the other bookmark`, async ({
+    page,
+  }) => {
+    const records = Object.fromEntries(
+      campaign.slice(0, size).map((level, i) => {
+        const design = reference(i).d
+        return [
+          'campaign/' + level.id + '/' + level.version,
+          { draft: design, best: { design, cost: bill(design).cost, solver: 1, peak: 0.6, tick: 600 } },
+        ]
+      }),
     )
-  }, records)
-  await page.reload()
-  await expect(page.locator('.start.classic')).toContainText('25 · Cliff Road')
-  await expect(page.locator('.start.clearance')).toContainText('07 · Needle Run')
-  await cmd(page, 'continue')
-  await expect(page.locator('.title-button')).toContainText('Cliff Road')
-  await cmd(page, 'pause-menu')
-  await cmd(page, 'return')
-  await expect(page.locator('.level-intro')).toContainText('24 / 36 complete')
-  await expect(page.locator('[data-action="level:25"]')).toBeDisabled()
-  await cmd(page, 'chapter:3')
-  await cmd(page, 'level:23')
-  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(saved)
-  await page.reload()
-  await expect(page.locator('.start.classic')).toContainText('24 · Last Light')
-})
+    const last = size - 1
+    const saved = reference(last).d
+    await page.evaluate(
+      ({ records, last }) => {
+        const data = window.riverbeam.library.data
+        localStorage.setItem(
+          'riverbeam:1',
+          JSON.stringify({ ...data, records, last, clearanceLast: 6, tutorial: false }),
+        )
+      },
+      { records, last },
+    )
+    await page.reload()
+    await expect(page.locator('.start.classic')).toContainText(size + 1 + ' · ' + campaign[size].name)
+    await expect(page.locator('.start.clearance')).toContainText('07 · Needle Run')
+    await cmd(page, 'continue')
+    await expect(page.locator('.title-button')).toContainText(campaign[size].name)
+    await cmd(page, 'pause-menu')
+    await cmd(page, 'return')
+    await expect(page.locator('.level-intro')).toContainText(size + ' / ' + campaign.length + ' complete')
+    await expect(page.locator(`[data-action="level:${size + 1}"]`)).toBeDisabled()
+    await cmd(page, 'chapter:' + (size / chapterSize - 1))
+    await cmd(page, 'level:' + last)
+    expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(saved)
+    await page.reload()
+    await expect(page.locator('.start.classic')).toContainText(size + ' · ' + campaign[last].name)
+  })
+}
 test('all chapters are browsable and the sandbox opens the finale directly on a compact desktop', async ({
   page,
 }) => {
@@ -410,6 +413,12 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
   await expect(page.locator('.level-card:enabled')).toHaveCount(6)
   await expect(page.locator('.level-grid')).toBeInViewport({ ratio: 1 })
   await cmd(page, 'level:' + (campaign.length - 1))
+  await expect(page.locator('.title-button')).toContainText('Floating Spires')
+  await cmd(page, 'overview')
+  await expect(page.locator('.dialog')).toContainText('tensegrity')
+  await cmd(page, 'return')
+  await cmd(page, 'chapter:5')
+  await cmd(page, 'level:35')
   await expect(page.locator('.title-button')).toContainText('The Skyway')
   await cmd(page, 'overview')
   await expect(page.locator('.dialog')).toContainText('Open · Y 0 → 10 m')

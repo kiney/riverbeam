@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 as V } from 'three'
 import { clamp, lerp, type Level, type Point } from '../core/model'
 import { departure, roadGuides } from '../core/alignment'
 import type { Section } from '../core/author'
-import { terrainHit } from '../core/terrain'
+import { bankHeight, terrainHit } from '../core/terrain'
 import type { Vehicle } from '../physics/vehicles'
 import { vec } from './geometry'
 
@@ -79,7 +79,16 @@ export class Lens {
     // Keep the anchors between the toolbars. Clearance also needs room for
     // a lower chord. Allow for the second row only near the side controls.
     const upper = reserveBelow ? Math.max(top, Math.min(20, l.span / 2)) : top
-    const lower = reserveBelow ? Math.min(bottom, -Math.min(15, l.span / 3)) : bottom
+    let lower = reserveBelow ? Math.min(bottom, -Math.min(15, l.span / 3)) : bottom
+    // At a bank without a tower the control point for a cable under
+    // the road sits twice as deep as the centre of the curve.
+    if (l.stock.main) {
+      for (const x of [0, l.span]) {
+        const bank = bankHeight(l, x)
+        if (!l.anchors.some((a) => a.x === x && a.y > bank))
+          lower = Math.min(lower, bank - Math.min(30, l.span / 4))
+      }
+    }
     const compact = this.height <= 740
     const footer = compact ? 144 : 160
     const fit = (header: number) => {

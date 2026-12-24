@@ -1,5 +1,6 @@
 import { point, type Level } from '../src/core/model'
 import type { rig } from './fixtures'
+import { tensionDesign } from './tension-fixtures'
 
 export function frontierDesign(l: Level, tools: ReturnType<typeof rig>, clearance: boolean) {
   const { b, pen, line, road, split } = tools
@@ -126,6 +127,6 @@ export function frontierDesign(l: Level, tools: ReturnType<typeof rig>, clearanc
       suspend(20, 120, 45, 30, 10)
       break
     default:
-      throw new Error('Missing reference for ' + l.id)
+      tensionDesign(l, tools)
   }
 }

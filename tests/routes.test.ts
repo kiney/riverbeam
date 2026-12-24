@@ -6,9 +6,9 @@ import { bill } from '../src/core/model'
 import { Simulation } from '../src/physics/simulation'
 import { reference } from './fixtures'
 
-test('all six chapters have unique sites, traffic, hints and complete authoring data', () => {
+test('all campaign chapters have unique sites, traffic, hints and complete authoring data', () => {
   assert.equal(campaign.length, chapters.length * chapterSize)
-  assert.equal(campaign.length, 36)
+  assert.equal(campaign.length, 42)
   for (const key of ['id', 'name'] as const)
     assert.equal(new Set(campaign.map((l) => l[key])).size, campaign.length)
   for (const l of campaign) {

@@ -88,7 +88,8 @@ export class Library {
           for (const rules of ['classic', 'clearance'] as const) {
             const field = rules === 'classic' ? 'last' : 'clearanceLast'
             const index = this.data[field]
-            if (index === undefined || ![chapterSize, 4 * chapterSize].includes(index + 1)) continue
+            if (index === undefined || ![chapterSize, 4 * chapterSize, 6 * chapterSize].includes(index + 1))
+              continue
             const next = campaign[index + 1]
             if (
               next &&
