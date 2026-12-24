@@ -4,7 +4,7 @@
 
 **Classic** preserves the original crossings, scores and timed replays. Select **Clearance → Enable clearance** to add physical collisions with bridge members. An impact by a road vehicle, locomotive or wagon fails the test. The mode keeps its own records. Reloading opens the main menu in Classic. Choose **Resume Clearance** to return to the crossing shown on the button.
 
-Thirteen Classic reference bridges have conflicts. All 48 crossings have a tested Clearance design that meets the optional savings target. On *Passing Trains* a higher truss clears the roof within budget. A truss below the deck also meets the savings target. Removing every diagonal makes this bridge collapse.
+Thirteen Classic reference bridges have conflicts. All 54 crossings have a tested Clearance design that meets the optional savings target. On *Passing Trains* a higher truss clears the roof within budget. A truss below the deck also meets the savings target. Removing every diagonal makes this bridge collapse.
 
 ## Build and inspect
 
@@ -15,6 +15,8 @@ In the campaign, **Switch to Classic** keeps you on the same crossing. The first
 Each mode tracks its own costs, variants, custom level verifications and dispatch times. **Saved designs → Copy here** copies the other mode’s latest draft. Undo restores the previous bridge. In Sandbox, enabling Clearance for the first time also copies Classic limits.
 
 The [guide](../src/game/clearance.ts) sweeps a vehicle profile along the waypoints for each scheduled route. It accounts for lane offsets, direction of travel, track height, equipment on the roof and trailing wagons. The cyan band shows the route in side view. Rotate the camera to see the profile on each track. Red diamonds mark potential strikes. A preview includes the diagonals that a mirrored stroke will add.
+
+On *Double Decker* the two bands sit 15 m apart. The lower band includes the train and all its wagons. The upper one follows the truck on its side of the road.
 
 On grades the profile tilts with the road. At a vehicle lift, the guide also covers the full vertical path between the two road heights. The **Lift** cross section includes the vehicle height and the distance the platform travels. During the test the vehicle can hit a member on the way up or down. Leave room for sideways movement as the driver brakes.
 
@@ -34,7 +36,7 @@ The first strike blocks a successful result even if the member gives way. The si
 
 ![A rail impact and the following structural failure in the test view](impact.jpg)
 
-Run `npm run report -- --clearance` to simulate all 48 Clearance designs at three dispatch times. With immediate traffic on *Passing Trains*, the original $6,507 bridge registers 24 risks. The express strikes a brace at 6.48 s. The first member breaks at 6.50 s. The $6,889 version with 17.5 m peaks passes at tick 821. Putting the truss 12.5 m below the rails costs $6,143 and passes at tick 823 with a 71.05% peak load. The savings target is $6,600.
+Run `npm run report -- --clearance` to simulate all 54 Clearance designs at three dispatch times. With immediate traffic on *Passing Trains*, the original $6,507 bridge registers 24 risks. The express strikes a brace at 6.48 s. The first member breaks at 6.50 s. The $6,889 version with 17.5 m peaks passes at tick 821. Putting the truss 12.5 m below the rails costs $6,143 and passes at tick 823 with a 71.05% peak load. The savings target is $6,600.
 
 ## Classic geometry study
 
@@ -47,7 +49,7 @@ The measurements below explain the reason for offering a separate challenge. The
 
 ### Observations
 
-Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) samples the [reference designs](../tests/fixtures.ts) with traffic requested at tick zero. All 48 bridges finish intact. Fifteen use no cross braces and are excluded from the following counts. The second table in the report gives alternate designs for *Short Gorge* and *Passing Trains*. Both are excluded from all totals.
+Run `npm run report:clearance` after installing the dependencies. The [probe](../scripts/clearance.ts) samples the [reference designs](../tests/fixtures.ts) with traffic requested at tick zero. All 54 bridges finish intact. Seventeen use no cross braces and are excluded from the following counts. The second table in the report gives alternate designs for *Short Gorge* and *Passing Trains*. Both are excluded from all totals.
 
 The first three measurements count **distinct diagonals** over the whole run. *Hull* uses the member axis against the six deforming simulation faces. *Mesh* uses the axis against rendered vehicle triangles. *Profile* adds the four longitudinal edges of the two outer flanges to that sample. *Eye* is the closest approach from a driver-camera position to a member axis in metres, considering all road and rail bodies.
 
@@ -66,7 +68,7 @@ The first three measurements count **distinct diagonals** over the whole run. *H
 
 The first *Passing Trains* hit lies on the outer edge of the express roof, 4.00 m above the local model origin and 1.88 m off centre. All 32 centre lines clear both the simulated hulls and the visible vehicles. On *Tidal Window* the truck body intersects even the beam axis two ticks after the flange first crosses the cab. The first *Short Gorge* bridge has enough room for the car, yet the camera comes within 13 cm of a diagonal.
 
-Across the 33 designs, the probe finds **142 of 452** diagonals touching the visible geometry. Sampling at fixed 20 ms ticks with five lines per girder can miss a contact between ticks or between lines. The test ignores decorative shadows, fragments, ships and cables. It measures the specific reference designs. A different truss height, spacing or dispatch time can change a result.
+Across the 37 designs, the probe finds **142 of 496** diagonals touching the visible geometry. Sampling at fixed 20 ms ticks with five lines per girder can miss a contact between ticks or between lines. The test ignores decorative shadows, fragments, ships and cables. It measures the specific reference designs. A different truss height, spacing or dispatch time can change a result.
 
 ## Classic design comparisons
 
@@ -87,7 +89,7 @@ For comparison the script simulates two fresh copies of each affected blueprint.
 
 | Experiment | Designs | Finished intact | Finished with breaks | Unfinished |
 | --- | ---: | ---: | ---: | ---: |
-| All X pairs omitted | 33 | 12 | 1 | 20 |
+| All X pairs omitted | 37 | 14 | 1 | 22 |
 | Only affected X pairs omitted | 13 | 2 | 1 | 10 |
 
 On *Passing Trains*, omitting every X changes the bill from $6,507 to $4,209 and produces 35 breaks. Removing only the 24 affected diagonals also produces 35 breaks. *The Junction* survives a targeted removal and fails after a blanket removal. These comparisons measure how much the original designs depend on their bracing.

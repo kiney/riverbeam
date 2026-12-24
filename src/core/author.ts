@@ -15,7 +15,7 @@ import {
 } from './model'
 import { baseLevel, land, pair, traffic } from './levels'
 import { bankHeight, elevation } from './terrain'
-import { hasLift } from './alignment'
+import { hasLift, upperRoad } from './alignment'
 import { History } from './build'
 
 export function newLevel(span = 60) {
@@ -132,6 +132,7 @@ export function inspect(l: Level) {
       open = false
     }
   })
+  const upper = upperRoad(l)
   for (const [i, g] of l.groups.entries()) {
     const name = vehicleSpecs[g.type].name + ' ' + (i + 1)
     if (g.points.some((p, j) => p.event && (j === 0 || j === g.points.length - 1 || g.type === 'ship')))
@@ -159,7 +160,8 @@ export function inspect(l: Level) {
           warnings.push(name + ' needs a deeper launch on the waterline.')
       } else {
         const tail = 12 * g.wagons.length
-        if (Math.abs(a.y - elevation(l, a.x, a.z)) > 0.5)
+        const elevated = upper && a.y === upper.y && a.z === upper.z && (a.x <= 0 || a.x >= l.span)
+        if (!elevated && Math.abs(a.y - elevation(l, a.x, a.z)) > 0.5)
           warnings.push(name + ' starts away from the ground.')
         if (tail && Math.abs(a.y - elevation(l, a.x - dx * tail, a.z - dz * tail)) > 0.5)
           warnings.push(name + ' has too little space for its wagons.')

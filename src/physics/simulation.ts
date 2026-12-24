@@ -56,7 +56,7 @@ export class Simulation {
     readonly design: Design,
     readonly ruleset: Ruleset = 'classic',
   ) {
-    this.bridge = new Structure(design)
+    this.bridge = new Structure(design, level)
     if (ruleset === 'clearance') this.members = new MemberContacts(design)
   }
   get time() {

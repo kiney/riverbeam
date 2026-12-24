@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 as V } from 'three'
 import { clamp, lerp, type Level, type Point } from '../core/model'
-import { departure, roadGuides } from '../core/alignment'
+import { departure, roadGuides, upperRoad } from '../core/alignment'
 import type { Section } from '../core/author'
 import { bankHeight, terrainHit } from '../core/terrain'
 import type { Vehicle } from '../physics/vehicles'
@@ -55,7 +55,10 @@ export class Lens {
     const near = l.anchors.length ? Math.max(...l.anchors.map((a) => a.z)) : 5
     const far = l.anchors.length ? Math.min(...l.anchors.map((a) => a.z)) : -5
     const depth = near - far
-    const width = Math.max(right - left + 34, (right - left) * 1.35)
+    const width = Math.max(
+      right - left + 34,
+      (right - left) * (mode === 'build' && upperRoad(l) ? 1.54 : 1.35),
+    )
     let h = Math.max(40, (top - bottom + 24) * 1.25, width / this.aspect)
     const center = vec((left + right) / 2, Math.max(3, top / 2) + bottom * 0.45, (near + far) / 2)
     const lift = l.phases.some((p) => p.type === 'open')
@@ -78,10 +81,17 @@ export class Lens {
         yaw: 0.26,
         perspective: 0.35,
       }
-    // Keep the anchors between the toolbars. Clearance also needs room for
-    // a lower chord. Allow for the second row only near the side controls.
+    // Keep the anchors between the toolbars. A twin track hanging from a
+    // tower can also need a lower chord on the other side of the valley.
     const upper = reserveBelow ? Math.max(top, Math.min(20, l.span / 2)) : top
-    let lower = reserveBelow ? Math.min(bottom, -Math.min(15, l.span / 3)) : bottom
+    const suspendedEnd =
+      depth >= 20 &&
+      [0, l.span].some(
+        (x) =>
+          l.anchors.some((a) => a.x === x && a.y > bankHeight(l, x)) &&
+          !l.anchors.some((a) => a.x === x && a.y === bankHeight(l, x)),
+      )
+    let lower = reserveBelow || suspendedEnd ? Math.min(bottom, -Math.min(15, l.span / 3)) : bottom
     // At a bank without a tower the control point for a cable under
     // the road sits twice as deep as the centre of the curve.
     if (l.stock.main) {

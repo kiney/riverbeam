@@ -8,7 +8,7 @@ import { reference } from './fixtures'
 
 test('all campaign chapters have unique sites, traffic, hints and complete authoring data', () => {
   assert.equal(campaign.length, chapters.length * chapterSize)
-  assert.equal(campaign.length, 48)
+  assert.equal(campaign.length, 54)
   for (const key of ['id', 'name'] as const)
     assert.equal(new Set(campaign.map((l) => l[key])).size, campaign.length)
   for (const l of campaign) {

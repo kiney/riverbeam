@@ -290,6 +290,21 @@ test('paired rail inspection isolates one brace and hiding the guide leaves phys
   expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
 })
 
+test('Double Decker identifies both traffic profiles on the same drawing plane', async ({ page }) => {
+  await enable(page)
+  await click(page, 'sandbox')
+  await click(page, 'chapter:8')
+  await click(page, 'level:53')
+  await click(page, 'dismiss')
+  await click(page, 'profile')
+  const panel = page.locator('.profile-body')
+  await expect(panel).toContainText('Rail · Route 1 / 2')
+  await expect(panel).toContainText('Y 0 m')
+  await click(page, 'profile:1')
+  await expect(panel).toContainText('Road · Route 2 / 2')
+  await expect(panel).toContainText('Y 15 m')
+})
+
 test('the live preview warns before placing the stroke and leaves the builder in control', async ({
   page,
 }) => {

@@ -24,6 +24,8 @@ import {
 } from '../core/model'
 import { STEP, type Link, type Structure } from '../physics/network'
 import { girderWidth } from '../core/profiles'
+import { upperRoad } from '../core/alignment'
+import { bankHeight } from '../core/terrain'
 import type { Simulation } from '../physics/simulation'
 import { disposeTree, group, Shape, vec } from './geometry'
 import { tracks } from './props'
@@ -265,10 +267,14 @@ export class BridgeView {
       this.batches.push(this.caps)
     }
     const nodes = byId(design.nodes)
+    const upper = upperRoad(level)
     for (const f of design.decks) {
       const corners = f.corners.map((id) => nodes.get(id)!)
       const center = (corners[0].z + corners[3].z) / 2
-      const isRail = level.groups.some((g) => rail(g.type) && Math.abs(g.points[0]?.z - center) < 5)
+      const isRail =
+        upper && Math.abs(center - upper.z) < 5
+          ? corners[0].y + corners[1].y < upper.y + bankHeight(level, 0)
+          : level.groups.some((g) => rail(g.type) && Math.abs(g.points[0]?.z - center) < 5)
       const length = vec().copy(corners[0]).distanceTo(corners[1])
       this.roads.push(new Pavement(this.root, { corners, rail: isRail, id: f.id, length }))
     }
@@ -342,10 +348,13 @@ export class BridgeView {
     for (const b of this.batches) b.update()
     if (!showGhost || this.ghost) return
     this.ghost = true
-    const displayed = new Set<number>()
+    const displayed = new Set<string>()
+    const upper = upperRoad(this.level)
     for (const g of this.level.groups) {
-      if (g.type === 'ship' || !g.points[0] || displayed.has(g.points[0].z)) continue
-      displayed.add(g.points[0].z)
+      if (g.type === 'ship' || !g.points[0]) continue
+      const lane = g.points[0].z + '/' + (upper ? g.points[0].y : 0)
+      if (displayed.has(lane)) continue
+      displayed.add(lane)
       const p = g.points[0],
         model = new VehicleModel(g.type)
       const rot = -g.heading * Math.PI * 0.5

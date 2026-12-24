@@ -14,6 +14,7 @@ import {
   type Point,
 } from '../core/model'
 import { terrainHit } from '../core/terrain'
+import { upperRoad } from '../core/alignment'
 
 export const STEP = 0.02
 export const GRAVITY = 0.00392
@@ -264,11 +265,13 @@ export class Structure extends Network {
   private readonly assigned = new Map<number, Edge>()
   nodes = new Map<number, Particle>()
   decks: Surface[] = []
+  readonly drivingSurfaces: Surface[]
+  readonly upper?: ReturnType<typeof upperRoad>
   joints: Particle[] = []
   splits: Split[] = []
   peak = 0
   peakLink?: Link
-  constructor(d: Design) {
+  constructor(d: Design, level?: Level) {
     super()
     for (const n of d.nodes) {
       const p = new Particle(n, 0.01, n.fixed, n.id)
@@ -321,6 +324,17 @@ export class Structure extends Network {
           link.faces.push(surface)
         }
       }
+    }
+    // The flyovers end exactly at the banks. Only the player's decks can
+    // support traffic in the gap. Static surfaces never enter the link solve.
+    this.drivingSurfaces = this.decks
+    this.upper = level && upperRoad(level)
+    if (level && this.upper) {
+      const { y, z, reach } = this.upper
+      const corner = (x: number, offset: number) => new Particle({ x, y, z: z + offset }, Infinity, true)
+      const approach = (a: number, b: number) =>
+        new Surface([corner(a, 5), corner(b, 5), corner(b, -5), corner(a, -5)])
+      this.drivingSurfaces = [...this.decks, approach(-reach, 0), approach(level.span, level.span + reach)]
     }
   }
   step(l: Level, tick: number, phase: number, quake = 0, gravity = GRAVITY) {

@@ -1,17 +1,6 @@
-import { point, type Group, type Level, type VehicleType, type Waypoint, unlimited } from './model'
-import { baseLevel, land, pair, passage, sail, shelf, traffic, twin } from './site'
+import { point, type Level, unlimited } from './model'
+import { baseLevel, fault, land, lift, pair, route, passage, sail, shelf, traffic, twin } from './site'
 
-function route(type: VehicleType, points: Waypoint[], wagons: number[] = []): Group {
-  return { type, points, wagons, heading: points[0].x < points.at(-1)!.x ? 0 : 2 }
-}
-const lift = (x: number, y: number, to: number, drive: 'open' | 'close'): Waypoint => ({
-  ...point(x, y),
-  event: { type: 'lift', to, drive },
-})
-const fault = (x: number, strength: number, y = 0, z = 0): Waypoint => ({
-  ...point(x, y, z),
-  event: { type: 'quake', strength },
-})
 const climb = (z = 0) => [point(-45, 0, z), point(0, 0, z), point(80, 10, z), point(145, 10, z)]
 const crown = [point(-40), point(0), point(40, 10), point(80, 10), point(120), point(160)]
 

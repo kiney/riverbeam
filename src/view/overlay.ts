@@ -14,7 +14,7 @@ import {
   type Point,
 } from '../core/model'
 import { routeName } from '../core/levels'
-import { departure, roadGuides } from '../core/alignment'
+import { departure, roadGuides, upperRoad } from '../core/alignment'
 import { bankHeight, elevation } from '../core/terrain'
 import type { Game } from '../game/game'
 import { splitPreview } from '../game/diagnosis'
@@ -441,16 +441,28 @@ export class Overlay {
     }
     this.stops(l, b.z)
     if (lens.side && l.groups[0] && left.x > 115 && right.x < innerWidth - 108) {
-      const route =
-        b.track && b.track !== 'both' ? l.groups.find((g) => g.points[0]?.z === b.z - 5) : l.groups[0]
-      const rightward = (route ?? l.groups[0]).heading === 0
-      const p = rightward ? left : right,
-        dir = rightward ? 1 : -1
-      this.arrow({ x: p.x - 78 * dir, y: p.y - 20 }, { x: p.x - 32 * dir, y: p.y - 20 }, light, 2.5)
-      const g = rightward ? right : left
-      if (b.track === 'both')
-        this.arrow({ x: g.x + 78 * dir, y: g.y - 20 }, { x: g.x + 32 * dir, y: g.y - 20 }, light, 2.5)
-      else this.flag({ x: g.x + 36 * dir, y: g.y })
+      const upper = upperRoad(l)
+      if (upper) {
+        for (const route of [upper.road, upper.train]) {
+          const y = route.points[0].y
+          const rightward = route.heading === 0
+          const p = project(point(rightward ? 0 : l.span, y, b.z))
+          const name = y === upper.y ? 'Road' : 'Rail'
+          this.label(p, rightward ? name + ' →' : '← ' + name, light, rightward ? -52 : 52, -49)
+          this.flag({ x: rightward ? right.x + 32 : left.x - 50, y: p.y })
+        }
+      } else {
+        const route =
+          b.track && b.track !== 'both' ? l.groups.find((g) => g.points[0]?.z === b.z - 5) : l.groups[0]
+        const rightward = (route ?? l.groups[0]).heading === 0
+        const p = rightward ? left : right,
+          dir = rightward ? 1 : -1
+        this.arrow({ x: p.x - 78 * dir, y: p.y - 20 }, { x: p.x - 32 * dir, y: p.y - 20 }, light, 2.5)
+        const g = rightward ? right : left
+        if (b.track === 'both')
+          this.arrow({ x: g.x + 78 * dir, y: g.y - 20 }, { x: g.x + 32 * dir, y: g.y - 20 }, light, 2.5)
+        else this.flag({ x: g.x + 36 * dir, y: g.y })
+      }
     }
     if (lens.side && right.x - left.x > 95 && left.x > -10 && right.x < innerWidth + 10) {
       const base = Math.max(left.y, right.y)

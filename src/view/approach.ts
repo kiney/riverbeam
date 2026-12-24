@@ -1,7 +1,7 @@
 import type { Level } from '../core/model'
 import { bankHeight, elevation } from '../core/terrain'
 import { Shape, mix, random, tint, vec } from './geometry'
-import { pine, type Rand } from './props'
+import { pine, tracks, type Rand } from './props'
 import { arid, type Palette } from './sky'
 
 // The lamp lenses face along the track, keeping the signal legible
@@ -92,6 +92,48 @@ export function approach(s: Shape, edge: number, sign: number, z: number, train:
       train ? 5.5 : 0.16,
       train ? 0x4a3733 : 0xffcd6b,
     )
+}
+
+// Fixed road above the track. The bank portal supports the first bay.
+// Each subsequent bent straddles the railway, leaving the signals clear.
+export function flyover(
+  s: Shape,
+  l: Level,
+  bank: number,
+  dir: number,
+  z: number,
+  y: number,
+  reach: number,
+) {
+  const end = bank + dir * reach
+  const mid = (bank + end) / 2
+  const ground = bankHeight(l, bank)
+  s.box(mid, y - 0.25, z, reach, 0.55, 9.98, 0x495660)
+  tracks(s, Math.min(bank, end), Math.max(bank, end), y + 0.03, z, false)
+  for (const sign of [-1, 1]) {
+    const edge = z + sign * 4.93
+    s.box(mid, y - 0.21, edge, reach, 0.76, 0.36, 0xb9b2a1)
+    s.box(mid, y + 0.68, edge, reach, 0.19, 0.16, 0x8d999e)
+    for (let d = 1; d < reach; d += 3) {
+      s.box(bank + d * dir, y + 0.38, edge, 0.16, 0.74, 0.15, 0x4c575c)
+      s.box(bank + d * dir, y + 0.82, edge, 0.18, 0.1, 0.19, 0xffc364)
+    }
+    const beam = z + sign * 3.8
+    s.box(mid, y - 1.05, beam, reach, 1.16, 0.41, 0x485864)
+    s.box(mid, y - 1.62, beam, reach, 0.16, 0.86, 0x344351)
+    for (let d = 4; d < reach; d += 4) s.box(bank + dir * d, y - 1.04, beam, 0.14, 1.06, 0.68, 0x77868c)
+  }
+  for (let d = 20; d < reach; d += 20) {
+    const x = bank + d * dir
+    s.box(x, y - 2.22, z, 2.1, 1.1, 15, 0xa59f94)
+    s.box(x, y - 1.85, z, 2.32, 0.24, 15.4, 0xd4cabb)
+    for (const sign of [-1, 1]) {
+      const side = z + sign * 6.8
+      s.box(x, (y + ground - 3) / 2, side, 1.84, y - ground - 2, 1.54, 0x99978f)
+      s.box(x, ground + 0.54, side, 2.34, 1.46, 1.96, 0x646665)
+      s.beam(vec(x, y - 5, side), vec(x, y - 2.7, z + sign * 3.1), 0.88, 1.22, 0xbcb7aa)
+    }
+  }
 }
 
 export function foothills(s: Shape, l: Level, pal: Palette, extent: number, width: number) {

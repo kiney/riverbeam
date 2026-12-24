@@ -3,7 +3,9 @@ import { Builder, defaultPen, draw, findNode, toggleSplit, type Pen } from '../s
 import { baseLevel, campaign, land } from '../src/core/levels'
 import { point, unlimited, type Level, type Material, type Point } from '../src/core/model'
 
-export type Stroke = { from: Point; to: Point; control?: Point; pen: Pen } | { split: Point }
+export type Stroke =
+  | { from: Point; to: Point; control?: Point; pen: Pen }
+  | { split: Point; arm?: 'left' | 'right' }
 
 export function rig(l: Level) {
   const strokes: Stroke[] = []
@@ -16,8 +18,8 @@ export function rig(l: Level) {
     if (!b.apply(result)) throw new Error(JSON.stringify([a, p]) + result.error)
     strokes.push({ from: a, to: p, control, pen: { ...pen } })
   }
-  function split(x: number) {
-    const p = point(x, 0, pen.front)
+  function split(x: number, y = 0) {
+    const p = point(x, y, pen.front)
     const n = findNode(b.value, p)!
     const edit = toggleSplit(l, b.value, n.id, pen)
     if (!b.apply(edit)) throw new Error(edit.error)

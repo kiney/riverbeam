@@ -11,7 +11,7 @@ import {
   vehicleSpecs,
 } from '../core/model'
 import { allowance } from '../core/build'
-import { hasLift } from '../core/alignment'
+import { hasLift, upperRoad } from '../core/alignment'
 import type { Ruleset } from '../core/profiles'
 import type { Game } from '../game/game'
 import { matchTrack, trackCenter, trackInfo, type Track } from '../game/tracks'
@@ -71,6 +71,7 @@ export function home(g: Game) {
   </div>`
 }
 function siteLabel(l: Level) {
+  if (upperRoad(l)) return icon('Layers', 17) + ' Road above rail'
   if (l.groups.some(hasLift))
     return (
       icon('ArrowUp', 17) +

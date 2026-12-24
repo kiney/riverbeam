@@ -1,7 +1,9 @@
+import { crossroadsDesign } from './crossroads-fixtures'
 import type { Level } from '../src/core/model'
 import type { rig } from './fixtures'
 
-export function keystoneDesign(l: Level, { pen, line, road }: ReturnType<typeof rig>) {
+export function keystoneDesign(l: Level, tools: ReturnType<typeof rig>) {
+  const { pen, line, road } = tools
   function panels(...xs: number[]) {
     let a = 0
     for (const x of xs) {
@@ -104,6 +106,6 @@ export function keystoneDesign(l: Level, { pen, line, road }: ReturnType<typeof 
       }
       break
     default:
-      throw new Error('Missing reference for ' + l.id)
+      crossroadsDesign(l, tools)
   }
 }

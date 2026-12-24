@@ -1,6 +1,6 @@
 # Riverbeam chapter ideas
 
-Riverbeam 1.3.0 introduces [Keystone](../README.md#building-with-stone). The five other chapter proposals and the experiments below are ideas for future crossings.
+Riverbeam 1.3.0 introduced [Keystone](../README.md#building-with-stone). Version 1.4.0 adds Crossroads and [Double Decker](../README.md#double-decker). The remaining proposals are ideas for future crossings.
 
 ## Keystone · chapter 8, crossings 43–48
 
@@ -12,6 +12,17 @@ Stone is the counterpart to cable. Build piers, arches and buttresses from heavy
 - **Devil’s Bridge** starts far below the road on the walls of a ravine.
 - **Bowstring** uses a tension tie to keep the feet of an arch together.
 - **Cathedral** combines several tiers into a railway viaduct.
+
+## Crossroads · chapter 9, crossings 49–54
+
+Combine familiar tools in different settings. The finale puts two routes above each other on a shared truss.
+
+- **The Dip** brings two drivers down opposite slopes to meet on the valley floor.
+- **Fault Line** shakes a deep railway foundation under moving trains.
+- **Portcullis** lifts a single panel between two stone approaches.
+- **Trade Winds** pairs a road and a railway on a bank with missing bearings.
+- **The Descent** lowers a truck from a suspension bridge and brings a rescue crew back up.
+- **Double Decker** puts the truck 15 m above the train as they pass at midspan.
 
 ## Second Life · repair an existing bridge
 
@@ -66,7 +77,6 @@ Test how a bridge reaches its final position. Temporary supports can disappear i
 | --- | --- |
 | Resonance | Periodic loads, oscillations, tuned masses and dampers |
 | The Switchyard | Connect different tracks and elevations with a movable span |
-| Double Decker | Carry a road above a railway on the same structure |
 | Inverted | Hang from a cliff overhang or the roof of a cave |
 | No Man’s Land | Route members around power lines, a highway or a protected structure |
 | Extreme Engineering | Try a 400–600 m gorge and revisit stock, camera and solver limits |

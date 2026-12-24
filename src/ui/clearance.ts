@@ -1,3 +1,4 @@
+import { upperRoad } from '../core/alignment'
 import { rail, vehicleSpecs } from '../core/model'
 import type { Game } from '../game/game'
 import { bodyEnvelope, type Conflict, type Passage } from '../game/clearance'
@@ -152,13 +153,20 @@ function inspector(g: Game) {
   const name = vehicleSpecs[hit?.vehicle ?? path.type].name + (path.liftHeight ? ' · Lift' : '')
   const profile = hit?.observed ? bodyEnvelope(hit.vehicle) : path.profile
   const p = hit?.at ?? path.world((path.start + path.end) / 2, 0, 0)
+  const upper = upperRoad(g.level)
+  const lane = upper
+    ? rail(path.type)
+      ? 'Rail · '
+      : 'Road · '
+    : trackLabel(path.origin.z, g.builder.middle)
+  const position = hit ? 'X ' + metric(p.x) : upper ? 'Y ' + metric(path.origin.y) : 'Z ' + metric(p.z)
   return `<div class="profile-body">
     <div class="row profile-pager">
       ${tool('profile:-1', 'ChevronLeft', 'Previous ' + (hit ? 'risk' : 'route'), false, count === 1)}
-      <b class="grow">${trackLabel(path.origin.z, g.builder.middle)}${hit ? 'Risk' : 'Route'} ${i + 1} / ${count}</b>
+      <b class="grow">${lane}${hit ? 'Risk' : 'Route'} ${i + 1} / ${count}</b>
       ${tool('profile:1', 'ChevronRight', 'Next ' + (hit ? 'risk' : 'route'), false, count === 1)}
     </div>
-    <div class="row"><strong class="grow">${name}</strong><small>${hit ? 'X ' + metric(p.x) : 'Z ' + metric(p.z)}</small></div>
+    <div class="row"><strong class="grow">${name}</strong><small>${position}</small></div>
     ${section(path, profile, hit)}
     <div class="row profile-size"><span>${icon('ArrowUp', 14)} ${metric(profile.top)} high</span><span>${icon('ArrowRight', 14)} ${metric(profile.halfWidth * 2)} wide</span></div>
     ${hit ? `<b class="risk-name">${icon('TriangleAlert', 15)} ${partName(g.builder.value, hit.edge)} · Z ${metric(p.z)}</b>` : '<b class="mint">No static obstructions</b>'}

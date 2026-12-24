@@ -1,17 +1,22 @@
 import { type BufferGeometry, DirectionalLight, Fog, HemisphereLight, Scene, type Group } from 'three'
 import { clamp, rail, type Level } from '../core/model'
+import { upperRoad } from '../core/alignment'
 import { bankHeight, elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
 import { birch, cypress, pine, prop, tracks } from './props'
 import { distantValley } from './valley'
 import { arid, palettes } from './sky'
 import { abutment, bankX, escarpment, pylon } from './banks'
-import { approach, cactus, foothills, verge } from './approach'
+import { approach, cactus, flyover, foothills, verge } from './approach'
 
-function laneEntries(l: Level) {
+function laneEntries(l: Level, upper: ReturnType<typeof upperRoad>) {
   const lanes = new Map<number, boolean>()
   for (const g of l.groups)
-    if (g.type !== 'ship' && g.heading % 2 === 0 && g.points.length) lanes.set(g.points[0].z, rail(g.type))
+    if (g.type !== 'ship' && g.heading % 2 === 0 && g.points.length) {
+      const { y, z } = g.points[0]
+      if (upper && y === upper.y && z === upper.z) continue
+      lanes.set(z, rail(g.type))
+    }
   return lanes
 }
 
@@ -85,7 +90,8 @@ export class Landscape {
       pal = palettes[l.biome],
       snow = l.biome === 'Alpine',
       dry = arid(l.biome)
-    const lanes = laneEntries(l)
+    const upper = upperRoad(l)
+    const lanes = laneEntries(l, upper)
     const width = Math.max(10, ...Array.from(lanes.keys()).map((v) => Math.abs(v) + 6))
     const left = new Shape(),
       front = new Shape(),
@@ -334,6 +340,10 @@ export class Landscape {
       if (hardware.xyz.length) hardware.mesh(this.props, { finish: 'grit' }).position.y = height
     }
     const hardware = new Shape()
+    if (upper) {
+      for (const dir of [-1, 1])
+        flyover(hardware, l, dir < 0 ? 0 : l.span, dir, upper.z, upper.y, upper.reach)
+    }
     for (const a of l.anchors) pylon(hardware, l, a)
     // Break the silhouette of island tips only outside the deck corridor.
     for (const x of new Set(l.anchors.map((a) => a.x))) {

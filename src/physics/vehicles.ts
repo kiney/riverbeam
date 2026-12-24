@@ -126,7 +126,7 @@ export class Vehicle {
         const t = intersect(deck, wheel, ray, n)
         if (t < 1) {
           this.touch(i, t, deck)
-          onDeck = true
+          if (deck.deck) onDeck = true
         }
       }
       // A wheel on a seam may hit two deck faces.
@@ -239,7 +239,14 @@ export class Convoy extends Network {
       D.y = 0
       this.remaining = D.length()
       const event = this.group.points[this.index].event
-      if (event?.type !== 'lift' && this.remaining < (event?.type === 'quake' ? 1 : 5)) {
+      // Reaching the far bank on the railway after falling off the upper
+      // road is not a delivery. Check the final elevation on stacked routes.
+      const atHeight =
+        !structure.upper ||
+        this.index !== this.targets.length - 1 ||
+        this.group.type === 'ship' ||
+        Math.abs(this.floor - this.targets[this.index].y) < 1
+      if (atHeight && event?.type !== 'lift' && this.remaining < (event?.type === 'quake' ? 1 : 5)) {
         this.index++
         if (!this.finished)
           this.remaining = Math.hypot(
@@ -272,11 +279,11 @@ export class Convoy extends Network {
       driver?.steering ?? steering,
       false,
       l,
-      structure.decks,
+      structure.drivingSurfaces,
       driver?.brake ?? brake,
     )
     for (let i = 1; i < this.bodies.length; i++)
-      this.bodies[i].propel(0, 0, i === this.bodies.length - 1, l, structure.decks)
+      this.bodies[i].propel(0, 0, i === this.bodies.length - 1, l, structure.drivingSurfaces)
   }
 }
 
@@ -342,7 +349,7 @@ export function vehicleStep(
         continue
       bodyContact(body.center, body.points, other.hull, other.points)
     }
-    bodyContact(body.center, body.points, bridge.decks)
+    bodyContact(body.center, body.points, bridge.drivingSurfaces)
     if (body.type === 'ship')
       collision = shipContact(body, bridge, !previousImpact && !collision) ?? collision
   }

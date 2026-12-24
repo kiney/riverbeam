@@ -10,7 +10,7 @@ export function trackLabel(z: number, middle?: number) {
 }
 
 // Look for two routes with matching bank anchors. Custom valleys can
-// shift the pair along Z and use the same controls as the campaign.
+// shift the pair along Z. A bank may have only a tower above the lanes.
 export function trackCenter(l: Level) {
   const lanes = l.groups.filter((g) => g.type !== 'ship' && g.heading % 2 === 0).map((g) => g.points[0]?.z)
   for (const z of lanes) {
@@ -18,8 +18,14 @@ export function trackCenter(l: Level) {
     const c = z - 5
     if (
       [0, l.span].every((x) =>
-        [c - 10, c, c + 10].every((depth) =>
-          l.anchors.some((n) => n.z === depth && n.x === x && n.y === bankHeight(l, x)),
+        l.anchors.some(
+          (a) =>
+            a.x === x &&
+            a.z === c &&
+            a.y >= bankHeight(l, x) &&
+            [c - 10, c + 10].every((depth) =>
+              l.anchors.some((n) => n.z === depth && n.x === x && n.y === a.y),
+            ),
         ),
       )
     )

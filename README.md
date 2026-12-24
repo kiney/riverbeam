@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with **48 crossings in eight chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **54 crossings in nine chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -52,10 +52,15 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Outer Reaches | 31–36 | Suspend a railway from one mast, lift a 700-tonne locomotive, carry two trains over 240 m and operate twin lifts above a shipping lane. |
 | Under Tension | 37–42 | Balance unequal spans, sling a railway from below and hang a working lift from a main cable. Try a tensegrity design in the finale. |
 | Keystone | 43–48 | Raise stone piers, brace an arch against sideways thrust and carry freight over two tiers of vaults. |
+| Crossroads | 49–54 | Cross a dip, brace a railway for two shocks, lift a shipping span and build a road above a working railway. |
 
 Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
-If you finished *Floating Spires*, **Keystone** opens at *Roman Road*. Your earlier designs, scores and replays stay with their crossings.
+If you finished *Cathedral*, **Crossroads** opens at *The Dip*. Your earlier designs, scores and replays stay with their crossings.
+
+### Double Decker
+
+In crossing 54 the truck uses the upper road and the train runs 15 m below it. Draw both decks in the same side view. **Auto road** follows either dashed line. The vehicles travel at the same time and must reach their own exit heights. In Clearance, check both cyan profiles before adding cross braces.
 
 ### Building with stone
 
@@ -148,6 +153,8 @@ In **Sandbox**, the sliders open build rules or test experiments. Allow more mat
 
 Create a level from a blank valley or a campaign template. Edit rules, sculpt terrain, position anchors, add routes and wagons, order traffic and movement phases, and place scenery. Clicking a waypoint in the traffic controls selects it for placement. A single brush stroke is one undo operation. The editor saves drafts as you work.
 
+Use *Double Decker* as a template for a stacked crossing. Keep both banks level, run straight routes over the same centre line and place matching upper anchors 5 m to either side at each bank. With a road at least 10 m above a ground-level railway, Riverbeam adds fixed elevated approaches on both banks.
+
 Set the west and east bank heights in **Terrain**. In the traffic controls, select an intermediate land waypoint and choose **Hydraulic stop** or **Trigger earthquake**. Only one route per traffic phase can control the hydraulics. That route can have several stops. To create a return trip, duplicate the route and reverse the copy. Reversing swaps the landing heights and hydraulic commands.
 
 **Build & test** checks the current revision. Finish the crossing within its budget and stock limits to enable export. Geometry, loads and rule changes require another successful test. Compatible working drafts can carry forward. Cosmetic edits preserve verification. Exported `.riverbeam.json` files carry the challenge, author, briefing and hints. Solutions, records and profile data stay on the original device. **Import level** creates an independent local copy.
@@ -163,7 +170,7 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 48 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 54 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 

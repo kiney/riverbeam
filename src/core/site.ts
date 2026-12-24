@@ -1,9 +1,28 @@
-import { point, type Group, type Level, type Phase, type VehicleType, unlimited } from './model'
+import {
+  point,
+  type Group,
+  type Level,
+  type Phase,
+  type VehicleType,
+  type Waypoint,
+  unlimited,
+} from './model'
 
 export const pair = (x: number, y = 0) => [point(x, y, 5), point(x, y, -5)]
 export function land(type: VehicleType, start: number, end: number, z = 0, wagons: number[] = []): Group {
   return { type, points: [point(start, 0, z), point(end, 0, z)], wagons, heading: start < end ? 0 : 2 }
 }
+export function route(type: VehicleType, points: Waypoint[], wagons: number[] = []): Group {
+  return { type, points, wagons, heading: points[0].x < points.at(-1)!.x ? 0 : 2 }
+}
+export const lift = (x: number, y: number, to: number, drive: 'open' | 'close'): Waypoint => ({
+  ...point(x, y),
+  event: { type: 'lift', to, drive },
+})
+export const fault = (x: number, strength: number, y = 0, z = 0): Waypoint => ({
+  ...point(x, y, z),
+  event: { type: 'quake', strength },
+})
 export const traffic = (...groups: number[]): Phase => ({ type: 'traffic', groups })
 export const freight = (a: number, b: number, z = 0) => land('train', a, b, z, [250000, 250000])
 export const twin = (x: number, y = 0) => [10, 0, -10].map((z) => point(x, y, z))

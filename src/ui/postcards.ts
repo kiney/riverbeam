@@ -1,5 +1,5 @@
 import { byId, rail, type Design, type Group, type Level, type Point } from '../core/model'
-import { roadGuides } from '../core/alignment'
+import { roadGuides, upperRoad } from '../core/alignment'
 import { arid, palettes } from '../view/sky'
 import { random } from '../view/geometry'
 
@@ -141,6 +141,11 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   const below = Math.min(scale, 25 / Math.max(1, ...nodes.map((n) => -n.y)))
   const y = (p: Pick<Point, 'y'>) => Math.round(85 - p.y * (p.y < 0 ? below : scale))
   const banks = (l.banks ?? [0, 0]).map((h) => y({ y: h }))
+  const upper = upperRoad(l)
+  const viaduct = upper
+    ? `<path d="M0 ${y(upper)}H60M260 ${y(upper)}H320" stroke="#334250" stroke-width="5"/>
+       <path d="M0 ${y(upper) - 2}H60M260 ${y(upper) - 2}H320" stroke="#f8d898" stroke-width="1"/>`
+    : ''
   const route = roadGuides(l)
     .map(({ a, b }) => 'M' + x(a) + ' ' + y(a) + 'L' + x(b) + ' ' + y(b))
     .join('')
@@ -175,11 +180,14 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   const traffic = l.groups
     .filter((g, i) => g.type === 'ship' || l.groups.findIndex((h) => g.heading === h.heading) === i)
     .map((g) =>
-      g.type === 'ship' ? ship(x(g.points[0]), water) : engine(g, banks[g.heading === 0 ? 0 : 1]),
+      g.type === 'ship'
+        ? ship(x(g.points[0]), water)
+        : engine(g, upper ? y(g.points[0]) : banks[g.heading === 0 ? 0 : 1]),
     )
     .join('')
-  return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMid${l.stock.stone ? 'YMax' : 'YMid'} slice" aria-hidden="true">
+  return `<svg class="thumb" viewBox="0 0 320 136" preserveAspectRatio="xMid${l.stock.stone && !l.banks ? 'YMax' : 'YMid'} slice" aria-hidden="true">
     ${backdrop(l, index, water, banks)}
+    ${viaduct}
     <path d="${route}" stroke="white" opacity=".6" stroke-width="1.5" stroke-dasharray="4 4"/>
     ${lifts}
     ${traffic}

@@ -1,4 +1,38 @@
-import { clamp, lerp, point, type Group, type Level, type Point, type Waypoint } from './model'
+import { clamp, lerp, point, rail, type Group, type Level, type Point, type Waypoint } from './model'
+import { bankHeight } from './terrain'
+
+// Two straight routes sharing the same corridor, with a second pair of
+// bearings at either end. Remixes keep the approaches through export/import.
+export function upperRoad(l: Level) {
+  const ground = bankHeight(l, 0)
+  if (ground !== bankHeight(l, l.span)) return
+  const through = l.groups.filter(
+    ({ heading, type, points }) =>
+      type !== 'ship' &&
+      heading % 2 === 0 &&
+      points.length >= 2 &&
+      Math.min(points[0].x, points.at(-1)!.x) <= 0 &&
+      Math.max(points[0].x, points.at(-1)!.x) >= l.span &&
+      points.every((p) => p.z === points[0].z && p.y === points[0].y && p.event?.type !== 'lift'),
+  )
+  for (const g of through) {
+    const { y, z } = g.points[0]
+    if (rail(g.type) || y < ground + 10) continue
+    const train = through.find((t) => rail(t.type) && t.points[0].y === ground && t.points[0].z === z)
+    if (!train) continue
+    if (
+      [0, l.span].every((x) =>
+        [z - 5, z + 5].every((depth) => l.anchors.some((a) => a.x === x && a.z === depth && a.y === y)),
+      )
+    ) {
+      const reach = Math.max(
+        150,
+        ...through.flatMap((t) => t.points.map((p) => Math.max(-p.x, p.x - l.span) + 50)),
+      )
+      return { y, z, reach, road: g, train }
+    }
+  }
+}
 
 // A lift stop has an inbound and an outbound road at the same X and Z.
 // The vehicle has to travel between them on a real piece of deck.

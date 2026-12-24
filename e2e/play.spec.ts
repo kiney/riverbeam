@@ -235,8 +235,13 @@ async function buildReference(page: Page, fixture: ReturnType<typeof reference>)
   for (const stroke of strokes) {
     if ('split' in stroke) {
       await cmd(page, 'split')
+      if (stroke.arm) await page.keyboard.down('Shift')
       await click(page, stroke.split.x, stroke.split.y)
-      await cmd(page, 'split')
+      if (stroke.arm) {
+        await page.keyboard.up('Shift')
+        await cmd(page, 'split-side:0:' + stroke.arm)
+        await cmd(page, 'detail')
+      } else await cmd(page, 'split')
       continue
     }
     const { from, to, control, pen } = stroke
@@ -361,7 +366,7 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('The Catenary')
 })
-for (const size of [24, 36, 42]) {
+for (const size of [24, 36, 42, 48]) {
   test(`an original ${size}-site campaign resumes in the expansion and retains the other bookmark`, async ({
     page,
   }) => {
@@ -418,6 +423,12 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
       .evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth)),
   ).toBe(true)
   await cmd(page, 'level:' + (campaign.length - 1))
+  await expect(page.locator('.title-button')).toContainText('Double Decker')
+  await cmd(page, 'overview')
+  await expect(page.locator('.dialog')).toContainText('road 15 m above a railway')
+  await cmd(page, 'return')
+  await cmd(page, 'chapter:7')
+  await cmd(page, 'level:47')
   await expect(page.locator('.title-button')).toContainText('Cathedral')
   await cmd(page, 'overview')
   await expect(page.locator('.dialog')).toContainText('two-tier stone viaduct')
