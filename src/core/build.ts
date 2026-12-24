@@ -8,6 +8,7 @@ import {
   type Material,
   type Point,
   type Quad,
+  type SplitSide,
   bill,
   byId,
   clamp,
@@ -144,6 +145,7 @@ class Transaction {
     }
     this.draft.edges.push(e)
     this.pairs.set(k, e)
+    return e
   }
   overlaps(a: Joint, b: Joint) {
     const dx = b.x - a.x,
@@ -260,6 +262,7 @@ class Transaction {
       if (
         !added.length &&
         !removed.length &&
+        d.edges.every((e, i) => e === prev.edges[i]) &&
         d.decks.length === prev.decks.length &&
         d.nodes.length === prev.nodes.length &&
         d.nodes.every((n, i) => n === prev.nodes[i])
@@ -343,9 +346,48 @@ export function toggleSplit(l: Level, d: Design, id: number, pen: Pen, rules: Ru
     if (!allowance(l, 'hydraulic', rules)) t.fail('Hydraulics unavailable')
     const b = pen.mirror ? findNode(d, { ...a, z: pen.back }) : null
     const c = pen.both ? findNode(d, { ...a, z: pen.back - 10 }) : null
-    t.draft.nodes = d.nodes.map((n) =>
-      (n === a || n === b || n === c) && !n.fixed && !n.curve ? { ...n, split: !a.split } : n,
+    const changed = new Set(
+      d.nodes.filter((n) => (n === a || n === b || n === c) && !n.fixed && !n.curve).map((n) => n.id),
     )
+    t.draft.nodes = d.nodes.map((n) => (changed.has(n.id) ? { ...n, split: !a.split } : n))
+    if (a.split) {
+      // Joining removes only the assignments at the ends being joined.
+      t.draft.edges = d.edges.map((e) => {
+        if (changed.has(e.a)) e = withSide(e, 'sideA', 'auto')
+        if (changed.has(e.b)) e = withSide(e, 'sideB', 'auto')
+        return e
+      })
+    }
+  })
+}
+
+function withSide(e: Edge, end: 'sideA' | 'sideB', side: SplitSide | 'auto') {
+  if ((e[end] ?? 'auto') === side) return e
+  const next = { ...e }
+  if (side === 'auto') delete next[end]
+  else next[end] = side
+  return next
+}
+
+export type SplitEnd = { joint: Joint; edge: Edge }
+
+export function assignSplitSide(
+  l: Level,
+  d: Design,
+  ends: readonly SplitEnd[],
+  side: SplitSide | 'auto',
+  rules: Rules = {},
+) {
+  return change(l, d, rules, (t) => {
+    if (!allowance(l, 'hydraulic', rules)) t.fail('Hydraulics unavailable')
+    const indices = new Map(d.edges.map((edge, i) => [edge.id, i]))
+    for (const { joint, edge } of ends) {
+      const i = indices.get(edge.id)
+      if (i === undefined || !t.nodes.get(joint.id)?.split) return t.fail('Choose a split joint')
+      const e = t.draft.edges[i]
+      if (e.deck || (e.a !== joint.id && e.b !== joint.id)) return t.fail('Choose an attached member')
+      t.draft.edges[i] = withSide(e, e.a === joint.id ? 'sideA' : 'sideB', side)
+    }
   })
 }
 
@@ -384,7 +426,16 @@ export function paste(l: Level, d: Design, clip: Clipboard, p: Point, flip: bool
       const [a, b, c, e] = f.corners.map((id) => nodes.get(id)!)
       t.road(a, b, c, e, f.mat)
     }
-    for (const e of clip.edges) if (!e.deck) t.edge(nodes.get(e.a)!, nodes.get(e.b)!, e.mat, e.thin, e.push)
+    const side = (s: SplitSide) => (flip ? (s === 'left' ? 'right' : 'left') : s)
+    for (const e of clip.edges) {
+      if (e.deck) continue
+      const a = nodes.get(e.a)!,
+        b = nodes.get(e.b)!
+      const added = t.edge(a, b, e.mat, e.thin, e.push)
+      if (!added) continue
+      if (a.split && e.sideA) added.sideA = side(e.sideA)
+      if (b.split && e.sideB) added.sideB = side(e.sideB)
+    }
   })
 }
 

@@ -100,6 +100,7 @@ Riverbeam uses a mouse and keyboard. The menus, tutorial and field guide are in 
 | Open build planes, mirror, cross braces, thin metal, cycle road mode | F2, M, B, Tab, backtick |
 | Narrow or widen the planes, shift both, adjust the rear plane | R / F, Shift + R / F, Ctrl + R / F |
 | Restore 10 m width, mark a split joint | Space, J |
+| Assign parts to either half of a split | F2 → **Split sides**, or Shift-click a marked joint with **Split** active |
 | Cycle both tracks, front track and back track | N |
 | Switch hydraulic direction | Select Hydraulic again |
 | Pan, orbit, zoom | Middle drag, Shift + middle drag, wheel |
@@ -121,7 +122,11 @@ The drawing grid stands in a vertical plane. One stroke normally creates the mir
 
 On two-track crossings, **Both** builds the two spans together. Each shared edge is billed once. Choose **Front** or **Back** to edit a single track. The bars show deck coverage and a dashed outline shows the other track in side view. If one track is empty, the copy button shows the price of filling it from the other track. You can undo the copy in one step.
 
-Red solid lines indicate compression, blue dashed lines indicate tension. Hover over a member to read its current and peak utilization. **Peak** includes the empty bridge and every traffic phase. A marked split shows both attachment groups before testing. During closing, the gap in centimetres identifies joints that have yet to lock.
+For a moving span, mark a joint with **Split**. Open **Advanced tools → Split sides** and click a pink diamond. Choose **Left** (mint) or **Right** (orange) for each attached arm, beam or cable. The road panels define the two halves. Turn off **Link mirrored parts** to edit the front and back separately. Use the arrows to reach joints that overlap in side view.
+
+**Auto** follows the geometry when the split opens. A part follows the right half if its next joint is more than 1 m to the right, and the left half otherwise. For a cable, the first segment counts. The preview uses the unloaded bridge. During closing, the gap in centimetres identifies joints that have yet to lock.
+
+Red solid lines indicate compression, blue dashed lines indicate tension. Hover over a member to read its current and peak utilization. **Peak** includes the empty bridge and every traffic phase.
 
 Under **Settings → Sound**, choose **Game + river** (default), **Game + music**, **Game only** or **Mute**. The speaker on the main menu mutes and restores your last mix.
 

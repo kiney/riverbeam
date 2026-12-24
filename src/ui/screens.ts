@@ -15,6 +15,7 @@ import type { Ruleset } from '../core/profiles'
 import type { Game } from '../game/game'
 import { matchTrack, trackCenter, trackInfo, type Track } from '../game/tracks'
 import { landscapeCard } from './postcards'
+import { splitPanel } from './splits'
 import { clearanceHints, clearanceTools, modeButton } from './clearance'
 import { partName } from '../game/diagnosis'
 import {
@@ -221,6 +222,7 @@ function hint(g: Game) {
 function detail(g: Game) {
   const b = g.builder,
     p = b.pen
+  if (b.sides) return splitPanel(b.sides)
   const depth = Array.from({ length: 5 }, (_, i) => Math.min(480, Math.max(-500, b.z - 15)) + 5 * i)
   const slices = depth
     .map((z) => {
@@ -234,6 +236,7 @@ function detail(g: Game) {
   const line = (name: string, text: string) =>
     `<div class="row"><span class="grow">${text}</span>${tool(name + '-', 'Minus', 'Move back')}<b>${name === 'a' ? p.front : p.back} m</b>${tool(name + '+', 'Plus', 'Move forward')}</div>`
   return `<section class="dock advanced"><div class="row"><b class="grow">Build planes</b>${tool('detail', 'X', 'Close')}</div>
+    ${allowance(g.level, 'hydraulic', b.rules) ? button('split-sides', '<span class="grow">Split sides</span>' + icon('ChevronRight'), 'Split', 'soft split-edit') : ''}
     <div class="depth-picker" aria-label="Drawing depth in metres">${slices}</div>
     ${line('a', 'Front A')}${line('b', 'Back B')}
     <div class="row">${button('width', '10 m lane', undefined, 'soft')}${button('reset', 'Defaults', undefined, 'soft')}</div>
@@ -298,20 +301,23 @@ function build(g: Game) {
       if (!limit) return ''
       const stock = limit < unlimited ? ' · ' + (limit - (used[m] ?? 0)) : ''
       const name = properties[m].name
-      const active = p.mat === m && !b.split
+      const active = p.mat === m && !b.split && !b.sides
       const note = m === 'hydraulic' ? (p.push ? 'Push' : 'Pull') : name
       return `<button class="material ${active ? 'chosen' : ''}" data-action="mat:${i}" aria-label="${name}" data-tip="${name} · $${properties[m].cost}/m${m === 'hydraulic' ? ' · Click again to reverse' : ''}">
       <kbd>${i + 1}</kbd>${materialIcon(m, p.push)}<span>${note}${stock}</span>
     </button>`
     })
     .join('')
-  const lane = trackPicker(g)
+  const lane = b.sides ? '' : trackPicker(g)
   const roadHint =
     p.mat === 'heavy' || p.road === 'off' || (p.road === 'auto' && !p.mirror)
       ? 'Beams only'
       : p.road === 'on'
         ? 'Road mode'
         : 'Auto road'
+  const modeInfo = b.sides
+    ? `${b.sides.joints.length > 1 ? 'Linked' : 'Single'} · Z ${b.sides.joints.map((n) => n.z).join(' / ')} m`
+    : `${p.both ? 'Both tracks' : p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}`
   return `${
     g.playtest || lane || b.advanced
       ? `<div class="build-side">
@@ -322,12 +328,12 @@ function build(g: Game) {
   }
     <div class="build-tools">
       <div class="row dock history">${tool('undo', 'Undo2', 'Undo · ' + g.key('undo'), false, !b.canUndo)}${tool('redo', 'Redo2', 'Redo · ' + g.key('redo'), false, !b.canRedo)}<i></i>${tool('clear', 'Trash2', 'Clear bridge', false, !b.value.edges.length)}</div>
-      <div class="row dock materials">${order}${allowance(l, 'hydraulic', b.rules) ? button('split', 'Split', 'Split', 'material ' + (b.split ? 'chosen' : ''), false, 'Split joint · ' + g.key('split')) : ''}</div>
+      <div class="row dock materials">${order}${allowance(l, 'hydraulic', b.rules) ? button('split', 'Split', 'Split', 'material ' + (b.split || b.sides ? 'chosen' : ''), false, 'Split joint · ' + g.key('split') + ' · Shift-click a split to assign sides') : ''}</div>
       <div class="row dock precision">${button('fine', b.gridSize + ' m', 'Grid2X2', b.fine ? 'active' : '', false, 'Toggle fine grid · ' + g.key('fine'))}${tool('grid', b.grid ? 'Eye' : 'EyeOff', 'Show grid', b.grid)}${tool('detail', 'Layers', 'Advanced tools · ' + g.key('detail'), b.advanced)}</div>
     </div>
     <div class="row statusbar"><span class="row" id="cursor-readout">${icon('Crosshair', 15)} X — &nbsp; Y —</span>
-      <span class="row mode-info">${p.both ? 'Both tracks' : p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : ''}</span>
-      <span class="grow"></span><span id="pointer-tip">${b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.split ? 'Click a joint to split or join · Right-click to finish' : b.curveEnd ? 'Click to set sag · Right-click to cancel' : p.mat === 'main' ? (b.start ? 'Choose the other end' : 'Choose a starting joint') : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
+      <span class="row mode-info">${modeInfo}</span>
+      <span class="grow"></span><span id="pointer-tip">${b.sides ? 'Click a split to assign sides · Right-click to finish' : b.pasting ? 'Click to paste · ' + escape(g.key('flip')) + ' flip · Right-click to stop' : b.split ? 'Click a joint to split or join · Right-click to finish' : b.curveEnd ? 'Click to set sag · Right-click to cancel' : p.mat === 'main' ? (b.start ? 'Choose the other end' : 'Choose a starting joint') : b.start ? 'Left-click to build · Right-click to finish' : 'Left-click to build · Right-click to remove'}</span>
       <span>Scroll to zoom</span></div>
     ${b.selection.length || b.pasting ? `<div class="row dock selection">${b.pasting ? button('flip', 'Flip', 'FlipHorizontal2', 'soft') : button('copy', 'Copy', 'Copy', 'soft') + button('delete', 'Delete', 'Trash2', 'soft')}${tool('cancel', 'X', 'Cancel')}</div>` : ''}
     `

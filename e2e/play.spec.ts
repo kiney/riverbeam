@@ -3,7 +3,7 @@ import type { Game } from '../src/game/game'
 import { campaign, chapters, chapterSize } from '../src/core/levels'
 import { bill, materials } from '../src/core/model'
 import { trackCenter } from '../src/game/tracks'
-import { reference } from '../tests/fixtures'
+import { lockKeeperLift, reference } from '../tests/fixtures'
 declare global {
   interface Window {
     riverbeam: Game
@@ -707,6 +707,73 @@ test('Tidal Window keeps its ship guide after simulation and clearing the bridge
     await cmd(page, 'undo')
     expect(await shipLabels()).toBe(1)
   }
+})
+test('Lock Keeper lets the player route a mirrored pair of vertical arms and saves the attachments', async ({
+  page,
+}) => {
+  const open = async () => {
+    await cmd(page, 'clearance')
+    await cmd(page, 'enable-clearance')
+    await cmd(page, 'sandbox')
+    await cmd(page, 'chapter:5')
+    await cmd(page, 'level:33')
+  }
+  await open()
+  await cmd(page, 'dismiss')
+  await buildReference(page, lockKeeperLift())
+  await page.setViewportSize({ width: 960, height: 600 })
+  const panel = page.locator('.split-panel')
+  const arm = panel.locator('[data-split-row]').filter({ hasText: 'Pull arm' })
+  const selected = arm.locator('[aria-pressed=true]')
+  await press(page, 'F2')
+  await cmd(page, 'split-sides')
+  await expect(panel).toBeInViewport({ ratio: 1 })
+  await expect(arm).toContainText('Pull arm ×2')
+  await expect(selected).toHaveText('Auto')
+  await expect(arm.locator('.split-result')).toContainText('Left')
+  await cmd(page, 'split-side:0:right')
+  await expect(selected).toHaveText('Right')
+  await press(page, 'u')
+  await expect(selected).toHaveText('Auto')
+  await press(page, 'o')
+  await expect(selected).toHaveText('Right')
+  await cmd(page, 'split-link')
+  await expect(arm).not.toContainText('×2')
+  await cmd(page, 'split-site:1')
+  await expect(page.locator('.mode-info')).toContainText('Single · Z -5 m')
+  await cmd(page, 'split-side:0:left')
+  await cmd(page, 'split-link')
+  await expect(page.locator('.mode-info')).toContainText('Linked · Z 5 / -5 m')
+  await expect(arm.locator('.split-result')).toHaveText('Mixed')
+  await cmd(page, 'split-side:0:right')
+  await click(page, 60, 0)
+  await expect(panel).toContainText('X 60')
+  await cmd(page, 'split-side:0:left')
+  await cmd(page, 'split-reset')
+  await expect(selected).toHaveText('Auto')
+  await cmd(page, 'split-site:-1')
+  await expect(selected).toHaveText('Right')
+  await press(page, 'Escape')
+  await expect(panel).toHaveCount(0)
+  await page.reload()
+  await open()
+  await press(page, 'j')
+  await page.keyboard.down('Shift')
+  await click(page, 40, 0)
+  await page.keyboard.up('Shift')
+  await expect(selected).toHaveText('Right')
+  await expect(page.locator('.money')).toContainText('$6,903')
+  await click(page, 40, 0, 'right')
+  await expect(panel).toHaveCount(0)
+  const result = await page.evaluate(() => {
+    const g = window.riverbeam
+    g.run(true)
+    g.clock.paused = true
+    const s = g.sim!
+    while (!s.won && !s.firstBreak && !s.collision && s.tick < 4000) s.step()
+    return { won: !!s.won, breaks: s.breaks, collision: !!s.collision }
+  })
+  expect(result).toEqual({ won: true, breaks: 0, collision: false })
 })
 test('split wings, ship and returning traffic', async ({ page }) => {
   await sandbox(page, 3)

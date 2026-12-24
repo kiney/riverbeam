@@ -182,7 +182,7 @@ export class Overlay {
         e.deck ? 16 : 10,
       )
       ctx.save()
-      if (!front) ctx.globalAlpha = color ? 0.56 : 0.19
+      if (!front && !(color && b.sides)) ctx.globalAlpha = color ? 0.56 : 0.19
       const shade =
         color ||
         (e.mat === 'cable' || e.mat === 'main'
@@ -504,10 +504,21 @@ export class Overlay {
     if (risks) this.risks(d, risks)
     if (removed.length) this.edges(d, removed, red)
     const preview = b.preview
-    const wings = b.hover && b.split && preview?.ok ? splitPreview(d, b.hover) : undefined
+    const wings = b.sides ?? (b.hover && b.split && preview?.ok ? splitPreview(d, b.hover) : undefined)
     if (wings) {
       this.edges(d, wings.left, aqua, true)
       this.edges(d, wings.right, gold, true)
+    }
+    if (b.sides?.highlight !== undefined) {
+      const map = byId(d.nodes)
+      for (const { edge, joint } of b.sides.members[b.sides.highlight].ends) {
+        const from = project(joint)
+        const to = project(map.get(edge.a === joint.id ? edge.b : edge.a)!)
+        if (!from.visible || !to.visible) continue
+        this.line(from, to, dark, 5, [8, 6])
+        this.line(from, to, light, 3, [8, 6])
+        this.ring(to, light, 12)
+      }
     }
     const planned =
       guide && preview?.ok && preview.added.length ? guide.inspect(preview.draft, preview.added) : undefined
@@ -538,6 +549,28 @@ export class Overlay {
             !n.fixed &&
             !d.nodes.some((p) => p.z === b.pen.back && p.x === n.x && p.y === n.y),
         )
+    if (b.sides) {
+      for (const n of d.nodes) if (n.split && n.z !== b.z) this.node(n, b.hover === n)
+      for (const joint of b.sides.joints) {
+        const p = project(joint)
+        if (!p.visible) continue
+        this.node(joint)
+        dot(p, 14, ctx)
+        ctx.strokeStyle = dark
+        ctx.lineWidth = 6
+        ctx.stroke()
+        for (const [angle, color] of [
+          [Math.PI, aqua],
+          [0, gold],
+        ] as const) {
+          ctx.beginPath()
+          ctx.arc(p.x, p.y, 14, angle - 1.33, angle + 1.33)
+          ctx.strokeStyle = color
+          ctx.lineWidth = 3
+          ctx.stroke()
+        }
+      }
+    }
     const target = this.game.lesson?.target
     if (target) {
       const p = project(target)
@@ -595,6 +628,7 @@ export class Overlay {
         if (wings) {
           this.label(mouse, 'Left · ' + wings.left.length, aqua, dx - 37, 58, dark, 12)
           this.label(mouse, 'Right · ' + wings.right.length, gold, dx + 37, 58, dark, 12)
+          if (b.hover.split) this.label(mouse, 'Shift-click · Assign sides', light, dx, 86, dark, 12)
         }
       } else if (this.game.controls.riskUnderPointer !== undefined)
         this.label(mouse, 'Click to inspect clearance', light, dx, 30, '#903828', 12)

@@ -506,7 +506,10 @@ export class Game {
     const b = this.builder
     if (!allowance(this.level, b.pen.mat, b.rules))
       b.pen.mat = materials.find((m) => allowance(this.level, m, b.rules)) ?? 'iron'
-    if (!allowance(this.level, 'hydraulic', b.rules)) b.split = false
+    if (!allowance(this.level, 'hydraulic', b.rules)) {
+      b.split = false
+      if (b.sides) b.clear()
+    }
   }
   returnToList() {
     if (this.playtest && this.workshop) this.edit(this.workshop.value, true)
@@ -551,7 +554,9 @@ export class Game {
         this.ui.notice('Enable matching sandbox rules to restore those parts.')
         return
       }
-      this.changed()
+      const { sides } = b
+      if (sides) b.editSides(sides.current.id, sides.linked)
+      this.changed(!sides)
     }
     this.sound.cue('undo')
   }
@@ -688,7 +693,8 @@ export class Game {
       this.ui.notice('Material unavailable in this crossing')
       return
     }
-    if (m === 'hydraulic' && b.pen.mat === m && !b.split) b.pen.push = !b.pen.push
+    if (m === 'hydraulic' && b.pen.mat === m && !b.split && !b.sides) b.pen.push = !b.pen.push
+    if (b.sides) b.clear()
     b.pen.mat = m
     b.split = false
     b.pasting = false

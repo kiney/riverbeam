@@ -1,4 +1,4 @@
-import { allowance, erase } from '../core/build'
+import { allowance, assignSplitSide, erase } from '../core/build'
 import { newLevel, useTemplate, type Section } from '../core/author'
 import { campaign, chapters } from '../core/levels'
 import { clamp, emptyDesign, round } from '../core/model'
@@ -36,7 +36,15 @@ export class UI {
         this.action(button.dataset.action!)
       }
     })
+    const highlightPart = (e: Event) => {
+      const sides = game.builder?.sides
+      if (!sides) return
+      const row = (e.target as Element).closest<HTMLElement>('[data-split-row]')
+      sides.highlight = row ? Number(row.dataset.splitRow) : undefined
+    }
+    document.addEventListener('focusin', highlightPart)
     document.addEventListener('pointerover', (e) => {
+      highlightPart(e)
       const target = (e.target as Element).closest<HTMLElement>('[data-tip]')
       if (!target || target.matches(':disabled')) {
         this.tooltip.hidden = true
@@ -76,6 +84,9 @@ export class UI {
     g.world.dirty = true
     const authorScroll = $('.author-body')?.scrollTop ?? 0
     const sectionName = $('.tabs .active')?.textContent
+    const parts = $('.split-list')
+    const partsScroll = parts?.scrollTop ?? 0
+    const focused = $('.split-panel button:focus-visible')?.dataset.action
     document.body.dataset.screen = g.screen
     const markup =
       g.screen === 'home'
@@ -95,6 +106,11 @@ export class UI {
     if ($('.author-body') && sectionName === $('.tabs .active')?.textContent)
       $('.author-body')!.scrollTop = authorScroll
     else if ($('.author-body')) $('.author-body')!.scrollTop = 0
+    if (parts) {
+      const list = $('.split-list')
+      if (list && list.dataset.site === parts.dataset.site) list.scrollTop = partsScroll
+      if (focused) $('.split-panel [data-action="' + focused + '"]')?.focus({ preventScroll: true })
+    }
     this.renderModal()
     this.refresh(true)
   }
@@ -543,6 +559,42 @@ export class UI {
         b.split = !b.split
         g.penChanged(true)
         return
+      case 'split-sides':
+        if (!allowance(g.level, 'hydraulic', b.rules)) return
+        b.editSides()
+        if (!b.sides) {
+          b.split = true
+          this.notice('Click a joint to split it, then Shift-click it to assign sides.')
+        }
+        g.penChanged()
+        return
+      case 'split-link':
+      case 'split-site': {
+        const s = b.sides
+        if (!s) return
+        if (id === 'split-link') b.editSides(s.current.id, !s.linked)
+        else b.editSides(s.sites[(s.index + i + s.sites.length) % s.sites.length][0].id, s.linked)
+        g.penChanged()
+        return
+      }
+      case 'split-side':
+      case 'split-reset': {
+        const s = b.sides
+        if (!s) return
+        const side = id === 'split-reset' ? 'auto' : arg2
+        if (side !== 'left' && side !== 'right' && side !== 'auto') return
+        const row = s.members[i]
+        const ends = id === 'split-reset' ? s.members.flatMap((m) => m.ends) : row?.ends
+        if (!ends || row?.choice === side) return
+        const edit = assignSplitSide(g.level, b.value, ends, side, b.rules)
+        if (!b.apply(edit)) {
+          this.notice(edit.error)
+          return
+        }
+        b.editSides(s.current.id, s.linked)
+        g.changed(false)
+        return
+      }
       case 'tracks':
       case 'lane-both':
       case 'lane-front':
@@ -630,12 +682,20 @@ export class UI {
       case 'thin':
       case 'mirror':
       case 'cross':
+        if (b.sides && id === 'mirror') {
+          if (b.sides.canLink) this.action('split-link')
+          return
+        }
         if (id === 'mirror') b.pen.both = false
         b.pen[id] = !b.pen[id]
         if (id === 'mirror' && b.pen.mirror && b.start && b.start.z !== b.z) b.clear()
         g.penChanged()
         return
       case 'detail':
+        if (b.sides) {
+          g.penChanged(true)
+          return
+        }
         b.advanced = !b.advanced
         break
       case 'backgrid':

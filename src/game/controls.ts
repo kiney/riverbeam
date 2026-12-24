@@ -200,6 +200,18 @@ export class Controls {
       }
       return
     }
+    if (b.sides) {
+      if (b.hover?.split) {
+        b.editSides(b.hover.id, b.sides.linked)
+        g.penChanged()
+      }
+      return
+    }
+    if (b.split && b.hover?.split && e.shiftKey) {
+      b.editSides(b.hover.id)
+      g.penChanged()
+      return
+    }
     if (!b.start && !b.pasting && !b.hover && !b.split) {
       b.selection = []
       begin('box')
@@ -339,6 +351,7 @@ export class Controls {
     if (e.altKey || e.metaKey) return
     const bound = g.settingsData.shortcuts,
       b = g.builder
+    if (b?.sides && (code === 'Tab' || (code === ' ' && e.target instanceof HTMLButtonElement))) return
     const hot = (name: ActionKey) => applies(name, g.screen) && bound[name] === code
     const movement = hot('up') || hot('down') || hot('left') || hot('right') || code.startsWith('Arrow')
     if (

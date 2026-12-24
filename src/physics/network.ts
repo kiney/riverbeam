@@ -1,5 +1,6 @@
 import { Vector3 as V } from 'three'
 import {
+  assignedSide,
   clamp,
   cableParticles,
   dist,
@@ -7,6 +8,7 @@ import {
   movesRight,
   properties,
   type Design,
+  type Edge,
   type Level,
   type Material,
   type Point,
@@ -237,6 +239,7 @@ export interface Split {
   distance: number
 }
 export class Structure extends Network {
+  private readonly assigned = new Map<number, Edge>()
   nodes = new Map<number, Particle>()
   decks: Surface[] = []
   joints: Particle[] = []
@@ -253,6 +256,7 @@ export class Structure extends Network {
     }
     const byPair = new Map<string, Link>()
     for (const e of d.edges) {
+      if (!e.deck && (e.sideA || e.sideB)) this.assigned.set(e.id, e)
       const a = this.nodes.get(e.a)!,
         b = this.nodes.get(e.b)!
       const mu = properties[e.mat].mass * (e.thin ? 0.75 : 1),
@@ -326,8 +330,12 @@ export class Structure extends Network {
       this.particles.push(right)
       this.splits.push({ left: p, right, distance: 0 })
       for (const link of this.links) {
-        if (link.a === p && movesRight(p, link.b)) link.a = right
-        if (link.b === p && movesRight(p, link.a)) link.b = right
+        if (link.a !== p && link.b !== p) continue
+        // All links of a cable share one edge ID. Resolve only the end at this joint.
+        const edge = this.assigned.get(link.edge)
+        const side = edge && assignedSide(edge, p.node)
+        if (link.a === p && movesRight(p, link.b, side)) link.a = right
+        if (link.b === p && movesRight(p, link.a, side)) link.b = right
       }
       for (const face of this.decks) {
         const i = face.points.indexOf(p)

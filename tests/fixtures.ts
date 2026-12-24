@@ -42,6 +42,26 @@ export function rig(l: Level) {
   return { b, pen, line, road, truss, split, strokes }
 }
 
+// The arms on this short lift meet the splits directly at the two towers.
+export function lockKeeperLift() {
+  const l = campaign[33]
+  const { b, pen, line, road, split, strokes } = rig(l)
+  road(20)
+  split(40)
+  split(60)
+  for (const [pier, x] of [
+    [15, 20],
+    [85, 80],
+  ]) {
+    for (const start of [x - 20, x, x + 20]) line(start, 0, x, -5)
+    line(pier, -15, x, -5)
+  }
+  pen.mat = 'hydraulic'
+  pen.push = false
+  for (const x of [40, 60]) line(x, 20, x, 0)
+  return { l, d: b.value, strokes }
+}
+
 export function reference(i: number, variation = '') {
   const l = structuredClone(campaign[i])
   const clearance = variation === 'clearance'

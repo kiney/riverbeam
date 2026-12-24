@@ -23,6 +23,7 @@ import {
   type Point,
 } from '../core/model'
 import type { Lens, Pixel } from '../view/camera'
+import { splitEditor, type SplitEditor } from './splits'
 import { removeInTrack, trackCenter, trackInfo, type Track } from './tracks'
 
 export function lineDistance(mouse: Pixel, a: Pixel, b: Pixel) {
@@ -41,6 +42,7 @@ export class Blueprint extends Builder {
   grid = true
   backGrid = false
   split = false
+  sides?: SplitEditor
   start?: Joint
   curveEnd?: Point
   cursor?: Pixel
@@ -90,6 +92,10 @@ export class Blueprint extends Builder {
     )
   }
   clear() {
+    if (this.sides) {
+      this.advanced = false
+      this.sides = undefined
+    }
     this.start = undefined
     this.curveEnd = undefined
     this.pasting = false
@@ -100,7 +106,13 @@ export class Blueprint extends Builder {
     this.hover = undefined
   }
   get active() {
-    return !!(this.start || this.pasting || this.curveEnd || this.selection.length)
+    return !!(this.sides || this.start || this.pasting || this.curveEnd || this.selection.length)
+  }
+  editSides(joint?: number, linked = this.pen.mirror) {
+    this.clear()
+    this.split = false
+    this.sides = splitEditor(this.value, this.pen, joint, linked)
+    this.advanced = !!this.sides
   }
   get gridSize() {
     return this.fine ? 2.5 : 5
@@ -164,6 +176,21 @@ export class Blueprint extends Builder {
     this.hover = undefined
     this.snap = undefined
     if (!mouse) return
+    if (this.sides) {
+      // Allow picking the marked joint even when the pen is on another plane.
+      // In side view the arrows in the panel can reach each coincident joint.
+      let radius = clamp(lens.scale * 1.55, 12, 18)
+      for (const site of this.sides.sites) {
+        for (const joint of site) {
+          const hit = lens.project(joint)
+          const distance = Math.hypot(hit.x - mouse.x, hit.y - mouse.y)
+          if (!hit.visible || distance >= radius) continue
+          radius = distance
+          this.hover = this.snap = joint
+        }
+      }
+      return
+    }
     const { snap, hover } = this.pointAt(mouse, lens)
     // Near edge-on views can put the ray/plane intersection behind the eye.
     if (!lens.project(snap).visible || !Number.isFinite(snap.x + snap.y)) return

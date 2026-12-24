@@ -1,4 +1,5 @@
 import {
+  assignedSide,
   byId,
   cableParticles,
   dist,
@@ -23,7 +24,7 @@ export function splitPreview(design: Design, joint: Joint) {
       edge.mat === 'cable'
         ? { ...neighbor, x: joint.x + (neighbor.x - joint.x) / (cableParticles(dist(neighbor, joint)) - 1) }
         : neighbor
-    if (movesRight(joint, first)) right.push(edge)
+    if (movesRight(joint, first, assignedSide(edge, joint.id))) right.push(edge)
     else left.push(edge)
   }
   return { left, right }

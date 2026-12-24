@@ -1237,6 +1237,104 @@ button.start {
 .advanced > small {
   font-size: 12px;
 }
+.split-edit {
+  text-align: left;
+}
+.split-edit svg:first-child,
+.split-site strong svg {
+  color: #eb80db;
+}
+.build-side .split-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.split-site {
+  gap: 1px;
+  text-align: center;
+  background: #04182080;
+  border-radius: 9px;
+  padding-block: 6px;
+}
+.split-site strong {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+}
+.split-panel small {
+  display: block;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.split-panel button.toggle {
+  padding: 2px;
+  font-size: 13px;
+}
+.split-list {
+  overflow: auto;
+  min-height: 84px;
+  border-block: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.split-list p {
+  font-size: 13px;
+  padding-block: 9px;
+}
+.split-row {
+  padding: 8px 3px;
+}
+.split-row + .split-row {
+  border-top: 1px solid var(--line);
+}
+.split-row:hover,
+.split-row:focus-within {
+  background: #ffffff08;
+}
+.split-panel .split-row .row {
+  gap: 5px;
+  font-size: 13px;
+}
+.split-row .row svg {
+  width: 23px;
+  height: 20px;
+}
+.split-result {
+  font-size: 12px;
+  font-weight: 800;
+}
+.split-options {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #02121c96;
+  padding: 3px;
+  border-radius: 9px;
+}
+.split-options button {
+  min-height: 28px;
+  padding: 4px;
+  font-size: 12px;
+  border-radius: 7px;
+  outline-offset: -2px;
+}
+.split-options [aria-pressed='true'] {
+  background: #405862;
+}
+.split-panel .left {
+  color: var(--mint);
+}
+.split-panel .right {
+  color: var(--gold);
+}
+.split-options .left[aria-pressed='true'] {
+  background: #78e6c62c;
+  box-shadow: inset 0 0 0 1px #78e6c675;
+}
+.split-options .right[aria-pressed='true'] {
+  background: #ffaf5b2c;
+  box-shadow: inset 0 0 0 1px #ffaf5b75;
+}
 /* Simulation */
 .test-tools {
   bottom: 24px;
@@ -1849,6 +1947,25 @@ summary {
   .build-side .advanced button {
     min-height: 28px;
     padding-block: 4px;
+  }
+  .split-site {
+    padding-block: 2px;
+  }
+  .split-row {
+    padding-block: 4px;
+  }
+  .split-row small {
+    font-size: 11px;
+    line-height: 14px;
+    margin-top: 0;
+  }
+  .split-options {
+    margin-top: 3px;
+    padding: 2px;
+  }
+  .build-side .split-options button {
+    min-height: 24px;
+    padding-block: 2px;
   }
   .statusbar {
     height: 30px;

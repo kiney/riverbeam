@@ -168,7 +168,7 @@ export const frontier: Level[] = [
       'Lift the night crew from the lower road. Leave the platform up for a truck, then lower it and reconnect the east approach.',
     tips: [
       'The stop sits between two fixed roads. Draw the moving panel at the lower height. Split where it meets the east road.',
-      'At a split, vertical arms stay on the left half. Make sure both pairs of arms travel with the lift.',
+      'In Auto, vertical arms normally stay on the left half. Make sure both pairs of arms travel with the lift.',
       'Use Pull from both Y 20 anchors down to Y 0. Split at X 60. Brace the two free joints of the east road from X 70 below.',
     ],
   },
@@ -278,7 +278,7 @@ export const frontier: Level[] = [
       'Lift a centre span straight above the ship. Keep both approaches rigid so the travelling section can lock again.',
     tips: [
       'Leave the moving span between two splits. Each approach needs its own support all the way to its free end.',
-      'Use the towers to lift the centre. Attach each arm inboard of the nearest split.',
+      'Use the towers to lift the centre. If an arm lifts an approach, choose Advanced tools → Split sides and attach it to the centre span.',
       'Split at X 30 and 70. Tie the three middle panels into one rigid span. Pull at X 40 and 60.',
     ],
   },
