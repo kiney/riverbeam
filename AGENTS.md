@@ -1,0 +1,18 @@
+# Riverbeam
+
+## Versioning
+
+Use `MAJOR.MINOR.PATCH` for batches of player-facing changes.
+
+- **Patch** for fixes, polish and small balance adjustments.
+- **Minor** for compatible features, game modes or new sets of crossings.
+- **Major** for changes that break compatibility with saves, shared levels or core gameplay.
+
+`npm version minor --no-git-tag-version` updates both package files. Substitute `patch` or `major` as appropriate. The menu reads `package.json`. Level revisions, save keys and solver versions evolve independently.
+
+## Usual workflow
+
+- Start with the affected crossing. Treat `spezifikation/` as a reference and preserve the game's depth.
+- Keep UI and docs in English. Check visible changes in a desktop browser.
+- Pick relevant tests. Try physics and level changes in Classic and Clearance. For a full release check, use `npm run test:all`.
+- Prefer focused local commits. Push, change remotes or deploy only on request.

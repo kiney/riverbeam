@@ -6,6 +6,7 @@ import { preview } from 'vite'
 
 const portable = pathToFileURL('dist/Riverbeam.html')
 const index = pathToFileURL('dist/index.html')
+const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 
 test.beforeAll(() => {
   if (!existsSync(index) || !existsSync(portable)) execFileSync('npm', ['run', 'build'])
@@ -30,6 +31,7 @@ test('opening index.html from disk uses the portable save location without fetch
 }) => {
   await context.setOffline(true)
   await page.goto(portable.href)
+  await expect(page.locator('.home-foot')).toContainText('v' + version)
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('switch', { name: 'FPS counter' }).click()
   const { requests, errors } = watchLaunch(page)
@@ -51,6 +53,7 @@ test('the hosted index loads the web bundles under a subdirectory', async ({ pag
     const { requests, errors } = watchLaunch(page)
     const url = server.resolvedUrls!.local[0]
     await page.goto(url)
+    await expect(page.locator('.home-foot')).toContainText('v' + version)
     await page.getByRole('button', { name: 'Start campaign' }).click()
     await expect(page.locator('.mission')).toContainText('Short Gorge')
     await expect(page).toHaveURL(url)

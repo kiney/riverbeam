@@ -1,3 +1,4 @@
+import { version } from '../../package.json'
 import { campaign, chapterSize, chapters } from '../core/levels'
 import {
   type Level,
@@ -65,7 +66,7 @@ export function home(g: Game) {
         ${button('settings', 'Settings', 'Settings', 'menu-action')}
       </nav>
     </div>
-    <div class="home-foot row"><span class="tagline">${mark} Riverbeam</span><span>v1.0</span></div>
+    <div class="home-foot row"><span class="tagline">${mark} Riverbeam</span><span>v${version}</span></div>
     ${button('help', 'How to play', 'CircleHelp', 'subtle home-help')}
   </div>`
 }
