@@ -125,7 +125,7 @@ function run({ l, d }: { l: Level; d: Design }, start = 100, stopOnBreak = true)
 }
 
 test('all numerical bridge cases in chapter 06, including the machine-readable set', () => {
-  const spec = readFileSync(new URL('../spezifikation/06-abnahme.md', import.meta.url), 'utf8')
+  const spec = readFileSync(new URL('../docs/spezifikation/06-abnahme.md', import.meta.url), 'utf8')
   const json = JSON.parse(spec.split('```json')[1].split('```')[0])
   const rows = spec
     .split('Senkung in m | Ereignis und Tick')[1]

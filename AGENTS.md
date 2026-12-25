@@ -12,7 +12,9 @@ Use `MAJOR.MINOR.PATCH` for batches of player-facing changes.
 
 ## Usual workflow
 
-- Start with the affected crossing. Treat `spezifikation/` as a reference and preserve the game's depth.
+The [original specification](docs/spezifikation/README.md) guided the first draft and is no longer binding. We develop Riverbeam iteratively.
+
+- Start with the affected crossing and preserve the game's depth.
 - Keep UI and docs in English. Check visible changes in a desktop browser.
 - Pick relevant tests. Try physics and level changes in Classic and Clearance.
 - Run CPU-intensive tests with `nice -n 15` to keep the desktop responsive. This includes simulation sweeps and browser tests. For a full release check, use `nice -n 15 npm run test:all`.

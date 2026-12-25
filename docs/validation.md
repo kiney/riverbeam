@@ -2,13 +2,13 @@
 
 ## Executive Summary
 
-All 54 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](../spezifikation/07-eigene-aufgaben.md) exactly. All 54 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
+All 54 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](spezifikation/07-eigene-aufgaben.md) exactly. All 54 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
 
 The largest change on an intact campaign bridge is the load immediately after the drawbridge locks. Conserving both halves of a joint raises peak utilization to **56.34%**. The design still passes at the specified time in both opening directions. Local coordinates, contact response and secondary damage account for other timing differences discussed below.
 
 ## Reproduce the checks
 
-- `npm test` exercises the shared construction code, mass and load calculations, vehicle motion, failure modes, authoring, camera projection and persistence. It reads the 15 bridge rows and seven machine-readable cases directly from [chapter 06](../spezifikation/06-abnahme.md).
+- `npm test` exercises the shared construction code, mass and load calculations, vehicle motion, failure modes, authoring, camera projection and persistence. It reads the 15 bridge rows and seven machine-readable cases directly from [chapter 06](spezifikation/06-abnahme.md).
 - `npm run report` prints the cost, dispatch, arrival, peak, sign and tick for each reference run. [Fixtures](../tests/fixtures.ts) build through the same construction operations used for ordinary play.
 - `npm run report -- --clearance` runs the 162 Clearance cases with vehicle collisions active. `npm run report:clearance` reproduces the [geometry study](clearance.md#classic-geometry-study) on Classic trajectories.
 - `npm run test:balance` evaluates 48 designs of *Extra Freight* at three start times each.
@@ -158,7 +158,7 @@ The 4 cm, 6 cm and 2.01 m tests distinguish locking, attraction and waiting. Hul
 
 ### Vehicle contacts and damage
 
-Vehicle bodies use eight masses and 28 internal constraints. Wheel contacts use the short rays, inverse-distance weights, mass sharing and last-wagon drag from [chapter 04](../spezifikation/04-verkehr-und-phasen.md). The longitudinal axis averages the two lower edges. When the hull itself bottoms out, one corner absorbs the initial response. Its share is multiplied by 2.5 and capped at 1 to account for the next body solve sharing the impulse across eight masses. The deck receives the mass-weighted reaction. This keeps heavy vehicles from catching on the edge of a deflected deck.
+Vehicle bodies use eight masses and 28 internal constraints. Wheel contacts use the short rays, inverse-distance weights, mass sharing and last-wagon drag from [chapter 04](spezifikation/04-verkehr-und-phasen.md). The longitudinal axis averages the two lower edges. When the hull itself bottoms out, one corner absorbs the initial response. Its share is multiplied by 2.5 and capped at 1 to account for the next body solve sharing the impulse across eight masses. The deck receives the mass-weighted reaction. This keeps heavy vehicles from catching on the edge of a deflected deck.
 
 *The Catenary* finishes two ticks later than the reference at each start. The deliberately damaged higher-tower variant first cracks at 545 and still reaches the goal at 667 with eight breaks. Chapter 07 records 543 and 784 with five breaks. Secondary failures and travel after damage are sensitive to collision response. The game evaluates the final waypoint independently of the damage count. Loose fragments are visual effects. They have no purchase price and cannot support a vehicle.
 

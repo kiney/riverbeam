@@ -172,7 +172,7 @@ npm run test:all
 
 The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 54 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
-See [validation and design choices](docs/validation.md) for measured differences from the supplied [specification](spezifikation/README.md). The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
+The [original specification](docs/spezifikation/README.md) guided the first draft and is no longer binding. Riverbeam now evolves iteratively. See [validation and design choices](docs/validation.md) for measured differences from that draft. The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 
 ## Project layout
 
