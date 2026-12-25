@@ -600,8 +600,7 @@ button.start {
 }
 .chapters {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: auto;
+  grid-template-columns: repeat(5, 1fr);
   gap: clamp(4px, 0.48vw, 7px);
   margin-bottom: clamp(12px, 2.2vh, 22px);
   padding: 5px;
@@ -610,17 +609,12 @@ button.start {
   background: #04162273;
 }
 .chapters button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  text-align: left;
-  font-size: clamp(12px, 1.18vw, 14px);
-  gap: 4px;
-  padding: 8px clamp(4px, 0.6vw, 10px);
+  justify-content: flex-start;
+  font-size: clamp(12px, 1.15vw, 14px);
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px clamp(4px, 0.6vw, 10px);
   color: #d3e2e5;
-}
-.chapters button b {
-  grid-column: 1/-1;
 }
 .chapters button span {
   font-size: 0.85em;
@@ -628,6 +622,7 @@ button.start {
   font-variant-numeric: tabular-nums;
 }
 .chapters small {
+  order: 1;
   display: flex;
   align-items: center;
   height: 17px;
@@ -706,18 +701,10 @@ button.start {
   background: var(--mint);
   color: var(--ink);
 }
-@media (max-width: 920px) {
+@media (max-width: 1000px) {
   .chapters {
     grid-auto-flow: row;
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  }
-  .chapters button {
-    display: flex;
-    justify-content: flex-start;
-    gap: 7px;
-  }
-  .chapters small {
-    order: 1;
   }
 }
 .empty {

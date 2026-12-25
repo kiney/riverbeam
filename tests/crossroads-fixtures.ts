@@ -1,10 +1,9 @@
-import { assignSplitSide, findNode } from '../src/core/build'
+import { turningPointsDesign } from './turning-points-fixtures'
 import { point, type Level } from '../src/core/model'
-import { splitEditor } from '../src/game/splits'
 import type { rig } from './fixtures'
 
 export function crossroadsDesign(l: Level, tools: ReturnType<typeof rig>) {
-  const { b, pen, line, road, split, strokes } = tools
+  const { b, pen, line, road, split, attachArm } = tools
   switch (l.id) {
     case 'dip':
       for (const [x, y, next] of [
@@ -47,11 +46,7 @@ export function crossroadsDesign(l: Level, tools: ReturnType<typeof rig>) {
         line(x, 20, x, 0)
         split(x)
       }
-      const p = point(60, 0, pen.front)
-      const row = splitEditor(b.value, pen, findNode(b.value, p)!.id)!.members[0]
-      const edit = assignSplitSide(l, b.value, row.ends, 'right')
-      if (!b.apply(edit)) throw new Error(edit.error)
-      strokes.push({ split: p, arm: 'right' })
+      attachArm(60, 'right')
       break
     }
     case 'tradewinds':
@@ -97,6 +92,6 @@ export function crossroadsDesign(l: Level, tools: ReturnType<typeof rig>) {
       }
       break
     default:
-      throw new Error('Missing reference for ' + l.id)
+      turningPointsDesign(l, tools)
   }
 }

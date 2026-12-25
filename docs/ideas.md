@@ -1,6 +1,6 @@
 # Riverbeam chapter ideas
 
-Riverbeam 1.3.0 introduced [Keystone](../README.md#building-with-stone). Version 1.4.0 adds Crossroads and [Double Decker](../README.md#double-decker). The remaining proposals are ideas for future crossings.
+Riverbeam 1.3.0 introduced [Keystone](../README.md#building-with-stone). Version 1.4.0 added Crossroads and [Double Decker](../README.md#double-decker). Version 1.5.0 brings Inverted and [The Switchyard](../README.md#the-switchyard) to Turning Points. The remaining proposals are ideas for future crossings.
 
 ## Keystone · chapter 8, crossings 43–48
 
@@ -23,6 +23,15 @@ Combine familiar tools in different settings. The finale puts two routes above e
 - **Trade Winds** pairs a road and a railway on a bank with missing bearings.
 - **The Descent** lowers a truck from a suspension bridge and brings a rescue crew back up.
 - **Double Decker** puts the truck 15 m above the train as they pass at midspan.
+
+## Turning Points · chapter 10, crossings 55–60
+
+- **Inverted** hangs the entire railway from sockets in a natural sandstone arch.
+- **The Foundry** sends 3,400 tonnes over long heavy steel members during a tremor.
+- **Two Tides** has a fixed high channel and a movable low crossing in the same harbour.
+- **The Switchyard** transfers a locomotive between two tracks and uses the platform for through trains on both levels.
+- **Slipstream** sends two trains across a windy gap with suspended ends and a single deep footing.
+- **Citadel** leaves both masonry suspension towers to the player.
 
 ## Second Life · repair an existing bridge
 
@@ -76,8 +85,6 @@ Test how a bridge reaches its final position. Temporary supports can disappear i
 | Theme | Experiment |
 | --- | --- |
 | Resonance | Periodic loads, oscillations, tuned masses and dampers |
-| The Switchyard | Connect different tracks and elevations with a movable span |
-| Inverted | Hang from a cliff overhang or the roof of a cave |
 | No Man’s Land | Route members around power lines, a highway or a protected structure |
 | Extreme Engineering | Try a 400–600 m gorge and revisit stock, camera and solver limits |
 | Chain Reaction | Drive several moving spans from one actuator through mechanical linkages |

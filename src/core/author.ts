@@ -133,6 +133,11 @@ export function inspect(l: Level) {
     }
   })
   const upper = upperRoad(l)
+  const onApproach = (p: Point, x: number) =>
+    upper &&
+    p.y === upper.y &&
+    p.z === upper.z &&
+    ((x >= -upper.reach && x <= 0) || (x >= l.span && x <= l.span + upper.reach))
   for (const [i, g] of l.groups.entries()) {
     const name = vehicleSpecs[g.type].name + ' ' + (i + 1)
     if (g.points.some((p, j) => p.event && (j === 0 || j === g.points.length - 1 || g.type === 'ship')))
@@ -160,14 +165,18 @@ export function inspect(l: Level) {
           warnings.push(name + ' needs a deeper launch on the waterline.')
       } else {
         const tail = 12 * g.wagons.length
-        const elevated = upper && a.y === upper.y && a.z === upper.z && (a.x <= 0 || a.x >= l.span)
-        if (!elevated && Math.abs(a.y - elevation(l, a.x, a.z)) > 0.5)
+        if (!onApproach(a, a.x) && Math.abs(a.y - elevation(l, a.x, a.z)) > 0.5)
           warnings.push(name + ' starts away from the ground.')
-        if (tail && Math.abs(a.y - elevation(l, a.x - dx * tail, a.z - dz * tail)) > 0.5)
+        if (
+          tail &&
+          !onApproach(a, a.x - dx * tail) &&
+          Math.abs(a.y - elevation(l, a.x - dx * tail, a.z - dz * tail)) > 0.5
+        )
           warnings.push(name + ' has too little space for its wagons.')
         const end = g.points.at(-1)!
         if (
           tail &&
+          !onApproach(end, end.x - dx * (tail + 10)) &&
           Math.abs(end.y - elevation(l, end.x - dx * (tail + 10), end.z - dz * (tail + 10))) > 0.5
         )
           warnings.push(name + ' may finish with wagons still on the bridge.')

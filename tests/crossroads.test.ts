@@ -40,7 +40,7 @@ test('an elevated end support keeps Both available on Trade Winds, Double Decker
   assert.equal(trackCenter(site('doubledecker').l), undefined)
   assert.deepEqual(
     campaign.filter(upperRoad).map((l) => l.id),
-    ['doubledecker'],
+    ['doubledecker', 'switchyard'],
   )
   const { l } = site('doubledecker')
   for (const map of [useTemplate(l), readLevel(exportLevel(l))]) {

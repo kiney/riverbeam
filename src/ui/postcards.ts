@@ -1,4 +1,5 @@
 import { byId, rail, type Design, type Group, type Level, type Point } from '../core/model'
+import { rockArch } from '../core/site'
 import { roadGuides, upperRoad } from '../core/alignment'
 import { arid, palettes } from '../view/sky'
 import { random } from '../view/geometry'
@@ -142,10 +143,13 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   const y = (p: Pick<Point, 'y'>) => Math.round(85 - p.y * (p.y < 0 ? below : scale))
   const banks = (l.banks ?? [0, 0]).map((h) => y({ y: h }))
   const upper = upperRoad(l)
-  const viaduct = upper
-    ? `<path d="M0 ${y(upper)}H60M260 ${y(upper)}H320" stroke="#334250" stroke-width="5"/>
+  const arch = rockArch(l)
+  const viaduct = arch
+    ? '<path d="M0 65L14 25 43 20 52 24 96 14 112 18 153 9 181 15 199 12 244 21 265 19 307 28 320 60 286 60 Q160 0 34 60Z" fill="#b16842"/><path d="M30 60 Q160 -2 290 60" fill="none" stroke="#794233" stroke-width="6"/>'
+    : upper
+      ? `<path d="M0 ${y(upper)}H60M260 ${y(upper)}H320" stroke="#334250" stroke-width="5"/>
        <path d="M0 ${y(upper) - 2}H60M260 ${y(upper) - 2}H320" stroke="#f8d898" stroke-width="1"/>`
-    : ''
+      : ''
   const route = roadGuides(l)
     .map(({ a, b }) => 'M' + x(a) + ' ' + y(a) + 'L' + x(b) + ' ' + y(b))
     .join('')
@@ -171,7 +175,7 @@ export function landscapeCard(l: Level, index: number, draft?: Design) {
   }
   for (const a of l.anchors) {
     if (a.z <= 0) continue
-    if ((a.x > 0 && a.x < l.span) || a.y > 0) {
+    if (!arch && ((a.x > 0 && a.x < l.span) || a.y > 0)) {
       const base = a.x > 0 && a.x < l.span ? 120 : banks[a.x === 0 ? 0 : 1]
       anchors += `<path d="M${x(a)} ${base}V${y(a)}" stroke="#d4c3a9" stroke-width="5"/><path d="M${x(a) - 3} ${base}V${y(a)}" stroke="#5d5153" stroke-width="2"/>`
     }

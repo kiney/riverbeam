@@ -299,3 +299,80 @@ export function pylon(s: Shape, l: Level, a: Point) {
     }
   }
 }
+
+// Sandstone strata wrap over the railway. Keep the low buttresses out
+// of the train corridor and cut away the near pair in the side view.
+export function sandstoneArch(l: Level, pal: Palette, near: Shape, far: Shape) {
+  const r = random(612)
+  const roof = new Shape()
+  for (const bank of [-15, l.span + 15]) {
+    for (const dir of [-1, 1]) {
+      const wall = dir > 0 ? near : far
+      for (let i = 0; i < 8; i++) {
+        const x = bank + r(-10, 10)
+        const h = r(22, 39)
+        wall.rock(
+          x,
+          h * 0.44,
+          dir * r(16, 21),
+          r(13, 23),
+          h,
+          r(13, 16),
+          mix(pal.stone, pal.rock, r()),
+          r,
+          8,
+        )
+      }
+    }
+  }
+  // Sweep a closed, faceted cross-section along the arch. The inner
+  // curve passes just above the three pairs of anchor shoes.
+  const cuts = [
+    [-7, 0],
+    [-10, 3],
+    [-11, 7],
+    [-10, 8],
+    [-11, 12],
+    [-8, 16],
+    [7, 16],
+    [11, 12],
+    [10, 8],
+    [11, 7],
+    [10, 3],
+    [7, 0],
+  ]
+  const shades = [0.55, 0.79, 0.42, 0.94, 1.08, 1.22, 1.08, 0.94, 0.42, 0.79, 0.55, 0.35]
+  let prev: ReturnType<typeof vec>[] = []
+  for (let x = -25; x <= l.span + 25; x += 5) {
+    const t = (x - l.span / 2) / 40
+    const base = Math.max(12, 37.5 - 10 * t * t)
+    const cap = 1 + 0.38 * t * t
+    const slice = cuts.map(([z, h]) =>
+      vec(x + r(-1.3, 1.3), base + h * cap + r(-0.65, 0.65), z * (1 + 0.2 * t * t) + r(-1, 1)),
+    )
+    for (const [i, p] of slice.entries()) {
+      const j = (i + 1) % slice.length
+      if (prev.length) roof.quad(prev[i], p, slice[j], prev[j], tint(pal.rock, shades[i] * r(0.85, 1.09)))
+      if (!prev.length || x === l.span + 25) roof.tri(p, slice[j], vec(x, base + 8 * cap, 0), pal.stone)
+    }
+    prev = slice
+    if (r() < 0.7)
+      roof.rock(
+        x,
+        base + 15 * cap,
+        r(-4, 4),
+        r(7, 15),
+        r(3, 10),
+        r(8, 15),
+        mix(pal.rock, pal.stone, r(0, 0.5)),
+        r,
+      )
+  }
+  for (const { x, y, z } of l.anchors) {
+    roof.cylinder(x, y + 2.6, z, 0.6, 5.2, 0x444349, 10)
+    roof.box(x, y + 1.15, z, 3.8, 0.7, 3.4, 0x53595c)
+    roof.box(x, y + 0.72, z, 3, 0.22, 2.7, 0xe89b37)
+    for (const dx of [-1.4, 1.4]) roof.cylinder(x + dx, y + 0.68, z, 0.21, 0.6, 0xcac6af, 6)
+  }
+  return roof
+}

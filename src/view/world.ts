@@ -213,6 +213,7 @@ export class World {
         this.scene.fog.far = 495 * scale
       }
       const low = l.view.pitch < 0.48
+      if (this.landscape.arch) this.landscape.arch.visible = l.view.pitch < 0.9
       this.landscape.near.visible = !l.side && (author || l.view.pitch > 0.08 || l.follow >= 0)
       this.landscape.foreground.visible = author || (!low && l.follow === -1)
       this.landscape.section.visible = !this.landscape.near.visible

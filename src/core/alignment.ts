@@ -17,7 +17,7 @@ export function upperRoad(l: Level) {
   )
   for (const g of through) {
     const { y, z } = g.points[0]
-    if (rail(g.type) || y < ground + 10) continue
+    if (y < ground + 10) continue
     const train = through.find((t) => rail(t.type) && t.points[0].y === ground && t.points[0].z === z)
     if (!train) continue
     if (
@@ -27,11 +27,18 @@ export function upperRoad(l: Level) {
     ) {
       const reach = Math.max(
         150,
-        ...through.flatMap((t) => t.points.map((p) => Math.max(-p.x, p.x - l.span) + 50)),
+        ...l.groups.flatMap((t) =>
+          t.points.map((p, i) => Math.max(-p.x, p.x - l.span) + 50 + (i === 0 ? 12 * t.wagons.length : 0)),
+        ),
       )
-      return { y, z, reach, road: g, train }
+      return { y, z, reach, high: g, low: train, rail: rail(g.type) }
     }
   }
+}
+
+export function deckLabel(upper: NonNullable<ReturnType<typeof upperRoad>>, y: number) {
+  if (upper.rail) return y === upper.y ? 'Upper' : 'Lower'
+  return y === upper.y ? 'Road' : 'Rail'
 }
 
 // A lift stop has an inbound and an outbound road at the same X and Z.

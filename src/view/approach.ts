@@ -94,7 +94,7 @@ export function approach(s: Shape, edge: number, sign: number, z: number, train:
     )
 }
 
-// Fixed road above the track. The bank portal supports the first bay.
+// Fixed road or railway above the track. The bank portal supports the first bay.
 // Each subsequent bent straddles the railway, leaving the signals clear.
 export function flyover(
   s: Shape,
@@ -104,12 +104,13 @@ export function flyover(
   z: number,
   y: number,
   reach: number,
+  train: boolean,
 ) {
   const end = bank + dir * reach
   const mid = (bank + end) / 2
   const ground = bankHeight(l, bank)
-  s.box(mid, y - 0.25, z, reach, 0.55, 9.98, 0x495660)
-  tracks(s, Math.min(bank, end), Math.max(bank, end), y + 0.03, z, false)
+  s.box(mid, y - 0.25, z, reach, 0.55, 9.98, train ? 0x7d7771 : 0x495660)
+  tracks(s, Math.min(bank, end), Math.max(bank, end), y + 0.03, z, train)
   for (const sign of [-1, 1]) {
     const edge = z + sign * 4.93
     s.box(mid, y - 0.21, edge, reach, 0.76, 0.36, 0xb9b2a1)

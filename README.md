@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with **54 crossings in nine chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **60 crossings in ten chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -53,14 +53,19 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Under Tension | 37–42 | Balance unequal spans, sling a railway from below and hang a working lift from a main cable. Try a tensegrity design in the finale. |
 | Keystone | 43–48 | Raise stone piers, brace an arch against sideways thrust and carry freight over two tiers of vaults. |
 | Crossroads | 49–54 | Cross a dip, brace a railway for two shocks, lift a shipping span and build a road above a working railway. |
+| Turning Points | 55–60 | Hang a railway from a rock arch, brace a foundry train with heavy steel, switch tracks by lift and build stone towers for a suspension bridge. |
 
 Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
-If you finished *Cathedral*, **Crossroads** opens at *The Dip*. Your earlier designs, scores and replays stay with their crossings.
+If you finished *Double Decker*, **Turning Points** opens at *Inverted*. Your earlier designs, scores and replays stay with their crossings.
 
 ### Double Decker
 
 In crossing 54 the truck uses the upper road and the train runs 15 m below it. Draw both decks in the same side view. **Auto road** follows either dashed line. The vehicles travel at the same time and must reach their own exit heights. In Clearance, check both cyan profiles before adding cross braces.
+
+### The Switchyard
+
+In crossing 58 two railways share a moving section. The first locomotive boards on the lower line and leaves on the upper line. A second train crosses while the lift is up. Once the track locks back into place, a third train uses the lower route. In Clearance, cycle through **Lower**, **Lift** and **Upper** to check the space the locomotive needs at each stage.
 
 ### Building with stone
 
@@ -153,7 +158,7 @@ In **Sandbox**, the sliders open build rules or test experiments. Allow more mat
 
 Create a level from a blank valley or a campaign template. Edit rules, sculpt terrain, position anchors, add routes and wagons, order traffic and movement phases, and place scenery. Clicking a waypoint in the traffic controls selects it for placement. A single brush stroke is one undo operation. The editor saves drafts as you work.
 
-Use *Double Decker* as a template for a stacked crossing. Keep both banks level, run straight routes over the same centre line and place matching upper anchors 5 m to either side at each bank. With a road at least 10 m above a ground-level railway, Riverbeam adds fixed elevated approaches on both banks.
+Use *Double Decker* or *The Switchyard* as a template for a stacked crossing. Keep both banks level, run straight routes over the same centre line and place matching upper anchors 5 m to either side at each bank. With a road or a second track at least 10 m above a ground-level railway, Riverbeam adds fixed elevated approaches on both banks.
 
 Set the west and east bank heights in **Terrain**. In the traffic controls, select an intermediate land waypoint and choose **Hydraulic stop** or **Trigger earthquake**. Only one route per traffic phase can control the hydraulics. That route can have several stops. To create a return trip, duplicate the route and reverse the copy. Reversing swaps the landing heights and hydraulic commands.
 
@@ -170,7 +175,7 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 54 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 60 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 The [original specification](docs/spezifikation/README.md) guided the first draft and is no longer binding. Riverbeam now evolves iteratively. See [validation and design choices](docs/validation.md) for measured differences from that draft. The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 

@@ -273,7 +273,7 @@ export class BridgeView {
       const center = (corners[0].z + corners[3].z) / 2
       const isRail =
         upper && Math.abs(center - upper.z) < 5
-          ? corners[0].y + corners[1].y < upper.y + bankHeight(level, 0)
+          ? upper.rail || corners[0].y + corners[1].y < upper.y + bankHeight(level, 0)
           : level.groups.some((g) => rail(g.type) && Math.abs(g.points[0]?.z - center) < 5)
       const length = vec().copy(corners[0]).distanceTo(corners[1])
       this.roads.push(new Pavement(this.root, { corners, rail: isRail, id: f.id, length }))

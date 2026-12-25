@@ -305,6 +305,23 @@ test('Double Decker identifies both traffic profiles on the same drawing plane',
   await expect(panel).toContainText('Y 15 m')
 })
 
+test('The Switchyard distinguishes the lift from both railway levels', async ({ page }) => {
+  await enable(page)
+  await click(page, 'sandbox')
+  await click(page, 'chapter:9')
+  await click(page, 'level:57')
+  await click(page, 'dismiss')
+  await click(page, 'profile')
+  const panel = page.locator('.profile-body')
+  await expect(panel).toContainText('Lower · Route 1 / 5')
+  await click(page, 'profile:1')
+  await expect(panel).toContainText('Lift · Route 2 / 5')
+  await expect(panel).toContainText('10 m of vertical travel')
+  await click(page, 'profile:1')
+  await expect(panel).toContainText('Upper · Route 3 / 5')
+  await expect(panel).toContainText('Y 10 m')
+})
+
 test('the live preview warns before placing the stroke and leaves the builder in control', async ({
   page,
 }) => {

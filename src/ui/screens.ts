@@ -11,6 +11,7 @@ import {
   vehicleSpecs,
 } from '../core/model'
 import { allowance } from '../core/build'
+import { rockArch } from '../core/site'
 import { hasLift, upperRoad } from '../core/alignment'
 import type { Ruleset } from '../core/profiles'
 import type { Game } from '../game/game'
@@ -71,7 +72,10 @@ export function home(g: Game) {
   </div>`
 }
 function siteLabel(l: Level) {
-  if (upperRoad(l)) return icon('Layers', 17) + ' Road above rail'
+  const upper = upperRoad(l)
+  if (upper) return icon('Layers', 17) + (upper.rail ? ' Stacked tracks' : ' Road above rail')
+  if (rockArch(l)) return icon('Mountain', 17) + ' Rock anchors'
+  if (l.stock.stone && l.stock.main) return icon('Blocks', 17) + ' Stone towers'
   if (l.groups.some(hasLift))
     return (
       icon('ArrowUp', 17) +
@@ -82,6 +86,7 @@ function siteLabel(l: Level) {
           : ' Vehicle lift')
     )
   const ships = l.groups.filter((g) => g.type === 'ship').length
+  if (ships > 1 && l.banks) return icon('Ship', 17) + ' Split harbour'
   if (ships && !l.stock.hydraulic) return icon('Ship', 17) + ' Fixed channel'
   if (ships) return icon('Ship', 17) + (ships > 1 ? ' Twin drawbridge' : ' Drawbridge')
   if (l.groups.some((g) => g.points.some((p) => p.event?.type === 'quake')))

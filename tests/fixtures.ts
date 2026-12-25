@@ -1,5 +1,14 @@
 import { routeDesign } from './route-fixtures'
-import { Builder, defaultPen, draw, findNode, toggleSplit, type Pen } from '../src/core/build'
+import { splitEditor } from '../src/game/splits'
+import {
+  assignSplitSide,
+  Builder,
+  defaultPen,
+  draw,
+  findNode,
+  toggleSplit,
+  type Pen,
+} from '../src/core/build'
 import { baseLevel, campaign, land } from '../src/core/levels'
 import { point, unlimited, type Level, type Material, type Point } from '../src/core/model'
 
@@ -25,6 +34,13 @@ export function rig(l: Level) {
     if (!b.apply(edit)) throw new Error(edit.error)
     strokes.push({ split: p })
   }
+  function attachArm(x: number, side: 'left' | 'right') {
+    const p = point(x, 0, pen.front)
+    const row = splitEditor(b.value, pen, findNode(b.value, p)!.id)!.members[0]
+    const edit = assignSplitSide(l, b.value, row.ends, side)
+    if (!b.apply(edit)) throw new Error(edit.error)
+    strokes.push({ split: p, arm: side })
+  }
   function line(x: number, y: number, x1: number, y1: number, c?: Point) {
     stroke(point(x, y, pen.front), point(x1, y1, pen.front), c)
   }
@@ -41,7 +57,7 @@ export function rig(l: Level) {
       if (x) line(mid - width, h, mid, h)
     }
   }
-  return { b, pen, line, road, truss, split, strokes }
+  return { b, pen, line, road, truss, split, attachArm, strokes }
 }
 
 // The arms on this short lift meet the splits directly at the two towers.

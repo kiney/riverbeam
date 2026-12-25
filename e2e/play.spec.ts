@@ -366,7 +366,7 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('The Catenary')
 })
-for (const size of [24, 36, 42, 48]) {
+for (const size of [24, 36, 42, 48, 54]) {
   test(`an original ${size}-site campaign resumes in the expansion and retains the other bookmark`, async ({
     page,
   }) => {
@@ -423,6 +423,12 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
       .evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth)),
   ).toBe(true)
   await cmd(page, 'level:' + (campaign.length - 1))
+  await expect(page.locator('.title-button')).toContainText('Citadel')
+  await cmd(page, 'overview')
+  await expect(page.locator('.dialog')).toContainText('two suspension towers')
+  await cmd(page, 'return')
+  await cmd(page, 'chapter:8')
+  await cmd(page, 'level:53')
   await expect(page.locator('.title-button')).toContainText('Double Decker')
   await cmd(page, 'overview')
   await expect(page.locator('.dialog')).toContainText('road 15 m above a railway')

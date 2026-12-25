@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-All 54 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](spezifikation/07-eigene-aufgaben.md) exactly. All 54 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
+All 60 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](spezifikation/07-eigene-aufgaben.md) exactly. All 60 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
 
 The largest change on an intact campaign bridge is the load immediately after the drawbridge locks. Conserving both halves of a joint raises peak utilization to **56.34%**. The design still passes at the specified time in both opening directions. Local coordinates, contact response and secondary damage account for other timing differences discussed below.
 
@@ -74,6 +74,12 @@ Time starts when the bridge begins carrying its own weight. The command at tick 
 | Trade Winds | 11,915 / 13,500 | 2,157 · 73.55% | 2,257 · 73.44% | 2,408 · 73.37% |
 | The Descent | 10,585 / 11,800 | 3,436 · 16.28% | 3,536 · 16.28% | 3,686 · 16.28% |
 | Double Decker | 9,605 / 10,900 | 1,065 · 84.53% | 1,165 · 84.54% | 1,315 · 84.53% |
+| Inverted | 5,949 / 6,500 | 1,167 · 39.64% | 1,268 · 33.97% | 1,417 · 34.24% |
+| The Foundry | 34,362 / 37,500 | 2,444 · 79.52% | 2,544 · 79.52% | 2,694 · 79.52% |
+| Two Tides | 8,884 / 9,900 | 3,737 · 30.39% | 3,837 · 30.39% | 3,987 · 30.39% |
+| The Switchyard | 10,973 / 12,400 | 3,831 · 65.11% | 3,931 · 65.11% | 4,081 · 65.11% |
+| Slipstream | 19,383 / 21,500 | 1,568 · 69.85% | 1,668 · 69.84% | 1,818 · 69.50% |
+| Citadel | 16,012 / 18,300 | 1,458 · 93.91% | 1,557 · 93.91% | 1,708 · 93.91% |
 
 With the two-second pre-roll, the unbraced three-panel road on *Short Gorge* first breaks on tick 23. The tutorial bridge reaches its highest load on tick 9, well before traffic. On *Extra Freight*, the weaker iron truss fails in compression at tick 641. The taller design reaches its highest compression on that very tick and finishes at tick 922. The first six levels also have tests that reverse the deck edges.
 
@@ -138,6 +144,14 @@ On *Double Decker*, the upper approaches are fixed surfaces outside the gap. Bot
 
 An extra Clearance sweep on crossings 49–54 requested traffic at ticks 0, 50, 100, 200, 250, 500, 1,100 and 2,500. All 48 runs finished with intact bridges and couplers and no collisions. The highest load was 93.12% on *Fault Line*.
 
+## Turning Points
+
+The [six reference bridges](../tests/turning-points-fixtures.ts) share their layouts across both modes. In *Inverted* the arch is scenery around six fixed sockets. Both track ends hang free. *The Foundry* uses 45 heavy steel members, including the transverse and diagonal braces. Removing the X braces gives 26 breaks in the Classic geometry probe.
+
+In *The Switchyard* the locomotive boards at tick 409 and leaves at tick 948 with immediate dispatch. The [tests](../tests/turning-points.test.ts) follow the same deck panel as it lifts the locomotive, supports a westbound train and locks back into the lower line for the final train. The editor checks the space for trailing wagons on both elevated approaches.
+
+The *Citadel* reference uses 48 stone members. The towers rise from Y −15 to Y 30 and carry both the central cable and the backstays. The highest compression occurs under self-weight at tick 19. An extra Clearance sweep on crossings 55–60 requested traffic at ticks 0, 50, 100, 200, 250, 500, 1,100 and 2,500. All 48 runs finished with intact bridges and couplers and no collisions.
+
 ## Implementation choices and differences
 
 ### Physics and replay
@@ -182,7 +196,7 @@ For a motion check, Chromium rendered 96 frames of the same pass at 30 Hz. Sampl
 
 ## Browser coverage
 
-The [browser tests](../e2e/play.spec.ts) build all 54 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume profiles with 6, 24, 36, 42 and 48 completed crossings, inspect a lift in motion, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. Only the development server exposes the test handle.
+The [browser tests](../e2e/play.spec.ts) build all 60 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume profiles with 6, 24, 36, 42, 48 and 54 completed crossings, inspect a lift in motion, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. Only the development server exposes the test handle.
 
 The [launch tests](../e2e/portable.spec.ts) open `dist/index.html` from disk, confirm that it reaches the same saved settings as `Riverbeam.html` and complete the first level in both modes offline. When served under `/games/riverbeam/`, the same index loads scripts, styles and fonts from that directory’s `assets/` folder. Separate checks in Firefox covered both paths in a folder with spaces in its name.
 

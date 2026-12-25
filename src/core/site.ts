@@ -77,3 +77,15 @@ export function baseLevel(span: number): Level {
     tips: [],
   }
 }
+
+// The rock arch is scenery around these sockets, like a pylon around a
+// tower anchor. Keep it on remixes while the original sockets still fit.
+export const archSockets = () => [...pair(20, 25), ...pair(60, 35), ...pair(100, 25)]
+export function rockArch(l: Level) {
+  return (
+    l.span === 120 &&
+    !l.banks?.some(Boolean) &&
+    l.anchors.length === 6 &&
+    archSockets().every((p) => l.anchors.some((a) => a.x === p.x && a.y === p.y && a.z === p.z))
+  )
+}

@@ -14,7 +14,7 @@ import {
   type Point,
 } from '../core/model'
 import { routeName } from '../core/levels'
-import { departure, roadGuides, upperRoad } from '../core/alignment'
+import { deckLabel, departure, roadGuides, upperRoad } from '../core/alignment'
 import { bankHeight, elevation } from '../core/terrain'
 import type { Game } from '../game/game'
 import { splitPreview } from '../game/diagnosis'
@@ -443,11 +443,11 @@ export class Overlay {
     if (lens.side && l.groups[0] && left.x > 115 && right.x < innerWidth - 108) {
       const upper = upperRoad(l)
       if (upper) {
-        for (const route of [upper.road, upper.train]) {
+        for (const route of [upper.high, upper.low]) {
           const y = route.points[0].y
           const rightward = route.heading === 0
           const p = project(point(rightward ? 0 : l.span, y, b.z))
-          const name = y === upper.y ? 'Road' : 'Rail'
+          const name = deckLabel(upper, y)
           this.label(p, rightward ? name + ' →' : '← ' + name, light, rightward ? -52 : 52, -49)
           this.flag({ x: rightward ? right.x + 32 : left.x - 50, y: p.y })
         }

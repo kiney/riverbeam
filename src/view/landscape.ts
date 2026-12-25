@@ -1,12 +1,13 @@
 import { type BufferGeometry, DirectionalLight, Fog, HemisphereLight, Scene, type Group } from 'three'
 import { clamp, rail, type Level } from '../core/model'
+import { rockArch } from '../core/site'
 import { upperRoad } from '../core/alignment'
 import { bankHeight, elevation, sample } from '../core/terrain'
 import { Shape, group, mix, random, tint, vec } from './geometry'
 import { birch, cypress, pine, prop, tracks } from './props'
 import { distantValley } from './valley'
 import { arid, palettes } from './sky'
-import { abutment, bankX, escarpment, pylon } from './banks'
+import { abutment, bankX, escarpment, pylon, sandstoneArch } from './banks'
 import { approach, cactus, flyover, foothills, verge } from './approach'
 
 function laneEntries(l: Level, upper: ReturnType<typeof upperRoad>) {
@@ -74,6 +75,7 @@ export class Landscape {
       }
     }
   }
+  arch?: Group
   backdrop: Group
   section: Group
   foreground: Group
@@ -342,9 +344,12 @@ export class Landscape {
     const hardware = new Shape()
     if (upper) {
       for (const dir of [-1, 1])
-        flyover(hardware, l, dir < 0 ? 0 : l.span, dir, upper.z, upper.y, upper.reach)
+        flyover(hardware, l, dir < 0 ? 0 : l.span, dir, upper.z, upper.y, upper.reach, upper.rail)
     }
-    for (const a of l.anchors) pylon(hardware, l, a)
+    if (rockArch(l)) {
+      this.arch = group(parent)
+      sandstoneArch(l, pal, front, back).mesh(this.arch, { finish: 'rock' })
+    } else for (const a of l.anchors) pylon(hardware, l, a)
     // Break the silhouette of island tips only outside the deck corridor.
     for (const x of new Set(l.anchors.map((a) => a.x))) {
       if (x <= 0 || x >= l.span || l.id.startsWith('local-')) continue
@@ -375,7 +380,7 @@ export class Landscape {
       }
     }
     for (const obj of l.decor) prop(hardware, r, obj, pal, snow)
-    if (!menu && !l.id.startsWith('local-')) {
+    if (!menu && !this.arch && !l.id.startsWith('local-')) {
       const kind =
         l.biome === 'Estuary' || l.biome === 'Dusk'
           ? 'Lighthouse'

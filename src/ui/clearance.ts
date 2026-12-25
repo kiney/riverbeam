@@ -1,4 +1,4 @@
-import { upperRoad } from '../core/alignment'
+import { deckLabel, upperRoad } from '../core/alignment'
 import { rail, vehicleSpecs } from '../core/model'
 import type { Game } from '../game/game'
 import { bodyEnvelope, type Conflict, type Passage } from '../game/clearance'
@@ -155,9 +155,7 @@ function inspector(g: Game) {
   const p = hit?.at ?? path.world((path.start + path.end) / 2, 0, 0)
   const upper = upperRoad(g.level)
   const lane = upper
-    ? rail(path.type)
-      ? 'Rail · '
-      : 'Road · '
+    ? (path.liftHeight ? 'Lift' : deckLabel(upper, path.origin.y)) + ' · '
     : trackLabel(path.origin.z, g.builder.middle)
   const position = hit ? 'X ' + metric(p.x) : upper ? 'Y ' + metric(path.origin.y) : 'Z ' + metric(p.z)
   return `<div class="profile-body">
