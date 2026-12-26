@@ -1,7 +1,7 @@
 import { allowance, assignSplitSide, erase } from '../core/build'
 import { newLevel, useTemplate, type Section } from '../core/author'
 import { campaign, chapters } from '../core/levels'
-import { clamp, emptyDesign, round } from '../core/model'
+import { clamp, startingDesign, round } from '../core/model'
 import type { Game, Modal } from '../game/game'
 import { defaultKeys, type ActionKey } from '../game/keys'
 import { icon, metric } from './bits'
@@ -421,20 +421,25 @@ export class UI {
             g.hint = -1
             g.guideFailed = false
             g.record.failed = 0
-            b.commit(emptyDesign(g.level))
+            b.commit(startingDesign(g.level))
             g.changed()
             g.resetTools()
             this.action('fit')
           },
         )
         return
+      case 'repair-view':
+        b.repairView = !b.repairView
+        break
       case 'clear':
         g.ask(
-          'Clear the bridge?',
-          'Remove all parts from this design. You can undo this action.',
-          'Clear',
+          g.level.original ? 'Restore the original bridge?' : 'Clear the bridge?',
+          g.level.original
+            ? 'Return the bridge and repair supplies to their starting state. Undo restores your changes.'
+            : 'Remove all parts from this design. You can undo this action.',
+          g.level.original ? 'Restore' : 'Clear',
           () => {
-            b.commit(emptyDesign(g.level))
+            b.commit(startingDesign(g.level))
             g.changed()
           },
         )
@@ -652,6 +657,7 @@ export class UI {
       case 'delete': {
         if (!b.removing && b.selection.length) b.move({ x: 0, y: 0 }, lens)
         if (b.removing && b.apply(b.removing)) g.changed()
+        else if (b.removing?.error) this.notice(b.removing.error)
         return
       }
       case 'width':

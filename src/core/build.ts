@@ -14,7 +14,7 @@ import {
   clamp,
   dist,
   dist2,
-  emptyDesign,
+  startingDesign,
   key,
   lerp,
   metal,
@@ -248,6 +248,15 @@ class Transaction {
       e.deck ? kept.has(key(e.a, e.b)) : !edges.has(e.id) && !gone.has(e.a) && !gone.has(e.b),
     )
   }
+  private removesProtectedDeck() {
+    const original = this.level.original
+    if (!original) return false
+    const kept = new Set(this.draft.decks.map((f) => f.id))
+    const protectedSides = new Set(
+      original.edges.filter((e) => e.deck && e.origin === 'protected').map((e) => key(e.a, e.b)),
+    )
+    return original.decks.some((f) => !kept.has(f.id) && sides(f).some((side) => protectedSides.has(side)))
+  }
   finish(rules: Rules): Edit {
     const d = this.draft,
       prev = this.original
@@ -268,6 +277,8 @@ class Transaction {
         d.nodes.every((n, i) => n === prev.nodes[i])
       )
         this.error = 'Nothing to change here'
+      else if (removed.some((e) => e.origin === 'protected') || this.removesProtectedDeck())
+        this.error = 'Protected · keep the original structure'
       else if (!rules.freeBudget && cost > this.level.budget)
         this.error = 'Over budget by ' + (cost - this.level.budget)
       else
@@ -349,6 +360,8 @@ export function toggleSplit(l: Level, d: Design, id: number, pen: Pen, rules: Ru
     const changed = new Set(
       d.nodes.filter((n) => (n === a || n === b || n === c) && !n.fixed && !n.curve).map((n) => n.id),
     )
+    if (d.edges.some((e) => e.origin === 'protected' && (changed.has(e.a) || changed.has(e.b))))
+      return t.fail('Protected · keep this joint intact')
     t.draft.nodes = d.nodes.map((n) => (changed.has(n.id) ? { ...n, split: !a.split } : n))
     if (a.split) {
       // Joining removes only the assignments at the ends being joined.
@@ -472,7 +485,7 @@ export class History<T> {
 export class Builder extends History<Design> {
   constructor(
     readonly level: Level,
-    design = emptyDesign(level),
+    design = startingDesign(level),
   ) {
     super(design)
   }

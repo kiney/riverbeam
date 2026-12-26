@@ -1,6 +1,6 @@
 # Riverbeam chapter ideas
 
-Riverbeam 1.3.0 introduced [Keystone](../README.md#building-with-stone). Version 1.4.0 added Crossroads and [Double Decker](../README.md#double-decker). Version 1.5.0 brings Inverted and [The Switchyard](../README.md#the-switchyard) to Turning Points. The remaining proposals are ideas for future crossings.
+Riverbeam 1.3.0 introduced [Keystone](../README.md#building-with-stone). Version 1.4.0 added Crossroads and [Double Decker](../README.md#double-decker). Version 1.5.0 brought Inverted and [The Switchyard](../README.md#the-switchyard) to Turning Points. Version 1.6.0 adds [Second Life](../README.md#second-life). The remaining proposals are ideas for future crossings.
 
 ## Keystone · chapter 8, crossings 43–48
 
@@ -33,9 +33,9 @@ Combine familiar tools in different settings. The finale puts two routes above e
 - **Slipstream** sends two trains across a windy gap with suspended ends and a single deep footing.
 - **Citadel** leaves both masonry suspension towers to the player.
 
-## Second Life · repair an existing bridge
+## Second Life · chapter 11, crossings 61–66
 
-Start with a working or damaged structure. Inspect the load path, then spend a small budget on the changes that matter. Existing parts could be free to keep, costly to remove or protected. Try a salvage credit for reusable material. Include a puzzle that takes just two well-placed strokes to solve.
+The inherited structure is paid for. Some members are protected, and selected parts can be recovered for reuse. Removing them returns material to stock. The opening crossing takes just two well-placed strokes.
 
 - **The Old Mill** brings freight to a former road bridge.
 - **Missing Link** has lost a pier in a flood.

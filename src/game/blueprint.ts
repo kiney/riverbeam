@@ -37,6 +37,7 @@ export class Blueprint extends Builder {
   pen: Pen
   readonly middle?: number
   rules: Rules = {}
+  repairView = true
   advanced = false
   fine = false
   grid = true
@@ -61,7 +62,8 @@ export class Blueprint extends Builder {
     this.middle = trackCenter(l)
     if (this.middle !== undefined) {
       const { front, back } = trackInfo(d, this.middle, l.span)
-      this.trackMode(front.used === back.used ? 'both' : front.used ? 'front' : 'back')
+      const extend = l.original && !back.used && front.used
+      this.trackMode(extend ? 'back' : front.used === back.used ? 'both' : front.used ? 'front' : 'back')
     }
   }
   get track(): Track | undefined {

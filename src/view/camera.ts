@@ -18,6 +18,9 @@ function copyView(v: View): View {
 }
 export type Pixel = { x: number; y: number }
 
+// Keep the full shipping lane visible below an inherited bridge.
+export const channelFloor = (l: Level) => (l.groups.some((g) => g.type === 'ship') ? l.water - 6 : 0)
+
 export class Lens {
   camera = new PerspectiveCamera(46, 1, 0.1, 1400)
   width = 1
@@ -44,6 +47,7 @@ export class Lens {
     const heights = [
       ...(l.banks ?? [0, 0]),
       ...l.anchors.map((a) => a.y),
+      ...(l.original?.nodes.map((n) => n.y) ?? []),
       ...roadGuides(l).flatMap(({ a, b }) => [a.y, b.y]),
     ]
     // A tied arch needs headroom even when all bearings are below the road.
@@ -92,6 +96,7 @@ export class Lens {
           !l.anchors.some((a) => a.x === x && a.y === bankHeight(l, x)),
       )
     let lower = reserveBelow || suspendedEnd ? Math.min(bottom, -Math.min(15, l.span / 3)) : bottom
+    if (l.original) lower = Math.min(lower, channelFloor(l))
     // At a bank without a tower the control point for a cable under
     // the road sits twice as deep as the centre of the curve.
     if (l.stock.main) {
@@ -102,9 +107,10 @@ export class Lens {
       }
     }
     const compact = this.height <= 740
-    const footer = compact ? 144 : 160
+    // Leave the ruler below the inherited truss, even in a short window.
+    const footer = (compact ? 144 : 160) + (l.original && depth < 20 ? 30 : 0)
     const fit = (header: number) => {
-      const free = Math.max(0.45, 1 - (header + footer) / this.height)
+      const free = Math.max(l.original ? 0.35 : 0.45, 1 - (header + footer) / this.height)
       h = Math.max(h, (upper - lower) / free)
       center.y = clamp(
         center.y,
@@ -112,7 +118,8 @@ export class Lens {
         lower + (0.5 - footer / this.height) * h,
       )
     }
-    fit(compact ? 82 : 94)
+    // The highest point of a repair can be a free joint under the briefing.
+    fit(l.original ? (compact ? 205 : 224) : compact ? 82 : 94)
     const scale = this.height / h
     let header = 0
     for (const a of l.anchors) {
@@ -120,7 +127,8 @@ export class Lens {
       const side = x > this.width - (reserveBelow ? 242 : 196)
       const tracks = x < 280 && depth >= 20
       if (!side && !tracks) continue
-      const space = (compact ? 136 : 154) + (reserveBelow && side ? 30 : tracks ? 16 : 0)
+      const legend = tracks && l.original ? 120 : 0
+      const space = (compact ? 136 : 154) + (reserveBelow && side ? 30 : tracks ? 16 : 0) + legend
       header = Math.max(header, space - (upper - a.y) * scale)
     }
     if (header > 0) fit(header)

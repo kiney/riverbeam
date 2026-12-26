@@ -233,6 +233,10 @@ async function buildReference(page: Page, fixture: ReturnType<typeof reference>)
     push = true
   await cmd(page, 'fine')
   for (const stroke of strokes) {
+    if ('remove' in stroke) {
+      await click(page, stroke.remove.x, stroke.remove.y, 'right')
+      continue
+    }
     if ('split' in stroke) {
       await cmd(page, 'split')
       if (stroke.arm) await page.keyboard.down('Shift')
@@ -366,7 +370,7 @@ test('a completed six-site profile continues in Branch Lines and retains all ori
   await cmd(page, 'continue')
   await expect(page.locator('.title-button')).toContainText('The Catenary')
 })
-for (const size of [24, 36, 42, 48, 54]) {
+for (const size of [24, 36, 42, 48, 54, 60]) {
   test(`an original ${size}-site campaign resumes in the expansion and retains the other bookmark`, async ({
     page,
   }) => {
@@ -423,6 +427,12 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
       .evaluateAll((buttons) => buttons.every((b) => b.scrollWidth <= b.clientWidth)),
   ).toBe(true)
   await cmd(page, 'level:' + (campaign.length - 1))
+  await expect(page.locator('.title-button')).toContainText('The Last Train')
+  await cmd(page, 'overview')
+  await expect(page.locator('.dialog')).toContainText('evacuation train')
+  await cmd(page, 'return')
+  await cmd(page, 'chapter:9')
+  await cmd(page, 'level:59')
   await expect(page.locator('.title-button')).toContainText('Citadel')
   await cmd(page, 'overview')
   await expect(page.locator('.dialog')).toContainText('two suspension towers')
@@ -452,6 +462,39 @@ test('all chapters are browsable and the sandbox opens the finale directly on a 
   await expect(page.locator('.dialog')).toContainText('Open · Y 0 → 10 m')
   await expect(page.locator('.dialog')).toContainText('Close · Y 10 → 0 m')
   expect(await page.evaluate(() => window.riverbeam.library.count)).toBe(0)
+})
+test('Second Life protects the arch and restores salvage, undo and saved repairs', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 })
+  await cmd(page, 'sandbox')
+  await cmd(page, 'chapter:10')
+  await cmd(page, 'level:62')
+  await cmd(page, 'dismiss')
+  await expect(page.locator('.repair-key')).toContainText('Protected')
+  await cmd(page, 'repair-view')
+  await expect(page.locator('[data-action="repair-view"]')).toHaveAttribute('aria-pressed', 'false')
+  await click(page, 30, 25, 'right')
+  await expect(page.locator('#toast')).toContainText('Protected')
+  expect(await page.evaluate(() => window.riverbeam.builder.value)).toEqual(campaign[62].original)
+  await cmd(page, 'overview')
+  await cmd(page, 'return')
+  await cmd(page, 'level:64')
+  await cmd(page, 'dismiss')
+  const iron = page.locator('.material[aria-label="Iron"]')
+  await expect(iron).toContainText('Iron · 0')
+  await click(page, 70, -10, 'right')
+  await expect(iron).toContainText('Iron · 21')
+  await expect(page.locator('.money strong')).toHaveText('$0')
+  await cmd(page, 'clear')
+  await expect(page.locator('.dialog')).toContainText('Restore the original bridge')
+  await cmd(page, 'confirm')
+  await expect(iron).toContainText('Iron · 0')
+  await cmd(page, 'undo')
+  await expect(iron).toContainText('Iron · 21')
+  await page.reload()
+  await cmd(page, 'sandbox')
+  await cmd(page, 'chapter:10')
+  await cmd(page, 'level:64')
+  await expect(iron).toContainText('Iron · 21')
 })
 test('stone shortcut, open joint diagnosis and draft survive a round trip through repair', async ({
   page,

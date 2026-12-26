@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-All 60 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](spezifikation/07-eigene-aufgaben.md) exactly. All 60 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
+All 66 crossings have tested solutions in both Classic and the optional [Clearance challenge](clearance.md). The reference bridges finish intact at each of three dispatch timings. Classic prices on the original six sites match the designs in [chapter 07](spezifikation/07-eigene-aufgaben.md) exactly. All 66 Clearance solutions meet their savings targets. The 144-run freight sweep reproduces the affordable, reliable and reserve counts at all seven budgets. These runs verify solvability. How long a new player needs to find a solution remains an open question.
 
 The largest change on an intact campaign bridge is the load immediately after the drawbridge locks. Conserving both halves of a joint raises peak utilization to **56.34%**. The design still passes at the specified time in both opening directions. Local coordinates, contact response and secondary damage account for other timing differences discussed below.
 
@@ -10,7 +10,7 @@ The largest change on an intact campaign bridge is the load immediately after th
 
 - `npm test` exercises the shared construction code, mass and load calculations, vehicle motion, failure modes, authoring, camera projection and persistence. It reads the 15 bridge rows and seven machine-readable cases directly from [chapter 06](spezifikation/06-abnahme.md).
 - `npm run report` prints the cost, dispatch, arrival, peak, sign and tick for each reference run. [Fixtures](../tests/fixtures.ts) build through the same construction operations used for ordinary play.
-- `npm run report -- --clearance` runs the 162 Clearance cases with vehicle collisions active. `npm run report:clearance` reproduces the [geometry study](clearance.md#classic-geometry-study) on Classic trajectories.
+- `npm run report -- --clearance` runs the 198 Clearance cases with vehicle collisions active. `npm run report:clearance` reproduces the [geometry study](clearance.md#classic-geometry-study) on Classic trajectories.
 - `npm run test:balance` evaluates 48 designs of *Extra Freight* at three start times each.
 - `npm run test:all` builds the web and offline versions, runs the headless checks and budget sweep, and drives Chromium. See [the setup instructions](../README.md#verification) for the Playwright browser installation.
 
@@ -80,6 +80,12 @@ Time starts when the bridge begins carrying its own weight. The command at tick 
 | The Switchyard | 10,973 / 12,400 | 3,831 · 65.11% | 3,931 · 65.11% | 4,081 · 65.11% |
 | Slipstream | 19,383 / 21,500 | 1,568 · 69.85% | 1,668 · 69.84% | 1,818 · 69.50% |
 | Citadel | 16,012 / 18,300 | 1,458 · 93.91% | 1,557 · 93.91% | 1,708 · 93.91% |
+| The Old Mill | 512 / 700 | 1,534 · 64.86% | 1,634 · 64.86% | 1,784 · 64.86% |
+| Missing Link | 7,736 / 8,700 | 1,442 · 57.41% | 1,542 · 57.41% | 1,692 · 57.41% |
+| Heritage | 3,429 / 3,800 | 1,152 · 86.18% | 1,252 · 86.18% | 1,402 · 86.18% |
+| The Extension | 6,277 / 7,000 | 1,161 · 22.91% | 1,261 · 23.10% | 1,411 · 22.96% |
+| New Passage | 2,112 / 2,400 | 3,075 · 30.39% | 3,175 · 30.39% | 3,325 · 30.39% |
+| The Last Train | 2,235 / 2,550 | 1,887 · 93.94% | 1,987 · 93.94% | 2,137 · 93.94% |
 
 With the two-second pre-roll, the unbraced three-panel road on *Short Gorge* first breaks on tick 23. The tutorial bridge reaches its highest load on tick 9, well before traffic. On *Extra Freight*, the weaker iron truss fails in compression at tick 641. The taller design reaches its highest compression on that very tick and finishes at tick 922. The first six levels also have tests that reverse the deck edges.
 
@@ -87,7 +93,7 @@ The [budget sweep](../tests/balance.ts) finds 32 reliable trusses at the regular
 
 ## Clearance campaign results
 
-The [Clearance checks](../tests/clearance.test.ts) test each reference solution against the guide and the moving vehicle shapes. All 162 runs finish without impacts or bridge breaks. Thirteen Classic bridges need extra room. The table shows alternative designs for those crossings and a low-cost variation for *Short Gorge*. Results use the immediate dispatch request. The other 40 crossings keep their original bridges.
+The [Clearance checks](../tests/clearance.test.ts) test each reference solution against the guide and the moving vehicle shapes. All 198 runs finish without impacts or bridge breaks. Thirteen Classic bridges need extra room. The table shows alternative designs for those crossings and a low-cost variation for *Short Gorge*. Results use the immediate dispatch request. The other 52 crossings keep their original bridges.
 
 | Crossing | Classic cost | Clearance cost | Arrival tick | Peak load |
 | --- | ---: | ---: | ---: | ---: |
@@ -152,6 +158,12 @@ In *The Switchyard* the locomotive boards at tick 409 and leaves at tick 948 wit
 
 The *Citadel* reference uses 48 stone members. The towers rise from Y −15 to Y 30 and carry both the central cable and the backstays. The highest compression occurs under self-weight at tick 19. An extra Clearance sweep on crossings 55–60 requested traffic at ticks 0, 50, 100, 200, 250, 500, 1,100 and 2,500. All 48 runs finished with intact bridges and couplers and no collisions.
 
+## Second Life
+
+The [six repairs](../tests/second-life-fixtures.ts) start with a copy of the supplied structure in both modes. The table counts only new work. The [repair tests](../tests/second-life.test.ts) check protection, stock recovery, copying, undo and workshop templates. The unmodified *Old Mill* carries a truck but loses an iron member under freight. At *New Passage* the truck crosses before the ship strikes the old truss.
+
+An extra Clearance sweep on crossings 61–66 requested traffic at ticks 0, 50, 100, 200, 250, 500, 1,100 and 2,500. All 48 repairs finished with intact bridges and couplers and no collisions. The peak on *The Last Train* occurs as the repaired stone towers take the weight of the cables at tick 19.
+
 ## Implementation choices and differences
 
 ### Physics and replay
@@ -196,7 +208,7 @@ For a motion check, Chromium rendered 96 frames of the same pass at 30 Hz. Sampl
 
 ## Browser coverage
 
-The [browser tests](../e2e/play.spec.ts) build all 60 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume profiles with 6, 24, 36, 42, 48 and 54 completed crossings, inspect a lift in motion, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. Only the development server exposes the test handle.
+The [browser tests](../e2e/play.spec.ts) build all 66 reference bridges in each mode with mouse clicks at 1024 × 640, compare the resulting drafts with their fixtures and complete both campaigns in order. Other tests resume profiles with 6, 24, 36, 42, 48, 54 and 60 completed crossings, inspect a lift in motion, check the guided failure and recovery, restore and replay a personal best, operate the sandbox, edit and transfer a level, and simulate disabled storage and audio. An explicit WebGL context interruption checks that simulation time stops until graphics recover. Only the development server exposes the test handle.
 
 The [launch tests](../e2e/portable.spec.ts) open `dist/index.html` from disk, confirm that it reaches the same saved settings as `Riverbeam.html` and complete the first level in both modes offline. When served under `/games/riverbeam/`, the same index loads scripts, styles and fonts from that directory’s `assets/` folder. Separate checks in Firefox covered both paths in a folder with spaces in its name.
 

@@ -22,7 +22,7 @@ import { lineDistance } from '../game/blueprint'
 import { trackLabel } from '../game/tracks'
 import type { Link } from '../physics/network'
 import type { Simulation } from '../physics/simulation'
-import type { Pixel } from './camera'
+import { channelFloor, type Pixel } from './camera'
 import { money, metric } from '../ui/bits'
 import { stressColor } from './bridge'
 import { drawPassages } from './clearance'
@@ -185,8 +185,10 @@ export class Overlay {
       )
       ctx.save()
       if (!front && !(color && b.sides)) ctx.globalAlpha = color ? 0.56 : 0.19
+      const role = b.repairView && e.origin
       const shade =
         color ||
+        (role && (role === 'protected' ? gold : role === 'salvage' ? aqua : '#abbfc9')) ||
         (e.mat === 'cable' || e.mat === 'main'
           ? '#adddea'
           : e.mat === 'iron'
@@ -209,6 +211,8 @@ export class Overlay {
       if (e.deck) {
         this.line(u, v, dark, w * 0.57)
         this.line(u, v, color || light, 1.3, [7, 7])
+      } else if (!color && role === 'salvage') {
+        this.line(u, v, dark, 1.4, [4, 6])
       }
       ctx.restore()
     }
@@ -310,7 +314,7 @@ export class Overlay {
     const { ctx, lens } = this
     const half = vehicleSpecs.ship.width / 2
     const top = level.water + 9,
-      bottom = level.water - 6
+      bottom = channelFloor(level)
     const section = (z: number) => [
       lens.project(point(x - half, top, z)),
       lens.project(point(x + half, top, z)),
@@ -467,7 +471,7 @@ export class Overlay {
     if (lens.side && right.x - left.x > 95 && left.x > -10 && right.x < innerWidth + 10) {
       const base = Math.max(left.y, right.y)
       const limit = innerHeight - (innerHeight <= 740 ? 148 : 164)
-      const low = d.nodes.reduce((v, n) => Math.min(v, n.y), 0)
+      const low = d.nodes.reduce((v, n) => Math.min(v, n.y), l.original ? channelFloor(l) : 0)
       const y = Math.min(
         limit,
         Math.max(base + Math.min(89, innerHeight * 0.118), project(point(0, low, b.z)).y + 26),
@@ -500,7 +504,13 @@ export class Overlay {
         const a = map.get(edge.a)!,
           c = map.get(edge.b)!
         if (a.z === far && c.z === far)
-          this.line(project(a), project(c), '#bbd8e69e', edge.deck ? 4 : 2, [5, 6])
+          this.line(
+            project(a),
+            project(c),
+            b.repairView && edge.origin === 'protected' ? '#ffb951a8' : '#bbd8e69e',
+            edge.deck ? 4 : 2,
+            [5, 6],
+          )
       }
     }
     this.edges(d, d.edges, '', true)
@@ -528,7 +538,7 @@ export class Overlay {
       }
     }
     if (risks) this.risks(d, risks)
-    if (removed.length) this.edges(d, removed, red)
+    if (removed.length) this.edges(d, removed, b.removing?.ok ? red : gold)
     const preview = b.preview
     const wings = b.sides ?? (b.hover && b.split && preview?.ok ? splitPreview(d, b.hover) : undefined)
     if (wings) {
@@ -658,8 +668,17 @@ export class Overlay {
         }
       } else if (this.game.controls.riskUnderPointer !== undefined)
         this.label(mouse, 'Click to inspect clearance', light, dx, 30, '#903828', 12)
-      else if (removed.length && !b.selection.length)
-        this.label(mouse, 'Right-click to remove · ' + money(-b.removing!.price), '#ffb4a1', dx, 30)
+      else if (removed.length && !b.selection.length) {
+        const salvage = removed.filter((e) => e.origin === 'salvage')
+        const text =
+          b.removing!.error ||
+          (salvage.length
+            ? 'Right-click to recover · +' + salvage.length + ' ' + properties[salvage[0].mat].name
+            : removed.some((e) => e.origin) && !b.removing!.price
+              ? 'Remove original · no refund'
+              : 'Right-click to remove · ' + money(-b.removing!.price))
+        this.label(mouse, text, !b.removing!.ok ? gold : salvage.length ? aqua : '#ffb4a1', dx, 30)
+      }
     }
   }
   private flag(p: Pixel) {

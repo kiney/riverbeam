@@ -1,3 +1,4 @@
+import { repairDesign } from './second-life-fixtures'
 import { routeDesign } from './route-fixtures'
 import { splitEditor } from '../src/game/splits'
 import {
@@ -5,14 +6,16 @@ import {
   Builder,
   defaultPen,
   draw,
+  erase,
   findNode,
   toggleSplit,
   type Pen,
 } from '../src/core/build'
 import { baseLevel, campaign, land } from '../src/core/levels'
-import { point, unlimited, type Level, type Material, type Point } from '../src/core/model'
+import { byId, point, unlimited, type Level, type Material, type Point } from '../src/core/model'
 
 export type Stroke =
+  | { remove: Point }
   | { from: Point; to: Point; control?: Point; pen: Pen }
   | { split: Point; arm?: 'left' | 'right' }
 
@@ -26,6 +29,24 @@ export function rig(l: Level) {
     const result = draw(l, b.value, start.id, p, pen, {}, control)
     if (!b.apply(result)) throw new Error(JSON.stringify([a, p]) + result.error)
     strokes.push({ from: a, to: p, control, pen: { ...pen } })
+  }
+  function remove(x: number, y: number) {
+    const p = point(x, y, pen.front)
+    const nodes = b.value.nodes.filter((n) => n.x === x && n.y === y)
+    const joints = byId(b.value.nodes)
+    const edges = b.value.edges.filter((e) => {
+      const a = joints.get(e.a)!,
+        c = joints.get(e.b)!
+      return (a.x + c.x) / 2 === x && Math.abs((a.y + c.y) / 2 - y) < 1e-6
+    })
+    const edit = erase(
+      l,
+      b.value,
+      nodes.map((n) => n.id),
+      nodes.length ? [] : edges.map((e) => e.id),
+    )
+    if (!b.apply(edit)) throw new Error(edit.error)
+    strokes.push({ remove: p })
   }
   function split(x: number, y = 0) {
     const p = point(x, y, pen.front)
@@ -57,7 +78,7 @@ export function rig(l: Level) {
       if (x) line(mid - width, h, mid, h)
     }
   }
-  return { b, pen, line, road, truss, split, attachArm, strokes }
+  return { b, pen, line, road, truss, split, attachArm, strokes, remove }
 }
 
 // The arms on this short lift meet the splits directly at the two towers.
@@ -86,7 +107,8 @@ export function reference(i: number, variation = '') {
   if (i === 5 && variation === 'broken') for (const a of l.anchors) if (a.y === 30) a.y = 35
   const tools = rig(l)
   const { b, pen, line, road, truss } = tools
-  if (i >= 6) routeDesign(l, tools, clearance)
+  if (l.original) repairDesign(l, tools)
+  else if (i >= 6) routeDesign(l, tools, clearance)
   switch (i) {
     case 0:
       road(10)

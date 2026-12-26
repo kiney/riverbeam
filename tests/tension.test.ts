@@ -22,7 +22,7 @@ test('the main cable controls below the rails stay above the toolbar in both mod
       for (const clearance of [false, true]) {
         lens.go(lens.setup(l, 'build', clearance))
         for (const stroke of strokes) {
-          if ('split' in stroke || !stroke.control) continue
+          if (!('control' in stroke) || !stroke.control) continue
           const p = lens.project(stroke.control)
           assert.ok(p.visible && p.y < height - 130, l.name)
         }

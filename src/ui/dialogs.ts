@@ -45,6 +45,8 @@ function help(g: Game) {
     <h3>Test and repair</h3>
     <p>Simulate starts gravity. Start traffic dispatches the vehicles on the next whole second. ${key('test')} starts each step. Shift + ${key('test')} starts both. Press ${key('pause')} to pause or ${key('step')} to advance by 0.02 s. Esc returns to your intact design.</p>
     <p>Watch for the first crack. Red shows compression and blue shows tension. Peak holds each beam’s highest stress. A crack alone does not end a run. Every powered vehicle must reach its final flag.</p>
+    <h3>Second Life</h3>
+    <p>Repair view shows original parts in grey, protected parts in gold and reusable parts in mint. Right-click a mint part to return it to stock. Installing it elsewhere costs the normal rate. Restore the original bridge with the circular arrow next to Undo.</p>
     <h3>Optional clearance mode</h3>
     <p>Win in either mode to unlock the next crossing. To make a crossing easier, choose Switch to Classic in the top right of the build screen. You can keep your current bridge and try Clearance again later.</p>
     <p>Choose Clearance on the menu, map, build screen or in the editor and select Enable clearance. The cyan guide shows where vehicles travel. Open Clearance or click a red diamond to inspect a risk end-on. Click again to cycle through overlapping braces. The eye hides the guide while collisions stay active.</p>
@@ -190,6 +192,7 @@ function content(g: Game): [string, string, string] {
       <p>${escape(l.brief)}</p>
       ${g.clearance ? '<p class="mint">Clearance is on. Keep vehicles and wagons clear of bridge members throughout the run.</p>' : ''}
       <div class="row metrics"><div>Span<b>${l.span} m</b></div><div>Wind<b>${l.wind}</b></div><div>Current<b>${l.current}</b></div><div>Budget<b>${b.rules.freeBudget ? '∞' : money(l.budget)}</b></div></div>
+      ${l.original ? `<h4>Repair budget</h4><p>Keep existing work for free. Removing it pays no cash. ${l.original.edges.some((e) => e.origin === 'protected') ? 'Gold parts must stay in place. ' : ''}${l.original.edges.some((e) => e.origin === 'salvage') ? 'Recover mint parts with a right-click. Stock includes these parts. Pay the normal rate to install them elsewhere. ' : ''}Use the circular arrow by Undo to restore the original.</p>` : ''}
       <h4>Test sequence</h4>
       ${sequence(l)}
       <h4>Materials</h4>
@@ -210,6 +213,7 @@ function content(g: Game): [string, string, string] {
         'Create a crossing',
         `
       <div class="dialog-body">${select('template', 'Starting point', 'blank', [['blank', 'Blank valley'], ...campaign.map((v, i) => [i, number(i + 1) + ' · ' + v.name] as [number, string])])}
+      <p>Second Life templates include a rebuild budget and materials for a fresh bridge on the same site.</p>
       ${field('new-name', 'Level name', 'My crossing', 'text', 'maxlength="60"')}${button('create', 'Open editor', 'PencilRuler', 'primary wide')}</div>`,
       ]
     case 'confirm':
@@ -252,7 +256,7 @@ function content(g: Game): [string, string, string] {
         `
         <div class="win-icon">${icon(s.skipped ? 'Flag' : 'Trophy', 40)}</div>
         <p>${s.skipped ? 'You advanced a phase manually.' : s.breaks ? 'Traffic made it despite ' + s.breaks + ' broken connections.' : 'Every vehicle reached its destination without a crack.'}</p>
-        <div class="row metrics"><div>Cost<b>${money(cost)}</b></div><div>Left<b>${b.rules.freeBudget ? '∞' : money(l.budget - cost)}</b></div><div>Peak<b>${(s.bridge.peak * 100).toFixed(1)}%</b></div><div>Time<b>${(s.won / 50).toFixed(2)} s</b></div></div>
+        <div class="row metrics"><div>${l.original ? 'Repairs' : 'Cost'}<b>${money(cost)}</b></div><div>Left<b>${b.rules.freeBudget ? '∞' : money(l.budget - cost)}</b></div><div>Peak<b>${(s.bridge.peak * 100).toFixed(1)}%</b></div><div>Time<b>${(s.won / 50).toFixed(2)} s</b></div></div>
         ${!g.experiment && s.bridge.peakLink ? button('review', 'Inspect peak at ' + (s.bridge.peakLink.peakTick / 50).toFixed(2) + ' s', 'Activity', 'text') : ''}
         ${official && g.formerBest != null ? '<p>Previous best · ' + money(g.formerBest) + '</p>' : ''}
         ${official && !lib.saved ? '<p>Browser storage is unavailable or full. Progress will last for this tab only.</p>' : ''}

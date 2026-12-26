@@ -1,5 +1,6 @@
 import {
   biomes,
+  bill,
   clamp,
   decorTypes,
   dist,
@@ -69,8 +70,28 @@ export function setAnchors(l: Level, p: Point, mirror: boolean, remove: boolean)
     else if (!remove && idx < 0 && l.anchors.length < 240 && z >= -500 && z <= 500) l.anchors.push(pos)
   }
 }
+// Workshop sites have editable anchors. Give a clean remix the materials
+// and funding to build the inherited spans anywhere in the new valley.
+function constructionSite(source: Level) {
+  if (!source.original) return source
+  const { original, ...level } = source
+  const replacement = bill({ ...original, edges: original.edges.map(({ origin, ...e }) => e) })
+  const installed = bill(original).used
+  const stock = { ...level.stock }
+  for (const m of materials)
+    if (replacement.used[m])
+      stock[m] = Math.min(unlimited, (stock[m] ?? 0) + replacement.used[m]! - (installed[m] ?? 0))
+  return {
+    ...level,
+    stock,
+    budget: Math.ceil((level.budget + replacement.cost + 1) / 100) * 100,
+    target: undefined,
+    tips: [],
+    brief: 'Build a new crossing for the scheduled traffic.',
+  }
+}
 export function useTemplate(source: Level) {
-  const l = structuredClone(source)
+  const l = structuredClone(constructionSite(source))
   l.name = source.name + ' remix'
   l.id = newLevel().id
   l.author = ''
@@ -272,13 +293,14 @@ export function readLevel(raw: string): Level {
           num(y, -120, 120)
         )
       })
-    if (!ok || inspect(l).errors.length) throw invalid
+    if (!ok || l.original !== undefined || inspect(l).errors.length) throw invalid
     return { ...l, id: newLevel().id, version: 1 }
   } catch {
     throw invalid
   }
 }
-export const exportLevel = (level: Level) => JSON.stringify({ format: 'riverbeam-1', level }, null, 2)
+export const exportLevel = (level: Level) =>
+  JSON.stringify({ format: 'riverbeam-1', level: constructionSite(level) }, null, 2)
 
 // Visual and editorial changes don't invalidate a solved crossing.
 function playableData(l: Level) {

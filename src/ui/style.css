@@ -600,7 +600,7 @@ button.start {
 }
 .chapters {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, auto);
   gap: clamp(4px, 0.48vw, 7px);
   margin-bottom: clamp(12px, 2.2vh, 22px);
   padding: 5px;
@@ -610,10 +610,10 @@ button.start {
 }
 .chapters button {
   justify-content: flex-start;
-  font-size: clamp(12px, 1.15vw, 14px);
-  gap: 6px;
+  font-size: clamp(12px, 1.05vw, 13px);
+  gap: 5px;
   min-height: 34px;
-  padding: 6px clamp(4px, 0.6vw, 10px);
+  padding: 6px;
   color: #d3e2e5;
 }
 .chapters button span {
@@ -623,6 +623,7 @@ button.start {
 }
 .chapters small {
   order: 1;
+  font-size: 0.92em;
   display: flex;
   align-items: center;
   height: 17px;
@@ -1047,6 +1048,47 @@ button.start {
 .build-side > * {
   pointer-events: auto;
   flex: none;
+}
+.repair-key {
+  font-size: 12px;
+}
+.repair-key button {
+  min-height: 28px;
+  padding: 5px 8px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+.repair-key button[aria-pressed='true'] {
+  color: var(--paper, #fff9eb);
+  background: #ffffff0d;
+}
+.repair-key button svg:last-child,
+.repair-key b {
+  margin-left: auto;
+}
+.repair-key div {
+  padding: 4px 8px 3px;
+  font-variant-numeric: tabular-nums;
+}
+.repair-key span {
+  gap: 7px;
+  margin: 4px 0;
+  color: #b7cbd4;
+}
+.repair-key i {
+  width: 12px;
+  border-top: 3px solid;
+}
+.repair-key .locked {
+  color: var(--gold);
+}
+.repair-key .mint {
+  color: var(--mint);
+}
+.repair-key small {
+  color: var(--muted);
+  font-size: 11px;
 }
 .build-side .advanced {
   position: static;
@@ -1864,6 +1906,11 @@ summary {
   }
   .mode-info {
     display: none;
+  }
+  .chapters button {
+    gap: 4px;
+    font-size: 11px;
+    padding-inline: 5px;
   }
   .catalog {
     max-width: 960px;

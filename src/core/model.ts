@@ -96,6 +96,8 @@ export type Edge = {
   thin?: boolean
   deck?: boolean
   push?: boolean
+  // Only the members supplied with a repair job have an origin. Copies are new work.
+  origin?: 'existing' | 'protected' | 'salvage'
   // An absent side keeps the geometric rule at that end of the member.
   sideA?: SplitSide
   sideB?: SplitSide
@@ -229,6 +231,7 @@ export interface Level {
   brief: string
   tips: string[]
   target?: number
+  original?: Design
 }
 
 export function emptyDesign(level: Level): Design {
@@ -239,6 +242,9 @@ export function emptyDesign(level: Level): Design {
     decks: [],
   }
 }
+export function startingDesign(level: Level): Design {
+  return level.original ? structuredClone(level.original) : emptyDesign(level)
+}
 export const key = (a: number, b: number) => (a < b ? a + ':' + b : b + ':' + a)
 export const byId = <T extends { id: number }>(xs: T[]) => new Map(xs.map((x) => [x.id, x]))
 
@@ -247,12 +253,15 @@ export function bill(d: Design) {
     used: Inventory = {}
   let cost = 0
   for (const e of d.edges) {
+    // Recoverable pieces occupy stock until removed. All inherited work is paid for.
+    if (e.origin && e.origin !== 'salvage') continue
+    used[e.mat] = (used[e.mat] ?? 0) + 1
+    if (e.origin) continue
     cost +=
       dist(nodes.get(e.a)!, nodes.get(e.b)!) *
       properties[e.mat].cost *
       (e.thin ? 0.75 : 1) *
       (e.deck ? 3 : 1)
-    used[e.mat] = (used[e.mat] ?? 0) + 1
   }
   return { cost: Math.floor(cost), used }
 }

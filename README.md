@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Riverbeam is a single-player bridge builder for desktop browsers with **60 crossings in ten chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
+Riverbeam is a single-player bridge builder for desktop browsers with **66 crossings in eleven chapters**. Draw a bridge in side view, send traffic across in 3D and follow the load through each beam. Replay the first crack in slow motion, repair the weak spot and see how much of the budget you can save.
 
 After building, double-click **`dist/index.html`** or **`dist/Riverbeam.html`** to play. Choose **Start campaign** for a guided first crossing or **Sandbox** to try any crossing immediately. In the **Level editor** you can shape a valley, schedule traffic, prove a solution and share the challenge.
 
@@ -54,10 +54,19 @@ The tutorial can be skipped, resumed or restarted from the menu on *Short Gorge*
 | Keystone | 43–48 | Raise stone piers, brace an arch against sideways thrust and carry freight over two tiers of vaults. |
 | Crossroads | 49–54 | Cross a dip, brace a railway for two shocks, lift a shipping span and build a road above a working railway. |
 | Turning Points | 55–60 | Hang a railway from a rock arch, brace a foundry train with heavy steel, switch tracks by lift and build stone towers for a suspension bridge. |
+| Second Life | 61–66 | Reinforce existing bridges, restore a protected arch, add a second track and recover materials for a final evacuation train. |
 
 Classic and Clearance share one campaign. A win in either mode unlocks the next crossing in both. Each crossing counts once. Select a chapter on the map to revisit a design or switch to **Sandbox** to practice the same crossing.
 
-If you finished *Double Decker*, **Turning Points** opens at *Inverted*. Your earlier designs, scores and replays stay with their crossings.
+If you finished *Citadel*, **Second Life** opens at *The Old Mill*. Your earlier designs, scores and replays stay with their crossings.
+
+### Second Life
+
+Start by testing the bridge you inherit. Some spans can still carry traffic. Others need immediate support just to hold their own weight. The budget covers your repairs. Keeping existing parts is free, and each new installation costs the normal rate.
+
+**Repair view** marks the original structure in grey, protected members in gold and salvageable members in mint. Attach new work to gold joints while keeping those members intact. Right-click mint parts to return them to your material stock. The circular arrow next to **Undo** restores the original bridge and supplies. You can undo that reset too.
+
+Use **Sandbox** to try any of the six repairs. In **My levels**, a Second Life template gives you the site, traffic, materials and funding for a fresh build with editable anchors.
 
 ### Double Decker
 
@@ -175,7 +184,7 @@ npx playwright install chromium
 npm run test:all
 ```
 
-The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 60 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
+The Chromium installation is only needed if the Playwright browser is missing. The full suite builds the releases, runs the headless tests and budget sweep, then starts its own local server for browser tests. The launch tests open both local files offline and exercise the web version under a subdirectory. `npm run report` prints dispatch, arrival, peak and break data for all 66 Classic bridges at three start times each. Add `-- --clearance` to run the Clearance designs through the same checks.
 
 The [original specification](docs/spezifikation/README.md) guided the first draft and is no longer binding. Riverbeam now evolves iteratively. See [validation and design choices](docs/validation.md) for measured differences from that draft. The [clearance guide](docs/clearance.md) covers the collision model, the design tradeoffs and the original cross-brace measurements. Calibration designs live under `tests/`.
 

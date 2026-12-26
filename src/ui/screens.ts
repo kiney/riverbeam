@@ -72,6 +72,17 @@ export function home(g: Game) {
   </div>`
 }
 function siteLabel(l: Level) {
+  if (l.original) {
+    const jobs: Record<string, string> = {
+      oldmill: 'Reinforcement',
+      missinglink: 'Lost pier',
+      heritage: 'Protected arch',
+      extension: 'Second track',
+      newpassage: 'Drawbridge conversion',
+      lasttrain: 'Storm damage',
+    }
+    return icon('Wrench', 17) + ' ' + (jobs[l.id] ?? 'Repair')
+  }
   const upper = upperRoad(l)
   if (upper) return icon('Layers', 17) + (upper.rail ? ' Stacked tracks' : ' Road above rail')
   if (rockArch(l)) return icon('Mountain', 17) + ' Rock anchors'
@@ -150,7 +161,7 @@ export function levels(g: Game) {
           best = record.best ?? other?.best
         const score = record.best ? 'Best' : g.clearance ? 'Classic' : 'Clearance'
         return `<button data-action="level:${i}" class="level-card" ${locked ? 'disabled' : ''}>
-        ${landscapeCard(l, i, record.draft ?? other?.draft)}
+        ${landscapeCard(l, i, record.draft ?? other?.draft ?? l.original)}
         <div class="card-badge">${number(i + 1)}</div>
         ${locked ? '<span class="lock">' + icon('LockKeyhole') + '</span>' : best ? '<span class="lock passed">' + icon('Check') + '</span>' : ''}
         <div class="details"><div class="row"><strong class="grow">${escape(l.name)}</strong>${l.span} m</div>
@@ -199,7 +210,7 @@ function top(g: Game) {
     <small>${label} <b> / </b> ${l.span} m</small><strong>${escape(l.name)} ${icon('ChevronDown', 15)}</strong></button>
     ${tool('hint', 'Lightbulb', 'Hints', g.hint >= 0)}</div>
     <button class="dock money" data-action="${mode === 'sandbox' ? 'rules' : 'overview'}">
-      <div class="row">${icon('Coins', 19)} <strong>${money(cost)}</strong><span> / ${limit}</span></div>
+      <div class="row">${icon(l.original ? 'Wrench' : 'Coins', 19)} <strong>${money(cost)}</strong><span> / ${limit}</span></div>
       <div class="meter"><i style="width:${b.rules.freeBudget ? 0 : Math.min(100, (cost / Math.max(1, l.budget)) * 100)}%"></i></div>
     </button>
     <div class="row dock run-actions">
@@ -286,7 +297,7 @@ function trackPicker(g: Game) {
     pick('front', 'Front', 'Front track · the bar shows the deck') +
     pick('back', 'Back', 'Back track · the bar shows the deck') +
     '</div>' +
-    (match
+    (match && (!g.level.original || match.edit.ok)
       ? button(
           'match-track',
           'Copy to ' + match.target + (match.edit.ok ? ' · +' + money(match.edit.price) : ''),
@@ -298,6 +309,25 @@ function trackPicker(g: Game) {
       : '') +
     '</div>'
   )
+}
+function repairKey(g: Game) {
+  const { builder: b, level: l } = g
+  if (!l.original || b.advanced) return ''
+  const original = l.original.edges
+  const retained = b.value.edges.filter((e) => e.origin)
+  const count = (role: (typeof original)[number]['origin']) =>
+    retained.filter((e) => e.origin === role).length
+  return `<section class="dock repair-key">
+    <button class="row" data-action="repair-view" aria-pressed="${b.repairView}" data-tip="Toggle original parts and material colours">${icon('Wrench', 16)} Repair view ${icon(b.repairView ? 'Eye' : 'EyeOff', 16)}</button>
+    ${
+      b.repairView
+        ? `<div><span class="row"><i></i>Original <b>${retained.length} / ${original.length}</b></span>
+      ${original.some((e) => e.origin === 'protected') ? `<span class="row locked">${icon('LockKeyhole', 12)} Protected <b>${count('protected')}</b></span>` : ''}
+      ${original.some((e) => e.origin === 'salvage') ? `<span class="row mint">${icon('RefreshCw', 12)} Salvageable <b>${count('salvage')}</b></span>` : ''}
+      <small>Only new work costs money.</small></div>`
+        : ''
+    }
+  </section>`
 }
 function build(g: Game) {
   const { level: l, builder: b } = g,
@@ -317,6 +347,7 @@ function build(g: Game) {
     })
     .join('')
   const lane = b.sides ? '' : trackPicker(g)
+  const repair = repairKey(g)
   const roadHint =
     p.mat === 'heavy' || p.road === 'off' || (p.road === 'auto' && !p.mirror)
       ? 'Beams only'
@@ -327,15 +358,15 @@ function build(g: Game) {
     ? `${b.sides.joints.length > 1 ? 'Linked' : 'Single'} · Z ${b.sides.joints.map((n) => n.z).join(' / ')} m`
     : `${p.both ? 'Both tracks' : p.mirror ? 'Mirrored' : 'Single'} · Z ${b.start && b.start.z !== b.z ? b.start.z + ' → ' : ''}${b.z} m ${metal(p.mat) ? ' · ' + roadHint : p.mat === 'stone' ? ' · Compression only' : ''}`
   return `${
-    g.playtest || lane || b.advanced
+    g.playtest || lane || repair || b.advanced
       ? `<div class="build-side">
     ${g.playtest ? button('return', 'Back to editor', 'ArrowLeft', 'dock return-editor') : ''}
-    ${lane}
+    ${lane}${repair}
     ${b.advanced ? detail(g) : ''}</div>`
       : ''
   }
     <div class="build-tools">
-      <div class="row dock history">${tool('undo', 'Undo2', 'Undo · ' + g.key('undo'), false, !b.canUndo)}${tool('redo', 'Redo2', 'Redo · ' + g.key('redo'), false, !b.canRedo)}<i></i>${tool('clear', 'Trash2', 'Clear bridge', false, !b.value.edges.length)}</div>
+      <div class="row dock history">${tool('undo', 'Undo2', 'Undo · ' + g.key('undo'), false, !b.canUndo)}${tool('redo', 'Redo2', 'Redo · ' + g.key('redo'), false, !b.canRedo)}<i></i>${l.original ? tool('clear', 'RotateCcw', 'Restore original bridge') : tool('clear', 'Trash2', 'Clear bridge', false, !b.value.edges.length)}</div>
       <div class="row dock materials">${order}${allowance(l, 'hydraulic', b.rules) ? button('split', 'Split', 'Split', 'material ' + (b.split || b.sides ? 'chosen' : ''), false, 'Split joint · ' + g.key('split') + ' · Shift-click a split to assign sides') : ''}</div>
       <div class="row dock precision">${button('fine', b.gridSize + ' m', 'Grid2X2', b.fine ? 'active' : '', false, 'Toggle fine grid · ' + g.key('fine'))}${tool('grid', b.grid ? 'Eye' : 'EyeOff', 'Show grid', b.grid)}${tool('detail', 'Layers', 'Advanced tools · ' + g.key('detail'), b.advanced)}</div>
     </div>

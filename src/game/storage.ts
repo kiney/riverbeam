@@ -1,4 +1,4 @@
-import { bill, dist, emptyDesign, materials, type Design, type Level } from '../core/model'
+import { bill, dist, startingDesign, materials, type Design, type Level } from '../core/model'
 import { campaign, chapterSize } from '../core/levels'
 import { allowance, type Rules } from '../core/build'
 import { buried } from '../core/terrain'
@@ -88,7 +88,7 @@ export class Library {
           for (const rules of ['classic', 'clearance'] as const) {
             const field = rules === 'classic' ? 'last' : 'clearanceLast'
             const index = this.data[field]
-            if (index === undefined || ![1, 4, 6, 7, 8, 9].includes((index + 1) / chapterSize)) continue
+            if (index === undefined || ![1, 4, 6, 7, 8, 9, 10].includes((index + 1) / chapterSize)) continue
             const next = campaign[index + 1]
             if (
               next &&
@@ -214,7 +214,7 @@ export class Library {
         return d
       }
     }
-    return emptyDesign(l)
+    return startingDesign(l)
   }
   unlocked(i: number) {
     return !!campaign[i] && (i === 0 || this.completed(i - 1) || this.completed(i))

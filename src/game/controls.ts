@@ -197,7 +197,7 @@ export class Controls {
       } else if (b.removing && b.apply(b.removing)) {
         g.changed()
         g.sound.cue('undo')
-      }
+      } else if (b.removing?.removed.length) g.ui.notice(b.removing.error)
       return
     }
     if (b.sides) {

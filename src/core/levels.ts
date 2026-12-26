@@ -6,6 +6,7 @@ import { tension } from './tension'
 import { keystone } from './keystone'
 import { crossroads } from './crossroads'
 import { turningPoints } from './turning-points'
+import { secondLife } from './second-life'
 export { baseLevel, land, pair, traffic } from './site'
 
 export const chapters = [
@@ -19,6 +20,7 @@ export const chapters = [
   'Keystone',
   'Crossroads',
   'Turning Points',
+  'Second Life',
 ] as const
 export const chapterSize = 6
 
@@ -136,6 +138,7 @@ export const campaign: Level[] = [
   ...keystone,
   ...crossroads,
   ...turningPoints,
+  ...secondLife,
 ]
 export function routeName(g: Group) {
   return (
